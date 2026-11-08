@@ -9,3 +9,12 @@ export const PHOTO_DIR = `/imgs/${TEAM_FOLDER}/`;
 
 // Paste the club's Discord invite link
 export const DISCORD_URL = 'https://discord.com/invite/rhawdWcJR5';
+
+// Shown when a person has no photo. To use a real image instead, put it in
+// public/imgs/placeholder.png and set: export const PLACEHOLDER = '/imgs/placeholder.png';
+const placeholderSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'>
+<rect width='400' height='400' fill='#dbe4f3'/>
+<circle cx='200' cy='155' r='70' fill='#9fb2d1'/>
+<path d='M60 400c0-95 62-150 140-150s140 55 140 150z' fill='#9fb2d1'/></svg>`;
+
+export const PLACEHOLDER = `data:image/svg+xml,${encodeURIComponent(placeholderSvg)}`;
