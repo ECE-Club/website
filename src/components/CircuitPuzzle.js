@@ -1,12 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Box, Button, ButtonBase, Typography } from '@mui/material';
 import Card from './Card';
 import CircuitDiagram from './CircuitDiagram';
 import usePuzzleProgress from '../hooks/usePuzzleProgress';
-import { SWITCHES, circuitFor, describe, evaluate } from '../lib/circuit';
+import { SWITCHES, circuitFor, depthsOf, describe, evaluate } from '../lib/circuit';
 import { AMBER, CYAN, MUTED, SOFT, TEXT, body, display, mono, primaryBtn } from '../theme';
 
 const MAX_TRIES = 4;
+const STEP_TIME = 700;
 const focusRing = { '&.Mui-focusVisible': { outline: `2px solid ${CYAN}`, outlineOffset: 2 } };
 const smallHeading = { ...display, color: TEXT, fontWeight: 700, fontSize: 18, mb: 1 };
 const cell = { py: 0.75, px: 0.25, borderTop: '1px solid rgba(148,163,184,0.18)', fontWeight: 400 };
@@ -27,7 +28,8 @@ function matches(circuit, switches) {
   return circuit.lights.map((name, i) => values[name] === circuit.target[i]);
 }
 
-function statusText({ tries, won, lost, circuit }) {
+function statusText({ tries, won, lost, running, circuit }) {
+  if (running) return 'Running...';
   const answer = describeSwitches(circuit.answer);
   if (won) return `Solved in ${tries.length} of ${MAX_TRIES} tries. The answer is ${answer}.`;
   if (lost) return `Out of tries. The answer is ${answer}.`;
@@ -89,27 +91,50 @@ function Tries({ circuit, tries }) {
 function CircuitPuzzle({ day }) {
   const circuit = useMemo(() => circuitFor(day), [day]);
   const { play, streak: savedStreak, setPlay, solve } = usePuzzleProgress('circuit', day);
-  const tries = readTries(play, circuit.answer);
+  const depths = useMemo(() => depthsOf(circuit), [circuit]);
+  const rowCount = Math.max(...Object.values(depths));
+  const savedTries = readTries(play, circuit.answer);
+
+  // While a try runs, how many rows of gates the signal has passed. Its result waits until the end.
+  const [step, setStep] = useState(null);
+  const running = step !== null;
+  const tries = running ? savedTries.slice(0, -1) : savedTries;
   const won = tries.includes(circuit.answer);
   const lost = !won && tries.length === MAX_TRIES;
   const finished = won || lost;
   // After a loss the streak is over, though the saved one only runs out tomorrow.
-  const streak = lost ? 0 : savedStreak;
+  const streak = lost ? 0 : savedStreak - (running && savedTries.includes(circuit.answer) ? 1 : 0);
 
   const [chosen, setChosen] = useState(tries[tries.length - 1] || '00000');
   const [repeated, setRepeated] = useState(false);
   const [copy, setCopy] = useState('');
   const switches = finished ? circuit.answer : chosen;
-  const values = finished ? evaluate(circuit, circuit.answer) : undefined;
+  const values = evaluate(circuit, switches);
+  const reached = running ? step : (finished || switches === tries[tries.length - 1] ? rowCount : 0);
+  const shownValues = Object.fromEntries(Object.entries(values).filter(([name]) => depths[name] <= reached));
   const summary = shareText({ day, tries, won, circuit, streak });
 
+  useEffect(() => {
+    if (step === null) return undefined;
+    const timer = setTimeout(() => setStep(step < rowCount ? step + 1 : null), STEP_TIME);
+    return () => clearTimeout(timer);
+  }, [step, rowCount]);
+
   const run = () => {
+    if (running) return;
     if (tries.includes(chosen)) {
       setRepeated(true);
       return;
     }
     const save = chosen === circuit.answer ? solve : setPlay;
     save([...tries, chosen]);
+    setStep(0);
+  };
+
+  const flipSwitch = (i) => {
+    if (running) return;
+    setChosen(flip(chosen, i));
+    setRepeated(false);
   };
 
   const copyResult = async () => {
@@ -130,21 +155,19 @@ function CircuitPuzzle({ day }) {
         {streak > 0 && <Typography sx={{ ...mono, color: AMBER, fontSize: 14 }}>Streak: {streak} {streak === 1 ? 'day' : 'days'}</Typography>}
       </Box>
       <Typography sx={{ ...body, color: MUTED, lineHeight: 1.6, mt: 0.5, mb: 3 }}>
-        Set the switches so every light matches its target, then press Run. Only one setting works.
+        Set the switches so every light matches its target, then press Run to send the signal through. Only one setting works.
       </Typography>
 
       <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' } }}>
         <div>
-          <CircuitDiagram circuit={circuit} values={values} />
-          {finished && (
-            <Typography sx={{ ...body, color: MUTED, fontSize: 14, mt: 1.5 }}>
-              The answer, wire by wire: 1 is on, 0 is off.
-            </Typography>
-          )}
+          <CircuitDiagram circuit={circuit} values={shownValues} />
+          <Typography sx={{ ...body, color: MUTED, fontSize: 14, mt: 1.5 }}>
+            {finished && 'This is the answer. '}Bright wires are on (1), thin ones are off (0). Dashed wires wait for Run.
+          </Typography>
           <Box component="details" sx={{ ...body, color: SOFT, fontSize: 14, mt: 2 }}>
             <summary style={{ cursor: 'pointer' }}>Circuit as text</summary>
             <Box component="ul" sx={{ ...mono, listStyle: 'none', p: 0, m: 0, mt: 1, lineHeight: 1.8 }}>
-              {describe(circuit, values).map((line) => <li key={line}>{line}</li>)}
+              {describe(circuit, finished ? values : undefined).map((line) => <li key={line}>{line}</li>)}
             </Box>
           </Box>
         </div>
@@ -160,18 +183,19 @@ function CircuitPuzzle({ day }) {
             <Typography component="h3" sx={smallHeading}>{finished ? 'Answer' : 'Switches'}</Typography>
             <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>
               {SWITCHES.map((name, i) => (
-                <Switch key={name} name={name} on={switches[i] === '1'} disabled={finished}
-                  onClick={() => { setChosen(flip(chosen, i)); setRepeated(false); }} />
+                <Switch key={name} name={name} on={switches[i] === '1'} disabled={finished} aria-disabled={running || undefined}
+                  onClick={() => flipSwitch(i)} />
               ))}
             </Box>
           </div>
           <div>
             {/* One button for both, so keyboard focus is not lost when the puzzle ends. */}
-            <Button onClick={finished ? copyResult : run} sx={{ ...primaryBtn, ...focusRing }}>
+            <Button onClick={finished ? copyResult : run} aria-disabled={running || undefined}
+              sx={{ ...primaryBtn, ...focusRing, ...(running && { opacity: 0.6 }) }}>
               {finished ? 'Copy result' : 'Run'}
             </Button>
             <Typography role="status" sx={{ ...body, color: TEXT, lineHeight: 1.6, mt: 1.5 }}>
-              {repeated ? 'You already tried that setting. Change a switch first.' : statusText({ tries, won, lost, circuit })}
+              {repeated ? 'You already tried that setting. Change a switch first.' : statusText({ tries, won, lost, running, circuit })}
               {copy === 'copied' && ' Result copied.'}
               {copy === 'failed' && ' Could not copy. Copy the text below instead.'}
             </Typography>
