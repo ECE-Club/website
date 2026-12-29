@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
-import { SWITCHES } from '../lib/circuit';
-import { AMBER, CYAN, INK, MUTED, SOFT, TEXT, body, mono } from '../theme';
+import { SWITCHES, depthsOf } from '../lib/circuit';
+import { AMBER, CYAN, INK, SOFT, TEXT, body, mono } from '../theme';
 
 // The circuit runs down the page, which leaves room for every wire on a phone.
 // Switches are the top row and gates sit in rows by depth. A wire that skips a row goes down a free lane in it.
@@ -19,10 +19,9 @@ const smallest = (items, costOf) => items.map((item) => [costOf(item), item])
   .reduce((best, next) => (next[0] < best[0] ? next : best))[1];
 
 function makeRows({ gates }) {
-  const depths = Object.fromEntries(SWITCHES.map((name) => [name, 0]));
+  const depths = depthsOf({ gates });
   const lastUse = {};
   gates.forEach(({ name, from }) => {
-    depths[name] = 1 + Math.max(...from.map((source) => depths[source]));
     from.forEach((source) => { lastUse[source] = depths[name]; });
   });
   const rows = [SWITCHES.map((name) => ({ name }))];
@@ -190,13 +189,15 @@ const SHAPES = {
 };
 const outline = { fill: INK, stroke: TEXT, strokeWidth: 1.5 };
 
-// Once the values are known, a wire that is on is thick and bright.
-const wireStyle = (values, name) => (values?.[name]
-  ? { stroke: CYAN, strokeWidth: 3, fill: 'none' }
-  : { stroke: values ? MUTED : SOFT, strokeWidth: 1.5, fill: 'none' });
+const fade = { style: { transition: 'stroke .25s ease, stroke-width .25s ease, fill .25s ease' } };
+
+// A wire that is on is thick and bright. One the signal has not reached yet is dashed.
+const wireStyle = (values, name) => (values[name]
+  ? { ...fade, stroke: CYAN, strokeWidth: 3, fill: 'none' }
+  : { ...fade, stroke: SOFT, strokeWidth: 1.5, fill: 'none', strokeDasharray: name in values ? undefined : '3 4' });
 
 function Value({ values, name, ...place }) {
-  return values ? <text {...place} fill={values[name] ? CYAN : TEXT}>{values[name]}</text> : null;
+  return name in values ? <text {...place} fill={values[name] ? CYAN : TEXT}>{values[name]}</text> : null;
 }
 
 function Gate({ gate, values }) {
@@ -212,7 +213,7 @@ function Gate({ gate, values }) {
         </React.Fragment>
       ))}
       <path d={`M0 ${bottom}V${GATE_HEIGHT}`} {...wireStyle(values, name)} />
-      <path d={path} {...outline} />
+      <path d={path} {...outline} {...fade} stroke={values[name] ? CYAN : TEXT} />
       {secondLine && <path d={secondLine} {...outline} fill="none" />}
       {bubble && <circle cy={bottom - 4} r="4" {...outline} />}
       <text y={type === 'NOT' ? 12 : 20} textAnchor="middle" fill={TEXT}>{type}</text>
@@ -226,15 +227,15 @@ function Light({ x, y, number, name, target, values }) {
   return (
     <g transform={`translate(${x} ${y + GATE_HEIGHT})`} textAnchor="middle" fontSize="10" style={body}>
       <path d="M0 0V6" {...wireStyle(values, name)} />
-      <circle cy="15" r="9" {...outline} fill={values?.[name] ? AMBER : INK} />
-      <path d="M-6 9L6 21M6 9L-6 21" stroke={values?.[name] ? INK : TEXT} strokeWidth="1.5" />
+      <circle cy="15" r="9" {...outline} {...fade} fill={values[name] ? AMBER : INK} />
+      <path d="M-6 9L6 21M6 9L-6 21" stroke={values[name] ? INK : TEXT} strokeWidth="1.5" />
       <text y="37" fill={TEXT}>Light {number}</text>
       <text y="50" fill={SOFT}>Target {target ? 'on' : 'off'}</text>
     </g>
   );
 }
 
-// `values` is every signal's 0 or 1 by name, given once the puzzle is over.
+// `values` is the 0 or 1 of each signal known so far, by name.
 function CircuitDiagram({ circuit, values }) {
   const { switches, gates, wires, dots, height } = useMemo(() => layout(circuit), [circuit]);
   return (
@@ -249,8 +250,8 @@ function CircuitDiagram({ circuit, values }) {
       ))}
       {SWITCHES.map((name) => (
         <g key={name} transform={`translate(${switches[name]} 14)`}>
-          <circle r="12" {...outline} />
-          <text y="4" fontSize="13" textAnchor="middle" fill={TEXT}>{name}</text>
+          <circle r="12" {...outline} {...fade} fill={values[name] ? CYAN : INK} />
+          <text y="4" fontSize="13" textAnchor="middle" fill={values[name] ? INK : TEXT}>{name}</text>
           <Value values={values} name={name} x="16" y="4" />
         </g>
       ))}

@@ -95,6 +95,13 @@ export function evaluate({ gates }, switches) {
   return values;
 }
 
+// How many gates deep each signal is: 0 for the switches.
+export function depthsOf({ gates }) {
+  const depths = Object.fromEntries(SWITCHES.map((name) => [name, 0]));
+  gates.forEach(({ name, from }) => { depths[name] = 1 + Math.max(...from.map((source) => depths[source])); });
+  return depths;
+}
+
 // { gates: [{ name, type, from }], lights: [gate name], answer: '01101', target: [0 or 1 for each light] }
 export function circuitFor(day) {
   // The tests run this for years of days, so the search is known to end.

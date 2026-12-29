@@ -1,8 +1,8 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import CircuitPuzzle from './CircuitPuzzle';
 import { layout } from './CircuitDiagram';
-import { SWITCHES, circuitFor } from '../lib/circuit';
+import { SWITCHES, circuitFor, depthsOf } from '../lib/circuit';
 
 const DAY = '2027-01-15';
 const YESTERDAY = '2027-01-14';
@@ -21,13 +21,69 @@ function set(setting) {
   });
 }
 
+const nextStep = () => act(() => { jest.advanceTimersByTime(700); });
+const valuesShown = () => within(screen.getByRole('img')).queryAllByText(/^[01]$/).length;
+
 function run(setting) {
   set(setting);
+  jest.useFakeTimers();
   fireEvent.click(button('Run'));
+  for (let step = 0; step < 4; step++) nextStep();
+  jest.useRealTimers();
 }
 
 beforeEach(() => localStorage.clear());
-afterEach(() => { delete navigator.clipboard; });
+afterEach(() => {
+  delete navigator.clipboard;
+  jest.useRealTimers();
+});
+
+test('the diagram follows the switches, but the gates wait for Run', () => {
+  render(<CircuitPuzzle day={DAY} />);
+  const lit = () => within(screen.getByRole('img')).queryAllByText('1').length;
+  expect(lit()).toBe(0);
+  const before = valuesShown();
+  fireEvent.click(switchFor('A'));
+  expect(lit()).toBeGreaterThan(0);
+  expect(valuesShown()).toBe(before);
+});
+
+test('Run sends the signal down a row at a time, then gives the result', () => {
+  jest.useFakeTimers();
+  render(<CircuitPuzzle day={DAY} />);
+  set(wrong[3]);
+  const rowCount = Math.max(...Object.values(depthsOf(circuitFor(DAY))));
+  const counts = [valuesShown()];
+  fireEvent.click(button('Run'));
+  for (let row = 1; row <= rowCount; row++) {
+    nextStep();
+    counts.push(valuesShown());
+    expect(screen.getByRole('status')).toHaveTextContent('Running...');
+  }
+  expect(counts).toEqual([...new Set(counts)].sort((a, b) => a - b));
+
+  // Nothing can be changed, or tried twice, while it runs.
+  fireEvent.click(switchFor('A'));
+  fireEvent.click(button('Run'));
+  expect(saved().play).toEqual([wrong[3]]);
+  nextStep();
+  expect(screen.getByRole('status')).toHaveTextContent(/^Try 1:/);
+  expect(valuesShown()).toBe(counts[rowCount]);
+
+  fireEvent.click(switchFor('A'));
+  expect(valuesShown()).toBe(counts[0]);
+});
+
+test('a win is kept if the page closes while it runs', () => {
+  const { unmount } = render(<CircuitPuzzle day={DAY} />);
+  set(answer);
+  fireEvent.click(button('Run'));
+  expect(screen.queryByText(/^Streak/)).not.toBeInTheDocument();
+  unmount();
+  render(<CircuitPuzzle day={DAY} />);
+  expect(screen.getByRole('status')).toHaveTextContent('Solved in 1 of 4 tries.');
+  expect(screen.getByText('Streak: 1 day')).toBeInTheDocument();
+});
 
 test('says nothing about the lights until Run is pressed', () => {
   render(<CircuitPuzzle day={DAY} />);
