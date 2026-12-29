@@ -59,7 +59,7 @@ flowchart TD
 
 1. Make a branch from `revamp`. When it is done, open a pull request back into `revamp` and fill in the [checklist](.github/pull_request_template.md).
 2. Wait for the green check. GitHub does not stop you from merging a red one, so look.
-3. When `revamp` is ready for visitors, open a pull request from `revamp` into `main`. It needs one approval, and only the ECE-Club account can merge it.
+3. When `revamp` is ready for visitors, open a pull request from `revamp` into `main`. The ECE-Club account approves and merges it. Choose **Create a merge commit**: squash or rebase makes the two branches drift apart, and the next release gets false conflicts.
 4. Merging starts the **Publish** workflow. It tests and builds again, saves the site to `deploy`, and tells the web server to collect it. If a test fails, nothing is published and the live site stays as it was.
 
 ### Did it work?
