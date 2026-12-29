@@ -1,24 +1,109 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Box, IconButton } from '@mui/material';
-import { Menu as MenuIcon, Close as CloseIcon } from '@mui/icons-material';
+import { Menu as MenuIcon, Close as CloseIcon, ExpandMore } from '@mui/icons-material';
 import { keyframes } from '@emotion/react';
+import { CYAN, INDIGO, TEXT, SOFT, body } from '../theme';
 
-const CYAN = '#38bdf8';
-const INDIGO = '#6366f1';
-const TEXT = '#e6edf7';
-const SOFT = '#cbd5e1';
-
-const links = [
-  { label: 'Merch', to: '/merch' },
-  { label: 'Events', to: '/events' },
-  { label: 'Articles', to: '/articles' },
-  { label: 'Meet The Team', to: '/meettheteam' },
-  { label: 'Contact Us', to: '/contactus' },
-  { label: 'Resources', to: '/resources' },
+// A group with one link shows as that link; with more, it is a menu
+const groups = [
+  { label: 'Events', links: [
+    { label: 'All Events', to: '/events' },
+    { label: 'Dinner Dance', to: '/dinnerdance' },
+  ] },
+  { label: 'Students', links: [
+    { label: 'Resources', to: '/resources' },
+  ] },
+  { label: 'Merch', links: [
+    { label: 'Merch', to: '/merch' },
+  ] },
+  { label: 'Club', links: [
+    { label: 'Meet The Team', to: '/meettheteam' },
+    { label: 'Articles', to: '/articles' },
+    { label: 'Contact Us', to: '/contactus' },
+  ] },
 ];
 
+const isAt = (pathname, to) => pathname === to || pathname.startsWith(to + '/');
+
+const itemSx = (lit) => ({
+  ...body, position: 'relative', zIndex: 1, display: 'block', px: 2, py: 1,
+  fontSize: 15, fontWeight: 500, textDecoration: 'none', whiteSpace: 'nowrap',
+  color: lit ? '#fff' : SOFT, transition: 'color .2s ease',
+});
+
 const dropIn = keyframes`from { transform: translateY(-100%); } to { transform: none; }`;
+
+function NavGroup({ group, pathname, lit, itemRef, onMouseEnter }) {
+  const [open, setOpen] = useState(false);
+  const wrapper = useRef(null);
+  const button = useRef(null);
+
+  useEffect(() => { setOpen(false); }, [pathname]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      button.current.focus();
+    };
+    const onPointerDown = (event) => {
+      if (!wrapper.current.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [open]);
+
+  return (
+    <Box
+      ref={(el) => { wrapper.current = el; itemRef(el); }}
+      onMouseEnter={onMouseEnter}
+      sx={{ position: 'relative', zIndex: 1 }}
+    >
+      <Box
+        component="button"
+        type="button"
+        ref={button}
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        sx={{
+          ...itemSx(lit || open), display: 'flex', alignItems: 'center',
+          background: 'none', border: 0, cursor: 'pointer',
+        }}
+      >
+        {group.label}
+        <ExpandMore sx={{ fontSize: 18, ml: 0.25, transform: open ? 'rotate(180deg)' : 'none' }} />
+      </Box>
+      {open && (
+        <Box sx={{
+          position: 'absolute', top: 'calc(100% + 8px)', right: 0, minWidth: 180, p: 1,
+          borderRadius: 2, bgcolor: 'rgba(4,16,31,0.96)', border: '1px solid rgba(148,163,184,0.22)',
+        }}>
+          {group.links.map(({ label, to }) => (
+            <Box
+              key={to}
+              component={Link}
+              to={to}
+              onClick={() => setOpen(false)}
+              aria-current={isAt(pathname, to) ? 'page' : undefined}
+              sx={{
+                ...itemSx(isAt(pathname, to)), borderRadius: 1.5,
+                '&:hover': { bgcolor: 'rgba(56,189,248,0.1)', color: '#fff' },
+              }}
+            >
+              {label}
+            </Box>
+          ))}
+        </Box>
+      )}
+    </Box>
+  );
+}
 
 function Navbar() {
   const { pathname } = useLocation();
@@ -30,9 +115,7 @@ function Navbar() {
   const itemRefs = useRef([]);
   const placed = useRef(false);
 
-  const activeIndex = links.findIndex(
-    ({ to }) => pathname === to || pathname.startsWith(to + '/')
-  );
+  const activeIndex = groups.findIndex(({ links }) => links.some(({ to }) => isAt(pathname, to)));
   const target = hovered !== null ? hovered : activeIndex;
 
   // Scroll state + progress line
@@ -74,6 +157,9 @@ function Navbar() {
     return () => window.removeEventListener('resize', measure);
   }, [measure]);
 
+  // Position of each link in the phone menu, for the staggered slide-in
+  let row = 0;
+
   return (
     <Box
       component="header"
@@ -107,7 +193,7 @@ function Navbar() {
         >
           <Box
             component="img"
-            src={`${process.env.PUBLIC_URL}/favicon.svg`}
+            src={`${process.env.PUBLIC_URL}/logo-white.svg`}
             alt="ECE Club logo"
             sx={{ height: scrolled ? 32 : 38, transition: 'height .3s ease, transform .3s ease' }}
           />
@@ -136,23 +222,32 @@ function Navbar() {
               ? 'left .35s cubic-bezier(.4,0,.2,1), width .35s cubic-bezier(.4,0,.2,1), opacity .2s ease'
               : 'opacity .2s ease',
           }} />
-          {links.map(({ label, to }, i) => {
+          {groups.map((group, i) => {
             const isActive = i === activeIndex;
             const lit = isActive || hovered === i;
+            const itemRef = (el) => { itemRefs.current[i] = el; };
+            if (group.links.length > 1) {
+              return (
+                <NavGroup
+                  key={group.label}
+                  group={group}
+                  pathname={pathname}
+                  lit={lit}
+                  itemRef={itemRef}
+                  onMouseEnter={() => setHovered(i)}
+                />
+              );
+            }
+            const [{ label, to }] = group.links;
             return (
               <Box
                 key={to}
                 component={Link}
                 to={to}
-                ref={(el) => { itemRefs.current[i] = el; }}
+                ref={itemRef}
                 onMouseEnter={() => setHovered(i)}
                 aria-current={isActive ? 'page' : undefined}
-                sx={{
-                  position: 'relative', zIndex: 1, px: 2, py: 1,
-                  fontFamily: "'Inter', sans-serif", fontSize: 15, fontWeight: 500,
-                  textDecoration: 'none', whiteSpace: 'nowrap',
-                  color: lit ? '#fff' : SOFT, transition: 'color .2s ease',
-                }}
+                sx={itemSx(lit)}
               >
                 {label}
               </Box>
@@ -175,38 +270,50 @@ function Navbar() {
       <Box sx={{
         display: { xs: 'block', md: 'none' },
         position: 'absolute', top: '100%', left: 0, right: 0, overflow: 'hidden',
-        maxHeight: open ? 460 : 0,
+        maxHeight: open ? 'calc(100vh - 76px)' : 0, overflowY: 'auto',
         bgcolor: 'rgba(4,16,31,0.96)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)',
         borderBottom: open ? '1px solid rgba(148,163,184,0.22)' : '1px solid transparent',
         transition: 'max-height .4s ease, border-color .3s ease',
       }}>
         <Box component="nav" aria-label="Mobile" sx={{ display: 'flex', flexDirection: 'column', p: 2, gap: 0.5 }}>
-          {links.map(({ label, to }, i) => {
-            const isActive = i === activeIndex;
-            return (
-              <Box
-                key={to}
-                component={Link}
-                to={to}
-                tabIndex={open ? 0 : -1}
-                aria-current={isActive ? 'page' : undefined}
-                sx={{
-                  px: 2, py: 1.4, borderRadius: 2, textDecoration: 'none',
-                  fontFamily: "'Inter', sans-serif", fontSize: 17, fontWeight: 500,
-                  color: isActive ? '#fff' : SOFT,
-                  bgcolor: isActive ? 'rgba(56,189,248,0.14)' : 'transparent',
-                  borderLeft: `3px solid ${isActive ? CYAN : 'transparent'}`,
-                  opacity: open ? 1 : 0,
-                  transform: open ? 'none' : 'translateX(-12px)',
-                  transition: 'opacity .3s ease, transform .3s ease, background-color .2s ease',
-                  transitionDelay: open ? `${80 + i * 50}ms` : '0ms',
-                  '&:hover': { bgcolor: 'rgba(56,189,248,0.1)', color: '#fff' },
-                }}
-              >
-                {label}
-              </Box>
-            );
-          })}
+          {groups.map((group) => (
+            <React.Fragment key={group.label}>
+              {group.links.length > 1 && (
+                <Box sx={{
+                  ...body, px: 2, pt: 1.5, fontSize: 12, fontWeight: 600, letterSpacing: 1.5,
+                  textTransform: 'uppercase', color: CYAN, opacity: open ? 1 : 0,
+                }}>
+                  {group.label}
+                </Box>
+              )}
+              {group.links.map(({ label, to }) => {
+                const isActive = isAt(pathname, to);
+                return (
+                  <Box
+                    key={to}
+                    component={Link}
+                    to={to}
+                    tabIndex={open ? 0 : -1}
+                    aria-current={isActive ? 'page' : undefined}
+                    sx={{
+                      px: 2, py: 1.4, borderRadius: 2, textDecoration: 'none',
+                      fontFamily: "'Inter', sans-serif", fontSize: 17, fontWeight: 500,
+                      color: isActive ? '#fff' : SOFT,
+                      bgcolor: isActive ? 'rgba(56,189,248,0.14)' : 'transparent',
+                      borderLeft: `3px solid ${isActive ? CYAN : 'transparent'}`,
+                      opacity: open ? 1 : 0,
+                      transform: open ? 'none' : 'translateX(-12px)',
+                      transition: 'opacity .3s ease, transform .3s ease, background-color .2s ease',
+                      transitionDelay: open ? `${80 + row++ * 50}ms` : '0ms',
+                      '&:hover': { bgcolor: 'rgba(56,189,248,0.1)', color: '#fff' },
+                    }}
+                  >
+                    {label}
+                  </Box>
+                );
+              })}
+            </React.Fragment>
+          ))}
         </Box>
       </Box>
 

@@ -1,24 +1,21 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Typography } from '@mui/material';
+import { Box, Button } from '@mui/material';
+import Page from '../components/Page';
+import { CYAN, primaryBtn, ghostBtn } from '../theme';
 
-const linkStyle = { color: "white", marginRight: "20px" };
+// MUI buttons have no outline of their own for keyboard users
+const focusRing = { '&.Mui-focusVisible': { outline: `2px solid ${CYAN}`, outlineOffset: 2 } };
 
 function NotFound() {
     return (
-        <div>
-            <Typography sx={{ color: "white", margin: "10px 30px 0 30px" }} variant="h4">
-                Page not found
-            </Typography>
-            <Typography sx={{ color: "white", margin: "10px 30px 10px 30px" }} variant="h6">
-                There is nothing at this address.
-            </Typography>
-            <Typography sx={{ margin: "10px 30px" }}>
-                <Link to="/" style={linkStyle}>Home</Link>
-                <Link to="/events" style={linkStyle}>Events</Link>
-            </Typography>
-        </div>
-    )
+        <Page kicker="// 404" title="Page not found" intro="There is nothing at this address.">
+            <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
+                <Button component={Link} to="/" sx={{ ...primaryBtn, ...focusRing }}>Home</Button>
+                <Button component={Link} to="/events" sx={{ ...ghostBtn, ...focusRing }}>Events</Button>
+            </Box>
+        </Page>
+    );
 }
 
 export default NotFound;

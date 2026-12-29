@@ -36,6 +36,7 @@ export function imageUrls(cell = '', width = 800) {
     `https://drive.google.com/thumbnail?id=${id}&sz=w${width}`);
 }
 
+// Names are lower-cased, so it does not matter how the sheet capitalises them.
 export function settings(rows) {
-  return Object.fromEntries(rows.filter((row) => row.Name).map((row) => [row.Name, row.Value]));
+  return Object.fromEntries(rows.filter((row) => row.Name).map((row) => [row.Name.toLowerCase(), row.Value]));
 }

@@ -1,193 +1,115 @@
 import React, { useState, useRef } from 'react';
-import { Container, Typography, Grid, Card, CardMedia, CardContent, CardActions, Button, Link, IconButton, Dialog, DialogTitle, DialogContent, DialogActions} from '@mui/material';
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Typography } from '@mui/material';
 import { ArrowForward, ArrowBack } from '@mui/icons-material';
-import products from '../data/products.js';
+import Page from '../components/Page';
+import Card from '../components/Card';
+import ExternalLink from '../components/ExternalLink';
+import products from '../data/products';
 import { INSTAGRAM_URL } from '../config';
+import { CYAN, INK, TEXT, MUTED, AMBER, display, body, mono, primaryBtn, ghostBtn } from '../theme';
+
+// MUI buttons have no outline of their own for keyboard users
+const focusRing = { '&.Mui-focusVisible': { outline: `2px solid ${CYAN}`, outlineOffset: 2 } };
+const arrow = {
+    ...focusRing, position: 'absolute', top: '50%', transform: 'translateY(-50%)',
+    color: TEXT, bgcolor: 'rgba(4,16,31,0.7)', '&:hover': { bgcolor: INK },
+};
+const picture = { display: 'block', width: '100%', height: 'auto', bgcolor: 'white', borderRadius: 2 };
+const sides = ['front', 'back'];
+
+function ProductDetails({ product, open, onClose }) {
+    return (
+        <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth PaperProps={{ sx: { bgcolor: INK, color: TEXT, m: 2, width: 'calc(100% - 32px)' } }}>
+            <DialogTitle sx={{ ...display, fontSize: 24, fontWeight: 700 }}>{product.name} Details</DialogTitle>
+            <DialogContent>
+                <Box component="img" src={product.details} alt={`${product.name} fabric and fit details`} sx={picture} />
+                <Typography component="h3" sx={{ ...display, fontSize: 20, fontWeight: 700, mt: 3, mb: 1.5 }}>
+                    Size Guide:
+                </Typography>
+                <Box component="img" src={product.sizeGuideImage} alt={`${product.name} size guide`} sx={picture} />
+            </DialogContent>
+            <DialogActions>
+                <Button onClick={onClose} sx={{ ...ghostBtn, ...focusRing }}>Close</Button>
+            </DialogActions>
+        </Dialog>
+    );
+}
 
 function ProductCard({ product }) {
     const [imageIndex, setImageIndex] = useState(0);
     const [openDetails, setOpenDetails] = useState(false);
-
-    const handleImageToggle = (direction) => {
-        setImageIndex(prevIndex => (prevIndex === 0 ? 1 : 0));
-    };
-
-    const handleBuyClick = () => {
-        window.open(product.paymentLinks.form, '_blank');
-    };
-
-    const handleDetailsOpen = () => {
-        setOpenDetails(true);
-    };
-
-    const handleDetailsClose = () => {
-        setOpenDetails(false);
-    };
-
+    // there are two images, so both arrows show the other one
+    const flip = () => setImageIndex((index) => 1 - index);
 
     return (
-        <Grid item xs={12} sm={6} md={4} lg={3} key={product.id}>
-            <Card sx={{ width: '100%', height: '100%', position: 'relative', padding: '0 10px', '@media (min-width: 600px)': {padding: '0 20px', },}}>
-                <div style={{
-                    position: 'absolute',
-                    top: '30%', 
-                    left: '50%', 
-                    transform: 'translate(-50%, -50%)', 
-                    display: 'flex', 
-                    justifyContent: 'space-between', 
-                    width: '95%',
-                    zIndex: 1,
-                    padding: '0 10vw',
-                }}>
-                    <IconButton onClick={() => handleImageToggle('prev')}>
-                        <ArrowBack />
-                    </IconButton>
-                    <IconButton onClick={() => handleImageToggle('next')}>
-                        <ArrowForward />
-                    </IconButton>
-                </div>
-                <CardMedia
-                    component="img"
-                    height="325"
-                    image={product.images[imageIndex]} // Toggle between front and back
-                    alt={product.name}
-                    sx={{objectFit: 'contain'}}
-                />
-                <CardContent>
-                    <Typography variant="h6" sx={{fontweight: 'bold', marginBottom: '10px'}}>{product.name}</Typography>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
-                        <Typography variant="body1" sx={{color: '#2c77e0', fontWeight: 'bold', fontSize: { xs: '1rem', sm: '2rem', md: '1.5rem' } }}>
-                            {product.originalPrice}
-                        </Typography>
-                    </div>
-                    {!product.available && (
-                        <Typography variant="body1">
-                            Sales are closed. Follow us on{' '}
-                            <Link href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer">Instagram</Link>
-                            {' '}for the next drop.
-                        </Typography>
-                    )}
-                </CardContent>
-                <CardActions sx={{ display: 'flex', justifyContent: 'space-between', marginRight: '1vw', marginBottom: '1vw'}}>
-                    <Button size="small" color="secondary" sx={{ marginLeft: '0.5vw',fontSize: '17px'}} onClick={handleDetailsOpen} >
-                        View Details
+        <Card sx={{ p: 2, display: 'flex', flexDirection: 'column' }}>
+            <Box sx={{ position: 'relative', bgcolor: 'white', borderRadius: 2 }}>
+                <Box component="img" src={product.images[imageIndex]} alt={`${product.name}, ${sides[imageIndex]}`}
+                    sx={{ display: 'block', width: '100%', height: 325, objectFit: 'contain' }} />
+                <IconButton aria-label="Previous image" onClick={flip} sx={{ ...arrow, left: 8 }}>
+                    <ArrowBack />
+                </IconButton>
+                <IconButton aria-label="Next image" onClick={flip} sx={{ ...arrow, right: 8 }}>
+                    <ArrowForward />
+                </IconButton>
+            </Box>
+            <Typography component="h3" sx={{ ...display, color: TEXT, fontWeight: 700, fontSize: 22, mt: 2 }}>
+                {product.name}
+            </Typography>
+            <Typography sx={{ ...mono, color: AMBER, fontSize: 18, mt: 0.5 }}>{product.originalPrice}</Typography>
+            {!product.available && (
+                <Typography sx={{ ...body, color: MUTED, mt: 1.5, lineHeight: 1.6 }}>
+                    Sales are closed. Follow us on{' '}
+                    <ExternalLink href={INSTAGRAM_URL} style={{ color: CYAN }}>Instagram</ExternalLink>
+                    {' '}for the next drop.
+                </Typography>
+            )}
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: 'auto', pt: 2 }}>
+                <Button onClick={() => setOpenDetails(true)} sx={{ ...ghostBtn, ...focusRing }}>View Details</Button>
+                {product.available && (
+                    <Button component={ExternalLink} href={product.paymentLinks.form} sx={{ ...primaryBtn, ...focusRing }}>
+                        Buy Now
                     </Button>
-                    {product.available && (
-                        <Button 
-                            size="small" 
-                            color="primary" 
-                            onClick={handleBuyClick}
-                            sx={{ fontSize: '17px', fontWeight: 'bold', justifyContent: 'flex-end'}}
-                        >
-                            Buy Now
-                        </Button>
-                    )}
-                </CardActions>
-            </Card>
-            <Dialog open={openDetails} onClose={handleDetailsClose} maxWidth="md" fullWidth>
-                <DialogTitle sx={{fontSize: '25px', fontWeight: 'bold'}}>{product.name} Details</DialogTitle>
-                <DialogContent>
-                    <img
-                        src={product.details}
-                        alt="Size Guide"
-                        style={{ width: '80%', height: 'auto', marginTop: '10px' }}
-                    />
-                    <Typography variant="h6" sx={{ marginTop: '20px', fontWeight: 'bold' }}>
-                        Size Guide:
-                    </Typography>
-                    <img
-                        src={product.sizeGuideImage}
-                        alt="Size Guide"
-                        style={{ width: '100%', height: 'auto', marginTop: '10px' }}
-                    />
-                </DialogContent>
-                <DialogActions>
-                    <Button onClick={handleDetailsClose} color="secondary">
-                        Close
-                    </Button>
-                </DialogActions>
-            </Dialog>
-        </Grid>
+                )}
+            </Box>
+            <ProductDetails product={product} open={openDetails} onClose={() => setOpenDetails(false)} />
+        </Card>
     );
 }
 
 function Merch() {
     const onSale = products.some((product) => product.available);
-    const productsSectionRef = useRef(null);
-    const isMobile = window.innerWidth <= 600; // Check if it's mobile
-    const backgroundImage = isMobile ? 'url(/imgs/merch/banner3.png)' : 'url(/imgs/merch/banner2.png)';
-
-    const handleScroll = () => {
-        if (productsSectionRef.current) {
-            const yOffset = -75;
-            const yPosition = productsSectionRef.current.getBoundingClientRect().top + yOffset;
-            window.scrollTo({ top: yPosition, behavior: 'smooth' });
-        }
-    };
-
+    const productsRef = useRef(null);
 
     return (
-        <div>
-            {/* Banner Section */}
-            <div style={{
-                backgroundImage: backgroundImage, 
-                backgroundSize: 'cover', 
-                backgroundPosition: 'center',
-                width: '100%',
-                height: '70vh',
-                color: 'black', 
-                padding: '100px 0',
-                textAlign: 'center',
-                position: 'relative',
-                bottom: 20,
-            }} 
-            >
-            <div style={{
-                    position: 'relative',
-                    zIndex: 2,
-                    display: 'flex', 
-                    flexDirection: 'column', 
-                    justifyContent: 'center', 
-                    alignItems: 'flex-end', 
-                    height: '90%', 
-                    color: 'black',
-                    textAlign: 'right',
-                    paddingRight: '5vw',
-                    width: '50%',
-                    marginLeft: 'auto',
-                }}>
-                <Typography variant="h1" sx={{ fontWeight: 'bold', marginBottom: '20px', color: "#ffffff", textShadow: '4px 5px 5px rgba(3, 4, 44, 0.7)', fontSize: { xs: '1.90rem', sm: '3rem', md: '4rem', lg: '4rem'},}}>
-                    {onSale ? 'Shop ECE Club Hoodies!' : 'ECE Club Hoodies'}
-                </Typography>
-                {onSale && (
-                    <Typography variant="h5" sx={{ fontWeight: 'bold', marginBottom: '30px', color: "#ffffff", textShadow: '4px 5px 5px rgba(3, 4, 44, 0.7)', fontSize: { xs: '0.85rem', sm: '1rem', md: '2rem', lg: '2rem' }}}>
-                        Only available for a limited time. <br/>
-                    </Typography>
-                )}
-                <Button 
-                    variant="contained" 
-                    color="primary" 
-                    onClick={handleScroll}
-                    sx={{ padding: { xs: '7px 20px', sm: '7px 20px', md: '10px 30px', lg: '10px 30px'}, backgroundColor: '#13178a', fontSize: { xs: '0.75rem', sm: '2rem', md: '2rem', lg: '2rem'}, fontWeight: 'bold', boxShadow: '3px 4px 15px rgba(0, 0, 0, 0.3)', '&:hover': { backgroundColor: '#0c0f66'}}}
-                >
+        <Page
+            kicker="// MERCH"
+            title={onSale ? 'Shop ECE Club Hoodies!' : 'ECE Club Hoodies'}
+            intro={onSale && 'Only available for a limited time.'}
+        >
+            <Box sx={{
+                backgroundImage: { xs: 'url(/imgs/merch/banner3.png)', sm: 'url(/imgs/merch/banner2.png)' },
+                backgroundSize: 'cover', backgroundPosition: { xs: 'center', sm: 'left center' },
+                height: { xs: 420, md: 480 }, borderRadius: 3,
+                display: 'flex', alignItems: 'flex-end', justifyContent: 'flex-end', p: { xs: 2, md: 4 },
+            }}>
+                <Button onClick={() => productsRef.current.scrollIntoView({ behavior: 'smooth' })} sx={{ ...primaryBtn, ...focusRing }}>
                     {onSale ? 'Shop Now' : 'See The Hoodie'}
                 </Button>
-            </div>
-        </div>
+            </Box>
 
-            {/* Products Section */}
-            <Container ref={productsSectionRef} sx={{ padding: '20px', minHeight: '75vh', minWidth: '97vw' }}>
-                <Typography variant="h4" gutterBottom sx={{ fontWeight: 'bold', fontSize: { xs: '2rem', sm: '3rem', md: '3rem' } }}>
+            {/* scroll margin keeps the heading below the fixed navbar */}
+            <Box ref={productsRef} sx={{ mt: 6, scrollMarginTop: '90px' }}>
+                <Typography component="h2" sx={{ ...display, color: TEXT, fontWeight: 700, fontSize: { xs: 26, md: 32 }, mb: 2.5 }}>
                     Featured Products
                 </Typography>
-                <br/>
-                <Grid container spacing={3}>
+                <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))' }}>
                     {products.map((product) => (
                         <ProductCard key={product.id} product={product} />
                     ))}
-                </Grid>
-            </Container>
-        </div>
+                </Box>
+            </Box>
+        </Page>
     );
 }
 

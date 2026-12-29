@@ -3,7 +3,7 @@ import { Instagram, SmartToy, Mail } from '@mui/icons-material';
 import { BottomNavigation, BottomNavigationAction, Paper } from '@mui/material';
 import { CLUB_EMAIL, DISCORD_URL, INSTAGRAM_URL } from '../config';
 
-const iconStyle = { fontSize: "5vh", fill: "white" };
+const iconStyle = { fontSize: 36, fill: "white" };
 const newTab = { target: "_blank", rel: "noopener noreferrer" };
 
 function Footer() {

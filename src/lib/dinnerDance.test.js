@@ -1,0 +1,39 @@
+import { className, dinnerDanceStatus, formatDate } from './dinnerDance';
+
+const BEFORE = new Date('2027-01-15T12:00:00-05:00');
+const event = (status, date = '2027-02-12') => ({ status, date });
+
+test.each(['tba', 'announced', 'on-sale', 'sold-out', 'closed'])('keeps the %s status', (status) => {
+  expect(dinnerDanceStatus(event(status), BEFORE)).toBe(status);
+});
+
+test('reads the status in any case and trimmed', () => {
+  expect(dinnerDanceStatus(event('  On-Sale '), BEFORE)).toBe('on-sale');
+});
+
+test.each(['', 'soon', 'over', undefined])('treats the status %p as tba', (status) => {
+  expect(dinnerDanceStatus(event(status), BEFORE)).toBe('tba');
+});
+
+test('is over only once the event day has ended in Toronto', () => {
+  // Offsets are deliberately not Toronto's: these are the same instants seen from elsewhere.
+  expect(dinnerDanceStatus(event('on-sale'), new Date('2027-02-13T04:59:59Z'))).toBe('on-sale');
+  expect(dinnerDanceStatus(event('on-sale'), new Date('2027-02-13T05:00:00Z'))).toBe('over');
+  expect(dinnerDanceStatus(event('on-sale'), new Date('2027-02-13T10:00:00+09:00'))).toBe('on-sale');
+});
+
+test.each(['', 'February 12', '2027-13-01', '2027-02-30', undefined])('is never over with the date %p', (date) => {
+  expect(dinnerDanceStatus({ status: 'closed', date }, new Date('2099-01-01'))).toBe('closed');
+});
+
+test('formats the date without shifting it', () => {
+  expect(formatDate('2027-02-12')).toBe('Friday, February 12, 2027');
+  expect(formatDate('2027-02-12 18:00')).toBe('Friday, February 12, 2027');
+  expect(formatDate('')).toBe('');
+});
+
+test('names the class after the event year', () => {
+  expect(className('2027-02-12')).toBe('2T7');
+  expect(className('2030-02-08')).toBe('3T0');
+  expect(className('')).toBe('');
+});

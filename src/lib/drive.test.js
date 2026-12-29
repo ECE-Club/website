@@ -82,7 +82,7 @@ describe('imageUrls', () => {
 
 test('settings turns Name/Value rows into an object', () => {
   expect(settings([
-    { Name: 'lockers open', Value: 'yes' },
+    { Name: 'Lockers Open', Value: 'yes' },
     { Name: '', Value: 'ignored' },
     { Name: 'locker link', Value: '' },
   ])).toEqual({ 'lockers open': 'yes', 'locker link': '' });

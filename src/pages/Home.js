@@ -7,21 +7,14 @@ import {
   Event, People, Inbox, Article, NewspaperOutlined,
   School, MeetingRoom, Forum, ArrowForward,
 } from '@mui/icons-material';
+import NextEvent from '../components/NextEvent';
 import { DISCORD_URL } from '../config';
-
-const CYAN = '#38bdf8';
-const INDIGO = '#6366f1';
-const AMBER = '#fbbf24';
-const INK = '#04101f';
-const TEXT = '#e6edf7';
-const MUTED = '#94a3b8';
+import {
+  CYAN, INDIGO, AMBER, TEXT, MUTED, display, body, mono, glass, primaryBtn, ghostBtn, reduceMotion,
+} from '../theme';
 
 // Optional: put a photo in public/imgs/home/ and set this, e.g. '/imgs/home/hero.jpg'
 const HERO_PHOTO = '';
-
-const display = { fontFamily: "'Space Grotesk', 'Inter', sans-serif" };
-const body = { fontFamily: "'Inter', sans-serif" };
-const mono = { fontFamily: "'JetBrains Mono', 'Courier New', monospace" };
 
 // Circuit-board tile, drawn in SVG and used as a repeating background
 const circuitSvg = `<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'>
@@ -36,7 +29,6 @@ const fadeMask = 'radial-gradient(ellipse at 70% 30%, #000 15%, transparent 72%)
 const fadeUp = keyframes`from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; }`;
 const shift = keyframes`0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; }`;
 const blink = keyframes`0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; }`;
-const reduceMotion = { '@media (prefers-reduced-motion: reduce)': { animation: 'none !important' } };
 
 const whatWeDo = [
   { icon: <Event />, title: 'Events', text: 'From the ECE Dinner Dance to socials, we run the events that make the program feel like a community.' },
@@ -52,33 +44,6 @@ const quickLinks = [
   { icon: Inbox, name: 'Contact Us', link: '/contactus', info: 'Ways to reach the club' },
   { icon: Article, name: 'Resources', link: '/resources', info: 'Important club documents' },
 ];
-
-const glass = {
-  bgcolor: 'rgba(255,255,255,0.04)',
-  border: '1px solid rgba(148,163,184,0.18)',
-  backdropFilter: 'blur(8px)',
-  borderRadius: 3,
-  transition: 'transform .25s ease, border-color .25s ease, box-shadow .25s ease',
-  '@media (hover: hover)': {
-  '&:hover': {
-    transform: 'translateY(-4px)',
-    borderColor: 'rgba(56,189,248,0.6)',
-    boxShadow: '0 12px 40px -12px rgba(56,189,248,0.35)',
-  },
-},
-};
-
-const primaryBtn = {
-  ...body, background: `linear-gradient(135deg, ${CYAN}, ${INDIGO})`, color: INK,
-  fontWeight: 600, textTransform: 'none', borderRadius: 2, px: 3, py: 1.3,
-  boxShadow: '0 8px 30px -8px rgba(56,189,248,0.6)',
-  '&:hover': { filter: 'brightness(1.1)', boxShadow: '0 10px 36px -8px rgba(56,189,248,0.8)' },
-};
-const ghostBtn = {
-  ...body, color: TEXT, fontWeight: 600, textTransform: 'none', borderRadius: 2, px: 3, py: 1.3,
-  border: '1px solid rgba(148,163,184,0.4)',
-  '&:hover': { borderColor: CYAN, color: CYAN, bgcolor: 'rgba(56,189,248,0.08)' },
-};
 
 function SectionTitle({ kicker, title }) {
   return (
@@ -118,9 +83,9 @@ function Home() {
           <Grid2 container spacing={6} alignItems="center">
             <Grid2 xs={12} md={7} sx={{ animation: `${fadeUp} .7s ease both`, ...reduceMotion }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                <Box component="img" src={`${process.env.PUBLIC_URL}/favicon.svg`} alt="" sx={{ width: 40, height: 40 }} />
+                <Box component="img" src={`${process.env.PUBLIC_URL}/logo-white.svg`} alt="" sx={{ width: 40, height: 40 }} />
                 <Typography sx={{ ...mono, color: CYAN, fontSize: 13, letterSpacing: 1.5 }}>
-                  <Box component="span" sx={{ color: AMBER }}>//</Box> THE UNIVERSITY OF TORONTO
+                  <Box component="span" sx={{ color: AMBER }}>{'//'}</Box> THE UNIVERSITY OF TORONTO
                 </Typography>
               </Box>
 
@@ -152,6 +117,7 @@ function Home() {
                   See upcoming events
                 </Button>
               </Box>
+              <NextEvent />
             </Grid2>
 
             {/* Terminal card */}

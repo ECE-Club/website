@@ -23,5 +23,3 @@ jobs:
       - run: npm ci
       - run: npm test -- --watchAll=false
       - run: npm run build
-        env:
-          CI: false # lint warnings do not fail the build until the old events page is replaced

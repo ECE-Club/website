@@ -1,40 +1,41 @@
 import React from 'react';
-import { Typography } from '@mui/material';
+import { Box, Typography } from '@mui/material';
+import Page from '../components/Page';
+import Card from '../components/Card';
+import ExternalLink from '../components/ExternalLink';
+import { TEXT, MUTED, display, body } from '../theme';
+
+const resources = [
+    {
+        title: 'Our Constitution',
+        link: 'https://docs.google.com/document/d/1h27XJJgVn1BLEZBKAUW7nLJZCLxkLktilktKQ-Bmlx4/',
+        info: 'The Constitution of the University of Toronto Electrical and Computer Engineering Undergraduate Club. '
+            + 'Serving as our main governing document. Click here to hear about the specifics of our purpose, '
+            + 'our responsibilities, and our general operation.',
+    },
+    {
+        title: 'Skule Courses',
+        link: 'https://courses.skule.ca/',
+        info: 'The Skule Courses website managed by the University of Toronto Engineering Society. '
+            + 'An archive of U of T Engineering courses, with past midterms, exams, notes, syllabi, and more.',
+    },
+];
 
 function Resources() {
-
     return (
-        <div>
-            <Typography sx={{ color: "white", margin: "10px 30px 0 30px" }} variant="h4">
-                Resources
-            </Typography>
-            <Typography sx={{ color: "white", margin: "10px 30px 10px 30px" }} variant="h6">
-                Important documents and links that we would like you to see.
-            </Typography>
-            <br/>
-            <div style={{ borderRadius: "20px", background: "white", padding: "20px", margin: "10px 30px 18px 30px" }}>
-                <Typography component="a" href="https://docs.google.com/document/d/1h27XJJgVn1BLEZBKAUW7nLJZCLxkLktilktKQ-Bmlx4/" target="_blank" rel="noopener noreferrer" sx={{ display: "block", textDecoration: "none", color: "#152a51", margin: "10px 30px 10px 30px" }} variant="h5">
-                    1. Our Constitution
-                </Typography>
-                <Typography sx={{ color: "#152a51", margin: "10px 30px 10px 30px" }} variant="h6">
-                    The Constitution of the University of Toronto Electrical and Computer Engineering Undergraduate Club. 
-                    Serving as our main governing document. 
-                    Click here to hear about the specifics of our purpose, our responsibilities,
-                    and our general operation.
-                </Typography>
-            </div>
-            <div style={{ borderRadius: "20px", background: "white", padding: "20px", margin: "10px 30px 18px 30px" }}>
-                <Typography component="a" href="https://courses.skule.ca/" target="_blank" rel="noopener noreferrer" sx={{ display: "block", textDecoration: "none", color: "#152a51", margin: "10px 30px 10px 30px" }} variant="h5">
-                    2. Skule Courses
-                </Typography>
-                <Typography sx={{ color: "#152a51", margin: "10px 30px 10px 30px" }} variant="h6">
-                    The Skule Courses website managed by the University of Toronto Engineering Society. 
-                    An archive of U of T Engineering courses, with past midterms, exams, notes, syllabi, and more.
-                </Typography>
-            </div>
-        </div>
-        
-    )
+        <Page kicker="// RESOURCES" title="Resources" intro="Important documents and links that we would like you to see.">
+            <Box sx={{ display: 'grid', gap: 2.5 }}>
+                {resources.map(({ title, link, info }, i) => (
+                    <Card key={title} component={ExternalLink} href={link} sx={{ display: 'block', p: 3, textDecoration: 'none', overflowWrap: 'anywhere' }}>
+                        <Typography component="h2" sx={{ ...display, color: TEXT, fontWeight: 700, fontSize: 22 }}>
+                            {i + 1}. {title}
+                        </Typography>
+                        <Typography sx={{ ...body, color: MUTED, mt: 1, lineHeight: 1.6 }}>{info}</Typography>
+                    </Card>
+                ))}
+            </Box>
+        </Page>
+    );
 }
-  
+
 export default Resources;
