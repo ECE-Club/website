@@ -23,7 +23,7 @@ const renderAt = (path) => render(
 );
 
 test.each([
-    '/', '/meettheteam', '/contactus', '/resources', '/events', '/dinnerdance', '/articles', '/merch',
+    '/', '/meettheteam', '/contactus', '/resources', '/events', '/dinnerdance', '/articles', '/merch', '/puzzles',
 ])('renders %s', (path) => {
     renderAt(path);
     expect(screen.queryByText('Page not found')).not.toBeInTheDocument();
