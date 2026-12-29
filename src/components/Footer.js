@@ -1,28 +1,22 @@
 import React from 'react';
-import { Instagram } from '@mui/icons-material';
-import { Facebook } from '@mui/icons-material';
-import { SmartToy } from '@mui/icons-material';
-import { Mail } from '@mui/icons-material';
-import { BottomNavigation } from '@mui/material';
-import { BottomNavigationAction } from '@mui/material';
-import { Paper } from '@mui/material';
+import { Instagram, SmartToy, Mail } from '@mui/icons-material';
+import { BottomNavigation, BottomNavigationAction, Paper } from '@mui/material';
+import { useLinks } from '../hooks/useSiteContent';
+import { safeLink } from '../lib/drive';
+
+const iconStyle = { fontSize: 36, fill: "white" };
+const newTab = { target: "_blank", rel: "noopener noreferrer" };
 
 function Footer() {
-
-    function goToUrl(url) {
-        window.location.replace(url);
-    }
+    const { instagram, discord, email } = useLinks();
 
     return (
         <div>
             <Paper sx={{ height: "55px", position: 'fixed', bottom: 0, left: 0, right: 0 }} elevation={10} >
-                <BottomNavigation
-                    onChange={(event, value) => goToUrl(value)}
-                    style={{ background: '#152a51' }}
-                >
-                    <BottomNavigationAction value="https://www.instagram.com/ece__club/" icon={<Instagram style={{fontSize:"5vh", fill: "white"}} />} />
-                    <BottomNavigationAction value="https://discord.gg/rhawdWcJR5" icon={<SmartToy style={{fontSize:"5vh", fill: "white"}} />} />
-                    <BottomNavigationAction value="mailto:ececlub@ecf.utoronto.ca" icon={<Mail style={{fontSize:"5vh", fill: "white"}} />} />
+                <BottomNavigation style={{ background: '#152a51' }}>
+                    <BottomNavigationAction component="a" href={safeLink(instagram)} {...newTab} aria-label="Instagram" icon={<Instagram style={iconStyle} />} />
+                    <BottomNavigationAction component="a" href={safeLink(discord)} {...newTab} aria-label="Discord" icon={<SmartToy style={iconStyle} />} />
+                    <BottomNavigationAction component="a" href={safeLink(`mailto:${email}`)} aria-label="Email" icon={<Mail style={iconStyle} />} />
                 </BottomNavigation>
             </Paper>
             <br />

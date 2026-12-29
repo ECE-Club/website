@@ -1,56 +1,53 @@
 import React from 'react';
-import { Typography, Grid, Card, CardContent, CardActions, Button, CardMedia } from '@mui/material';
-import articles from '../data/articles.js';
+import { Box, Typography } from '@mui/material';
+import { ArrowForward } from '@mui/icons-material';
+import Page from '../components/Page';
+import Card from '../components/Card';
+import ExternalLink from '../components/ExternalLink';
+import Note, { emptyNote } from '../components/Note';
+import { useYearContent } from '../hooks/useSiteContent';
+import { isShown, pictures, safeLink } from '../lib/drive';
+import { CYAN, TEXT, MUTED, display, body } from '../theme';
 
 function Articles() {
-
-    function goToUrl(url) {
-        window.open(url, '_blank');
-    }
+    const { rows, status } = useYearContent('Articles');
+    const articles = rows.filter((row) => isShown(row) && safeLink(row.Link));
 
     return (
-        <div>
-            <Typography sx={{ color: "white", margin: "10px 30px 0 30px" }} variant="h4">
-                Articles
-            </Typography>
-            <Typography sx={{ color: "white", margin: "10px 30px 10px 30px" }} variant="h6">
-                Explore a diverse collection of articles to help you thrive academically and socially
-            </Typography>
-            <br/>
-            <Grid container spacing={3} sx={{ padding: "0 30px" }}>
-                {articles.map(article => (
-                <Grid item xs={12} sm={6} md={4} key={article.id} sx={{ display: 'flex' }}>
-                    <Card sx={{ borderRadius: "20px", display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                        <CardMedia
-                            component="img"
-                            height="180"
-                            image={article.image}
-                            alt={article.title}
-                            sx={{objectPosition: 'center 23%'}}
-                        />
-                        <CardContent>
-                            <Typography
-                            onClick={() => goToUrl(article.link)}
-                            sx={{ cursor: 'pointer', color: "#152a51", marginBottom: "10px" }}
-                            variant="h5"
-                            >
-                            {article.title}
+        <Page
+            kicker="// ARTICLES"
+            title="Articles"
+            intro="Explore a diverse collection of articles to help you thrive academically and socially"
+        >
+            {articles.length === 0 && <Note>{emptyNote(status, 'articles')}</Note>}
+            <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))' }}>
+                {articles.map((article) => (
+                    <Card
+                        key={article.Link}
+                        component={ExternalLink}
+                        href={safeLink(article.Link)}
+                        sx={{ display: 'flex', flexDirection: 'column', textDecoration: 'none' }}
+                    >
+                        {pictures(article.Image).slice(0, 1).map((src) => (
+                            <Box key={src} component="img" src={src} alt="" sx={{
+                                width: '100%', height: 180, objectFit: 'cover', objectPosition: 'center 23%',
+                                borderTopLeftRadius: 'inherit', borderTopRightRadius: 'inherit',
+                            }} />
+                        ))}
+                        <Box sx={{ p: 3, display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
+                            <Typography component="h2" sx={{ ...display, color: TEXT, fontWeight: 700, fontSize: 22 }}>
+                                {article.Title}
                             </Typography>
-                            <Typography sx={{ color: "#152a51" }} variant="body1">
-                            {article.description}
-                            </Typography>
-                        </CardContent>
-                        <CardActions sx={{ justifyContent: 'flex-end' }}>
-                            <Button size="small" color="primary" onClick={() => goToUrl(article.link)}>
-                            Read More
-                            </Button>
-                        </CardActions>
+                            <Typography sx={{ ...body, color: MUTED, mt: 1, lineHeight: 1.6 }}>{article.Description}</Typography>
+                            <Box sx={{ ...body, color: CYAN, fontWeight: 600, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 0.5, mt: 'auto', pt: 2 }}>
+                                Read More <ArrowForward sx={{ fontSize: 18 }} />
+                            </Box>
+                        </Box>
                     </Card>
-                </Grid>
                 ))}
-            </Grid>
-        </div>
-    )
+            </Box>
+        </Page>
+    );
 }
-  
+
 export default Articles;

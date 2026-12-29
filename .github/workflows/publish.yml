@@ -1,0 +1,85 @@
+# Builds main and puts the finished site on the `deploy` branch, which the web server collects.
+name: Publish
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  # Runs the packages' own code, so it gets no write access.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test -- --watchAll=false
+      - run: npm run build
+        env:
+          BUILD_PATH: ${{ runner.temp }}/site
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: ${{ runner.temp }}/site
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: ${{ runner.temp }}/site
+      - name: Update the deploy branch
+        env:
+          SITE: ${{ runner.temp }}/site
+        run: |
+          echo "$GITHUB_SHA" > "$SITE/version.txt"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          parent=$(git ls-remote origin refs/heads/deploy | cut -f1)
+          [ -z "$parent" ] || git fetch --depth 1 origin "$parent"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/deploy-index"
+          git --work-tree="$SITE" add --all --force
+          commit=$(git commit-tree "$(git write-tree)" ${parent:+-p "$parent"} -m "Publish $GITHUB_SHA")
+          git push origin "$commit:refs/heads/deploy"
+      - name: Tell the web server
+        env:
+          WEBHOOK: ${{ secrets.PLESK_WEBHOOK_URL }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "::warning::PLESK_WEBHOOK_URL is not set, so the live site was not updated."
+            exit 0
+          fi
+          curl --fail --silent --show-error --output /dev/null --request POST "$WEBHOOK"
+          for attempt in $(seq 1 20); do
+            live=$(curl --silent "https://ece.skule.ca/version.txt?$GITHUB_SHA-$attempt" || true)
+            if [ "$live" = "$GITHUB_SHA" ]; then
+              # Pages other than the homepage need the server's rewrite rule.
+              curl --fail --silent --show-error --output /dev/null https://ece.skule.ca/events
+              echo "Live."
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::The live site is not running $GITHUB_SHA."
+          exit 1
