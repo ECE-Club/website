@@ -6,10 +6,8 @@ import useLanguage from '../hooks/useLanguage';
 import { problemFor } from '../lib/codingProblem';
 import { LANGUAGES, stubFor } from '../lib/codePrograms';
 import { runCode } from '../lib/codeRunner';
-import { CYAN, INK, TEXT, MUTED, SOFT, AMBER, display, body, mono, primaryBtn, ghostBtn } from '../theme';
+import { CYAN, INK, LINE, TEXT, MUTED, SOFT, AMBER, display, body, mono, primaryBtn, ghostBtn } from '../theme';
 
-const focusRing = { '&.Mui-focusVisible': { outline: `2px solid ${CYAN}`, outlineOffset: 2 } };
-const noLift = { '@media (hover: hover)': {} };
 const text = { ...body, color: SOFT, lineHeight: 1.6, maxWidth: 780 };
 // Without this the font draws => and << as one symbol, which is confusing to copy.
 const codeFont = { ...mono, fontVariantLigatures: 'none' };
@@ -18,7 +16,7 @@ const subheading = { ...display, color: TEXT, fontWeight: 600, fontSize: 17, mt:
 // Below 16px, iPhones zoom in when the box is tapped.
 const field = {
   fontSize: 16, color: TEXT, bgcolor: INK,
-  border: '1px solid rgba(148,163,184,0.4)', borderRadius: 2,
+  border: `1px solid ${MUTED}`, borderRadius: '4px',
   '&:focus-visible': { outline: `2px solid ${CYAN}`, outlineOffset: 2 },
 };
 const editor = {
@@ -47,7 +45,7 @@ const show = ({ name }, args) => `${name}(${args.map((value) => JSON.stringify(v
 
 function TestResult({ call, expected, result }) {
   return (
-    <Box component="li" sx={{ borderTop: '1px solid rgba(148,163,184,0.18)', py: 1.5 }}>
+    <Box component="li" sx={{ borderTop: `1px solid ${LINE}`, py: 1.5 }}>
       <Typography sx={{ ...body, color: result.passed ? CYAN : AMBER, fontWeight: 600, fontSize: 15 }}>
         {result.passed ? '✓ Passed' : '✗ Failed'}
       </Typography>
@@ -110,7 +108,7 @@ function CodingPuzzle({ day }) {
   };
 
   return (
-    <Card component="section" aria-labelledby="coding-heading" sx={{ ...noLift, p: { xs: 2, md: 4 } }}>
+    <Card component="section" aria-labelledby="coding-heading" sx={{ p: { xs: 2, md: 4 } }}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 2 }}>
         <Typography id="coding-heading" component="h2" sx={{ ...display, color: TEXT, fontWeight: 700, fontSize: { xs: 24, md: 28 } }}>
           Coding
@@ -151,16 +149,16 @@ function CodingPuzzle({ day }) {
         onChange={(event) => setAnswer(event.target.value)} sx={editor} />
 
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: 2 }}>
-        <Button onClick={run} aria-disabled={running} sx={{ ...primaryBtn, ...focusRing }}>Run tests</Button>
+        <Button onClick={run} aria-disabled={running} sx={primaryBtn}>Run tests</Button>
         <Button aria-expanded={hintOpen} aria-controls="coding-hint" onClick={() => setHintOpen(!hintOpen)}
-          sx={{ ...ghostBtn, ...focusRing }}>
+          sx={ghostBtn}>
           {hintOpen ? 'Hide hint' : 'Show hint'}
         </Button>
         <Button aria-expanded={solutionOpen} aria-controls="coding-solution" onClick={toggleSolution}
-          disabled={running} sx={{ ...ghostBtn, ...focusRing }}>
+          disabled={running} sx={ghostBtn}>
           {solutionOpen ? 'Hide solution' : 'Show solution'}
         </Button>
-        <Button onClick={reset} disabled={running} sx={{ ...ghostBtn, ...focusRing }}>Reset code</Button>
+        <Button onClick={reset} disabled={running} sx={ghostBtn}>Reset code</Button>
       </Box>
 
       {/* Always on the page, because screen readers only announce changes inside it. */}

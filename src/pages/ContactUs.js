@@ -1,54 +1,37 @@
 import React from 'react';
-import { Box } from '@mui/material';
-import { Instagram, SmartToy, Mail, Link } from '@mui/icons-material';
+import { Box, Typography } from '@mui/material';
+import ExternalLink from '../components/ExternalLink';
 import Page from '../components/Page';
-import ContactCard from '../components/ContactCard';
+import { TraceItem } from '../components/Trace';
 import { useLinks } from '../hooks/useSiteContent';
 import { safeLink } from '../lib/drive';
+import { itemTitle, paragraph, textLink } from '../theme';
 
 // "https://linktr.ee/ece__club" is shown as "@ece__club"
 const handle = (link) => `@${link.split(/[?#]/)[0].split('/').filter(Boolean).pop() ?? ''}`;
 
 function ContactUs() {
-    const links = useLinks();
-    const instagram = safeLink(links.instagram);
-    const linktree = safeLink(links.linktree);
+  const links = useLinks();
+  const instagram = safeLink(links.instagram);
+  const linktree = safeLink(links.linktree);
+  const ways = [
+    ['Instagram', instagram, handle(instagram), 'Announcements, promotions, and more. DMs always open.'],
+    ['Discord', safeLink(links.discord), 'Join the server', 'Our community. Join here for everything ECE Club.'],
+    ['Email', safeLink(`mailto:${links.email}`), links.email, 'Reach out here for formal inquiries. Fast replies.'],
+    ['Linktree', linktree, handle(linktree), 'All of the links and resources you need in one place.'],
+  ];
 
-    return (
-        <Page kicker="// CONTACT US" title="Contact Us" intro="The best ways to get in touch."
-            description="How to reach the ECE Club at the University of Toronto.">
-            <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))' }}>
-                <ContactCard
-                    icon={<Instagram />}
-                    name="Instagram"
-                    link={instagram}
-                    at={handle(instagram)}
-                    info="Announcements, promotions, and more. DMs always open."
-                />
-                <ContactCard
-                    icon={<SmartToy />}
-                    name="Discord"
-                    link={safeLink(links.discord)}
-                    at="ECE Club"
-                    info="Our community. Join here for everything ECE Club."
-                />
-                <ContactCard
-                    icon={<Mail />}
-                    name="E-mail"
-                    link={safeLink(`mailto:${links.email}`)}
-                    at={links.email}
-                    info="Reach out here for formal inquiries. Fast replies."
-                />
-                <ContactCard
-                    icon={<Link />}
-                    name="Linktree"
-                    link={linktree}
-                    at={handle(linktree)}
-                    info="All of the links and resources you need in one place."
-                />
-            </Box>
-        </Page>
-    );
+  return (
+    <Page title="Contact Us" intro="The best ways to get in touch." description="How to reach the ECE Club at the University of Toronto.">
+      {ways.map(([name, link, label, info]) => (
+        <TraceItem key={name}>
+          <Typography component="h2" sx={itemTitle}>{name}</Typography>
+          <Typography sx={{ ...paragraph, mt: 0.5 }}>{info}</Typography>
+          <Box component={ExternalLink} href={link} sx={{ ...textLink, display: 'inline-block', mt: 1, overflowWrap: 'anywhere' }}>{label}</Box>
+        </TraceItem>
+      ))}
+    </Page>
+  );
 }
 
 export default ContactUs;

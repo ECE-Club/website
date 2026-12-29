@@ -1,28 +1,40 @@
 import React from 'react';
-import { Instagram, SmartToy, Mail } from '@mui/icons-material';
-import { BottomNavigation, BottomNavigationAction, Paper } from '@mui/material';
+import { Box, Container } from '@mui/material';
+import ExternalLink from './ExternalLink';
 import { useLinks } from '../hooks/useSiteContent';
 import { safeLink } from '../lib/drive';
+import { INK, LINE, MUTED, TEXT, body, display, textLink } from '../theme';
 
-const iconStyle = { fontSize: 36, fill: "white" };
-const newTab = { target: "_blank", rel: "noopener noreferrer" };
+const row = { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 4, rowGap: 2 };
 
+// The university's name is in words, because student groups may not use its official signature.
 function Footer() {
-    const { instagram, discord, email } = useLinks();
+  const { instagram, discord, email } = useLinks();
+  const links = [['Instagram', instagram], ['Discord', discord], [email, `mailto:${email}`]];
 
-    return (
-        <div>
-            <Paper sx={{ height: "55px", position: 'fixed', bottom: 0, left: 0, right: 0 }} elevation={10} >
-                <BottomNavigation style={{ background: '#152a51' }}>
-                    <BottomNavigationAction component="a" href={safeLink(instagram)} {...newTab} aria-label="Instagram" icon={<Instagram style={iconStyle} />} />
-                    <BottomNavigationAction component="a" href={safeLink(discord)} {...newTab} aria-label="Discord" icon={<SmartToy style={iconStyle} />} />
-                    <BottomNavigationAction component="a" href={safeLink(`mailto:${email}`)} aria-label="Email" icon={<Mail style={iconStyle} />} />
-                </BottomNavigation>
-            </Paper>
-            <br />
-        </div>
-    )
-
+  return (
+    <Box component="footer" sx={{ ...body, bgcolor: INK, color: MUTED, borderTop: `1px solid ${LINE}`, fontSize: 14 }}>
+      <Container maxWidth="lg" sx={{ py: 4 }}>
+        <Box sx={{ ...row, pb: 3 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <Box component="img" src={`${process.env.PUBLIC_URL}/logo-white.svg`} alt="" sx={{ width: 48, height: 48, flexShrink: 0 }} />
+            <div>
+              <Box sx={{ ...display, color: TEXT, fontSize: 17, lineHeight: 1.4 }}>Electrical and Computer Engineering Club</Box>
+              University of Toronto
+            </div>
+          </Box>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 3 }}>
+            {links.filter(([, link]) => safeLink(link)).map(([name, link]) => (
+              <Box key={name} component={ExternalLink} href={safeLink(link)} sx={{ ...textLink, py: 1 }}>{name}</Box>
+            ))}
+          </Box>
+        </Box>
+        <Box sx={{ borderTop: `1px solid ${LINE}`, pt: 3 }}>
+          Site maintained by the ECE Club.
+        </Box>
+      </Container>
+    </Box>
+  );
 }
 
 export default Footer;
