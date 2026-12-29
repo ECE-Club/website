@@ -7,16 +7,19 @@ Do this every May, when the new team takes over. Allow an hour.
 The outgoing team gives the new Communications Director and webmasters:
 
 - [ ] Write access to this GitHub repository, and remove people who have left
+- [ ] The login of the ECE-Club GitHub account, with its recovery email and two-step codes, through a password manager. It is the only admin, and the only account that can merge into `main`
 - [ ] Edit access to the club's Google shared drive
+- [ ] The team's Google Sheet. It must sit in the shared drive, not in one person's own Drive
 - [ ] The Plesk login for the web server, through a password manager. Never by chat, email or a document, and change the password each year
+- [ ] A copy of the server's `httpdocs/.htaccess`, kept in the shared drive. It is not in this repository
 
-Someone in the new team should be an admin of the repository. Only an admin can manage access and branch rules, and only an admin can merge into `main`.
+Only an admin can manage access and branch rules. No access should depend on one person: at least two people should be able to reach everything on this list.
 
 ## 2. Update the team page
 
-- [ ] Make this year's member sheet with the same headings as last year's: First Name, Last Name, Current Role, Year, UofT Email, LinkedIn, Discord
+- [ ] In the shared drive, make this year's member sheet with the same headings as last year's: First Name, Last Name, Current Role, Year, UofT Email, LinkedIn, Discord
 - [ ] In that sheet: File, Share, Publish to web, choose only the website tab, choose CSV. Everything on that tab becomes public
-- [ ] Put the photos in a new folder such as `public/imgs/2t7_2t8_pics`, named `FirstnameLastname.webp`. `public/imgs/compress_headshots.py` crops and shrinks them
+- [ ] Put the photos in a new folder such as `public/imgs/2t7_2t8_pics`, named `FirstnameLastname.webp`. `public/imgs/compress_headshots.py` crops and shrinks them: first set the two folders at the bottom of that file, then run it from `public/imgs`. It needs Python with Pillow
 - [ ] In `src/config.js`, set `TEAM_FOLDER` and `TEAM_SHEET_URL`. The page's title follows the folder name
 
 ## 3. Start the year's content
