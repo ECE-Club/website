@@ -5,8 +5,9 @@ import * as config from '../config';
 import useContent, { useCurrentYear } from '../hooks/useContent';
 
 jest.mock('../hooks/useContent', () => ({ __esModule: true, default: jest.fn(), useCurrentYear: jest.fn() }));
+jest.mock('../data/saved');
 jest.mock('../config', () => ({
-  __esModule: true, ALL_YEARS_SHEET_ID: '', INSTAGRAM_URL: 'https://example.com/instagram',
+  __esModule: true, ALL_YEARS_SHEET_ID: '',
 }));
 
 const NOTHING = 'Nothing scheduled right now. Follow us on Instagram for updates.';
@@ -47,14 +48,9 @@ test('shows the saved events and the announcement without a Drive sheet', () => 
   render(<Events />);
   expect(headings(1)).toEqual(['Events']);
   expect(headings(2)).toEqual(['Announcements', 'Upcoming', 'Past']);
-  const titles = headings(3);
-  expect(titles).toHaveLength(13);
-  expect(titles.slice(0, 3)).toEqual(['ECE Common Room Locker Rentals', 'ECE Dinner Dance 2T7', 'ECE Dinner Dance 2T6']);
-  expect(titles[12]).toBe('Magellan 101 Presentation');
-  expect(screen.getByRole('link', { name: 'Sign up today!' })).toHaveAttribute('href', expect.stringContaining('docs.google.com/forms'));
-  expect(screen.getByRole('link', { name: /Instagram Post/ })).toHaveAttribute('href', 'https://www.instagram.com/p/C_3dgc0vDrm/?hl=en');
-  expect(screen.getAllByRole('link', { name: 'More info' })).toHaveLength(8);
-  expect(screen.getAllByRole('img')).toHaveLength(13);
+  expect(headings(3)).toEqual(['Lockers', 'Next dance', 'Past panel', 'Past dance']);
+  expect(screen.getByRole('link', { name: 'Sign up' })).toHaveAttribute('href', 'https://example.com/lockers');
+  expect(screen.getAllByRole('link', { name: 'More info' })).toHaveLength(1);
   expect(calendarLinks()).toHaveLength(1);
 });
 
@@ -69,7 +65,7 @@ test('shows upcoming and past events from Drive, older years under their own hea
     ),
     last: ready(row({ Title: 'Year before', Start: '2026-03-01' })),
   });
-  expect(headings(3).slice(1)).toEqual(['Next one', 'Last one', '2025-2026', 'Year before']);
+  expect(headings(3)).toEqual(['Next one', 'Last one', '2025-2026', 'Year before']);
   expect(screen.getByText('Wednesday, January 20, 2027, 6:00 PM')).toBeInTheDocument();
   expect(screen.getByText('BA1120')).toBeInTheDocument();
   expect(screen.getByText('Come by')).toBeInTheDocument();
@@ -97,14 +93,29 @@ test.each([
 ])('says so when %s fails', (_, years) => {
   renderDrive({}, years);
   expect(document.body).toHaveTextContent(FAILED);
-  expect(screen.getByRole('link', { name: 'Instagram' })).toHaveAttribute('href', config.INSTAGRAM_URL);
+  expect(screen.getByRole('link', { name: 'Instagram' })).toHaveAttribute('href', 'https://example.com/instagram');
   expect(screen.queryByText('2025-2026')).not.toBeInTheDocument();
 });
 
 test('says nothing is scheduled when the sheet is empty', () => {
   renderDrive({ now: ready(), last: ready() });
   expect(document.body).toHaveTextContent(NOTHING);
-  expect(headings(3)).toEqual(['ECE Common Room Locker Rentals']);
+  expect(headings(2)).toEqual(['Upcoming', 'Past']);
+  expect(headings(3)).toEqual([]);
+});
+
+test("shows this year's announcements, which need no Start, only under Announcements", () => {
+  renderDrive({
+    now: ready(
+      row({ Title: 'Lockers', Start: '', Type: 'ANNOUNCEMENT' }),
+      row({ Title: 'Dated news', Type: 'Announcement' }),
+      row({ Title: 'Hidden news', Type: 'Announcement', Show: 'no' }),
+    ),
+    last: ready(row({ Title: 'Old news', Type: 'Announcement' })),
+  });
+  expect(headings(2)).toEqual(['Announcements', 'Upcoming', 'Past']);
+  expect(headings(3)).toEqual(['Lockers', 'Dated news']);
+  expect(document.body).toHaveTextContent(NOTHING);
 });
 
 test("keeps last year's remaining events in Upcoming, in date order", () => {
@@ -112,5 +123,5 @@ test("keeps last year's remaining events in Upcoming, in date order", () => {
     now: ready(row({ Title: 'New year', Start: '2027-03-01' })),
     last: ready(row({ Title: 'Still to come', Start: '2027-02-01' })),
   });
-  expect(headings(3).slice(1)).toEqual(['Still to come', 'New year']);
+  expect(headings(3)).toEqual(['Still to come', 'New year']);
 });

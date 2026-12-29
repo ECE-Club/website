@@ -1,15 +1,15 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
 import Page from '../components/Page';
-import Card from '../components/Card';
+import Note from '../components/Note';
 import EventCard from '../components/EventCard';
 import ExternalLink from '../components/ExternalLink';
-import { CYAN, TEXT, display, body } from '../theme';
+import { TEXT, display } from '../theme';
 import useContent from '../hooks/useContent';
 import useEvents from '../hooks/useEvents';
+import { useLinks } from '../hooks/useSiteContent';
+import { safeLink } from '../lib/drive';
 import { splitEvents } from '../lib/events';
-import { announcements } from '../data/savedEvents';
-import { INSTAGRAM_URL } from '../config';
 
 const list = { display: 'grid', gap: 2.5, gridTemplateColumns: 'minmax(0, 1fr)' };
 const heading = { ...display, color: TEXT, fontWeight: 700 };
@@ -23,16 +23,9 @@ function Section({ title, children }) {
   );
 }
 
-function Note({ children }) {
-  return (
-    <Card sx={{ p: 3 }}>
-      <Typography sx={{ ...body, color: CYAN, fontSize: 18 }}>{children}</Typography>
-    </Card>
-  );
-}
-
 function FollowUs() {
-  return <>Follow us on <ExternalLink href={INSTAGRAM_URL} style={{ color: 'inherit' }}>Instagram</ExternalLink> for updates.</>;
+  const instagram = safeLink(useLinks().instagram);
+  return <>Follow us on <ExternalLink href={instagram} style={{ color: 'inherit' }}>Instagram</ExternalLink> for updates.</>;
 }
 
 const eventCards = (events, upcoming) => events.map((event) => (
@@ -60,14 +53,16 @@ function OlderYear({ year, sheetId, now }) {
 
 export default function Events() {
   const now = new Date();
-  const { status, upcoming, past, olderYears } = useEvents(now);
+  const { status, announcements, upcoming, past, olderYears } = useEvents(now);
 
   return (
     <Page kicker="// EVENTS" title="Events"
       intro="Explore our catalogue of upcoming and past events, showcasing a spectrum of amazing events.">
-      <Section title="Announcements">
-        {announcements.map((announcement) => <EventCard key={announcement.title} event={announcement} />)}
-      </Section>
+      {announcements.length > 0 && (
+        <Section title="Announcements">
+          {announcements.map((announcement) => <EventCard key={announcement.title} event={announcement} />)}
+        </Section>
+      )}
       <Section title="Upcoming">
         <Upcoming status={status} events={upcoming} />
       </Section>

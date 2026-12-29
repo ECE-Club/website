@@ -19,24 +19,36 @@ function endsBeforeStart(start, end) {
   return end.day < start.day || (start.timed && end.timed && end.at <= start.at);
 }
 
+const hasType = (row, type) => row.Type?.toLowerCase() === type;
+
+const cardFields = (row) => ({
+  title: row.Title,
+  location: row.Location,
+  description: row.Description,
+  link: row.Link,
+  linkLabel: row['Link Label'],
+  image: row.Image,
+  photos: row.Photos,
+});
+
+export function findAnnouncements(rows) {
+  return rows.filter((row) => row.Title && isShown(row) && hasType(row, 'announcement')).map(cardFields);
+}
+
 export function parseEvent(row) {
   const start = parseWhen(row.Start);
   if (!row.Title || !isShown(row) || !start) return null;
   const end = parseWhen(row.End);
   const goodEnd = end && !endsBeforeStart(start, end) ? end : null;
   return {
-    title: row.Title,
+    ...cardFields(row),
+    type: row.Type,
     start: start.at,
     startDay: start.day,
     allDay: !start.timed,
     end: goodEnd?.at ?? null,
     endDay: goodEnd?.day ?? start.day,
     endTimed: Boolean(goodEnd?.timed),
-    location: row.Location,
-    description: row.Description,
-    link: row.Link,
-    linkLabel: row['Link Label'],
-    image: row.Image,
   };
 }
 
@@ -46,7 +58,7 @@ function isPast(event, now) {
 
 export function splitEvents(rows, now) {
   const events = rows
-    .filter((row) => row.Type?.toLowerCase() !== 'academic date')
+    .filter((row) => !hasType(row, 'academic date') && !hasType(row, 'announcement'))
     .map(parseEvent)
     .filter(Boolean)
     .sort((a, b) => a.start - b.start);

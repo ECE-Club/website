@@ -10,7 +10,7 @@ export const TABS = {
   Events: ['Title', 'Start', 'End', 'Location', 'Description', 'Link', 'Link Label', 'Image', 'Photos', 'Type', 'Show'],
   'Dinner Dance': ['Name', 'Value'],
   'Dinner Dance Tickets': ['Name', 'Price', 'Includes', 'Show'],
-  Merch: ['Name', 'Price', 'Sizes', 'Images', 'Size Guide', 'Link', 'Available'],
+  Merch: ['Name', 'Price', 'Sizes', 'Images', 'Size Guide', 'Details', 'Link', 'Available'],
   Careers: ['Group', 'Title', 'Description', 'Link', 'Last Checked', 'Show'],
   Articles: ['Title', 'Description', 'Link', 'Image', 'Show'],
   'You Said We Did': ['Date', 'You Said', 'We Did', 'Show'],

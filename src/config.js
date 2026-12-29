@@ -7,13 +7,8 @@ export const TEAM_SHEET_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1v
 export const TEAM_LABEL = TEAM_FOLDER.replace('_pics', '').replace('_', '-').toUpperCase(); // "2T6-2T7"
 export const PHOTO_DIR = `/imgs/${TEAM_FOLDER}/`;
 
-export const CLUB_EMAIL = 'ece@g.skule.ca';
-export const INSTAGRAM_URL = 'https://www.instagram.com/ece__club/';
 // Drive sheet that lists every year. Empty until the club's sheets are shared.
 export const ALL_YEARS_SHEET_ID = '';
-
-// Paste the club's Discord invite link
-export const DISCORD_URL = 'https://discord.com/invite/rhawdWcJR5';
 
 // Shown when a person has no photo. To use a real image instead, put it in
 // public/imgs/placeholder.png and set: export const PLACEHOLDER = '/imgs/placeholder.png';

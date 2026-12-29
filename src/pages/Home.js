@@ -8,7 +8,8 @@ import {
   School, MeetingRoom, Forum, ArrowForward,
 } from '@mui/icons-material';
 import NextEvent from '../components/NextEvent';
-import { DISCORD_URL } from '../config';
+import { useLinks } from '../hooks/useSiteContent';
+import { safeLink } from '../lib/drive';
 import {
   CYAN, INDIGO, AMBER, TEXT, MUTED, display, body, mono, glass, primaryBtn, ghostBtn, reduceMotion,
 } from '../theme';
@@ -57,7 +58,7 @@ function SectionTitle({ kicker, title }) {
 }
 
 function Home() {
-  const showDiscord = DISCORD_URL.startsWith('https');
+  const discord = safeLink(useLinks().discord);
 
   return (
     <div>
@@ -108,12 +109,12 @@ function Home() {
               </Typography>
 
               <Box sx={{ mt: 4, display: 'flex', gap: 2, flexWrap: 'wrap' }}>
-                {showDiscord && (
-                  <Button href={DISCORD_URL} target="_blank" rel="noopener noreferrer" sx={primaryBtn} endIcon={<ArrowForward />}>
+                {discord && (
+                  <Button href={discord} target="_blank" rel="noopener noreferrer" sx={primaryBtn} endIcon={<ArrowForward />}>
                     Join the Discord
                   </Button>
                 )}
-                <Button component={Link} to="/events" sx={showDiscord ? ghostBtn : primaryBtn}>
+                <Button component={Link} to="/events" sx={discord ? ghostBtn : primaryBtn}>
                   See upcoming events
                 </Button>
               </Box>
@@ -206,10 +207,10 @@ function Home() {
             Come say hi, ask a question, or join the team.
           </Typography>
           <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center', flexWrap: 'wrap' }}>
-            {showDiscord && (
-              <Button href={DISCORD_URL} target="_blank" rel="noopener noreferrer" sx={primaryBtn}>Join the Discord</Button>
+            {discord && (
+              <Button href={discord} target="_blank" rel="noopener noreferrer" sx={primaryBtn}>Join the Discord</Button>
             )}
-            <Button component={Link} to="/contactus" sx={showDiscord ? ghostBtn : primaryBtn}>Contact us</Button>
+            <Button component={Link} to="/contactus" sx={discord ? ghostBtn : primaryBtn}>Contact us</Button>
           </Box>
         </Box>
       </Container>

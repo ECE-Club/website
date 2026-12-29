@@ -4,8 +4,9 @@ import DinnerDancePage from './DinnerDancePage';
 import * as config from '../config';
 import useContent, { useCurrentYear } from '../hooks/useContent';
 
+jest.mock('../data/saved');
 jest.mock('../config', () => ({
-  __esModule: true, ALL_YEARS_SHEET_ID: '', INSTAGRAM_URL: 'https://example.com/instagram',
+  __esModule: true, ALL_YEARS_SHEET_ID: '',
 }));
 jest.mock('../hooks/useContent', () => ({ __esModule: true, default: jest.fn(), useCurrentYear: jest.fn() }));
 
@@ -26,7 +27,7 @@ const getTickets = () => screen.queryByRole('link', { name: /get tickets/i });
 beforeEach(() => {
   jest.useFakeTimers().setSystemTime(new Date('2027-01-15T12:00:00-05:00'));
   config.ALL_YEARS_SHEET_ID = '';
-  useCurrentYear.mockReturnValue({ sheetId: 'sheet', status: 'ready' });
+  useCurrentYear.mockReturnValue({ year: '2026-2027', sheetId: 'sheet', years: [], status: 'ready' });
 });
 
 afterEach(() => jest.useRealTimers());
@@ -38,7 +39,7 @@ test('shows the placeholders when there is no sheet', () => {
   expect(screen.getByText('Friday, February 12, 2027')).toBeInTheDocument();
   expect(screen.getAllByText('To be announced')).toHaveLength(3);
   expect(document.body).toHaveTextContent(SOON);
-  expect(screen.getByRole('link', { name: 'Instagram' })).toHaveAttribute('href', config.INSTAGRAM_URL);
+  expect(screen.getByRole('link', { name: 'Instagram' })).toHaveAttribute('href', 'https://example.com/instagram');
   expect(screen.queryByText('Tickets')).not.toBeInTheDocument();
   expect(screen.getByText(/February 13, 2026/)).toBeInTheDocument();
   expect(getTickets()).not.toBeInTheDocument();
@@ -100,6 +101,25 @@ test.each([
   expect(document.body).toHaveTextContent(message);
   expect(screen.queryByText('To be announced')).not.toBeInTheDocument();
   expect(screen.queryByText('ECE Dinner Dance 2T7')).not.toBeInTheDocument();
+});
+
+test('lists past dinner dances from this year and older ones', () => {
+  config.ALL_YEARS_SHEET_ID = 'all';
+  useCurrentYear.mockReturnValue({
+    year: '2026-2027', sheetId: 'sheet', years: [{ Year: '2025-2026', 'Sheet ID': 'last' }], status: 'ready',
+  });
+  const dance = (Start, Location) => ({ Title: 'Dance', Start, Location, Type: 'dinner dance', Show: 'yes' });
+  const sheets = {
+    sheet: [dance('2026-12-01', 'Winter Hall'), { ...dance('2026-11-01', 'Pub'), Type: '' }],
+    last: [dance('2026-02-13', 'Old Hall')],
+  };
+  useContent.mockImplementation((sheetId, tab) =>
+    ({ rows: (tab === 'Events' && sheets[sheetId]) || [], status: 'ready' }));
+  render(<DinnerDancePage />);
+  expect(screen.getByText('Winter Hall')).toBeInTheDocument();
+  expect(screen.getByText('Old Hall')).toBeInTheDocument();
+  expect(screen.getAllByText('2T6')).toHaveLength(2);
+  expect(screen.queryByText('Pub')).not.toBeInTheDocument();
 });
 
 test('reads setting names in any case', () => {

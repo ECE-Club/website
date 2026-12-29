@@ -1,4 +1,4 @@
-import { calendarLink, formatWhen, parseEvent, splitEvents } from './events';
+import { calendarLink, findAnnouncements, formatWhen, parseEvent, splitEvents } from './events';
 
 const row = (cells) => ({ Title: 'Test event', Start: '2027-01-20', Show: 'yes', ...cells });
 const event = (cells) => parseEvent(row(cells));
@@ -62,6 +62,21 @@ describe('splitting', () => {
     expect(titles(next)).toEqual(['soon', 'later']);
     expect(titles(past)).toEqual(['recent', 'old']);
   });
+});
+
+test('finds shown announcements in the shape of an event card, and keeps them off the timeline', () => {
+  const rows = [
+    row({ Title: 'News', Start: '', Type: 'announcement', Link: 'https://example.com', 'Link Label': 'Go' }),
+    row({ Title: 'Dated', Type: 'Announcement' }),
+    row({ Title: 'Hidden', Type: 'Announcement', Show: 'no' }),
+    row({ Title: 'Plain' }),
+  ];
+  const [news, dated, ...rest] = findAnnouncements(rows);
+  expect(news).toMatchObject({ title: 'News', link: 'https://example.com', linkLabel: 'Go' });
+  expect(dated.title).toBe('Dated');
+  expect(rest).toEqual([]);
+  const { upcoming, past } = splitEvents(rows, new Date('2027-01-01'));
+  expect(titles([...upcoming, ...past])).toEqual(['Plain']);
 });
 
 describe('calendar link', () => {

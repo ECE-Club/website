@@ -36,6 +36,12 @@ export function imageUrls(cell = '', width = 800) {
     `https://drive.google.com/thumbnail?id=${id}&sz=w${width}`);
 }
 
+// A cell holds either paths to the site's own pictures or Drive links.
+export function pictures(cell = '') {
+  if (!cell.startsWith('/imgs/')) return imageUrls(cell);
+  return cell.split(',').map((path) => path.trim()).filter(Boolean);
+}
+
 // Names are lower-cased, so it does not matter how the sheet capitalises them.
 export function settings(rows) {
   return Object.fromEntries(rows.filter((row) => row.Name).map((row) => [row.Name.toLowerCase(), row.Value]));

@@ -3,38 +3,46 @@ import { Box } from '@mui/material';
 import { Instagram, SmartToy, Mail, Link } from '@mui/icons-material';
 import Page from '../components/Page';
 import ContactCard from '../components/ContactCard';
-import { CLUB_EMAIL, DISCORD_URL, INSTAGRAM_URL } from '../config';
+import { useLinks } from '../hooks/useSiteContent';
+import { safeLink } from '../lib/drive';
+
+// "https://linktr.ee/ece__club" is shown as "@ece__club"
+const handle = (link) => `@${link.split(/[?#]/)[0].split('/').filter(Boolean).pop() ?? ''}`;
 
 function ContactUs() {
+    const links = useLinks();
+    const instagram = safeLink(links.instagram);
+    const linktree = safeLink(links.linktree);
+
     return (
         <Page kicker="// CONTACT US" title="Contact Us" intro="The best ways to get in touch.">
             <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))' }}>
                 <ContactCard
                     icon={<Instagram />}
                     name="Instagram"
-                    link={INSTAGRAM_URL}
-                    at="@ece__club"
+                    link={instagram}
+                    at={handle(instagram)}
                     info="Announcements, promotions, and more. DMs always open."
                 />
                 <ContactCard
                     icon={<SmartToy />}
                     name="Discord"
-                    link={DISCORD_URL}
+                    link={safeLink(links.discord)}
                     at="ECE Club"
                     info="Our community. Join here for everything ECE Club."
                 />
                 <ContactCard
                     icon={<Mail />}
                     name="E-mail"
-                    link={`mailto:${CLUB_EMAIL}`}
-                    at={CLUB_EMAIL}
+                    link={safeLink(`mailto:${links.email}`)}
+                    at={links.email}
                     info="Reach out here for formal inquiries. Fast replies."
                 />
                 <ContactCard
                     icon={<Link />}
                     name="Linktree"
-                    link="https://linktr.ee/ece__club"
-                    at="@ece__club"
+                    link={linktree}
+                    at={handle(linktree)}
                     info="All of the links and resources you need in one place."
                 />
             </Box>

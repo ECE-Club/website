@@ -1,4 +1,4 @@
-import { tabUrl, parseTab, isShown, safeLink, imageUrls, settings } from './drive';
+import { tabUrl, parseTab, isShown, safeLink, imageUrls, pictures, settings } from './drive';
 import { TABS } from './tabs';
 
 test('TABS lists the headings of every tab in both sheets', () => {
@@ -78,6 +78,13 @@ describe('imageUrls', () => {
     expect(imageUrls('')).toEqual([]);
     expect(imageUrls(undefined)).toEqual([]);
   });
+});
+
+test('pictures takes site paths or Drive links', () => {
+  expect(pictures('/imgs/a.png, /imgs/b c.png,')).toEqual(['/imgs/a.png', '/imgs/b c.png']);
+  expect(pictures('https://drive.google.com/open?id=abc')).toEqual(['https://drive.google.com/thumbnail?id=abc&sz=w800']);
+  expect(pictures('https://example.com/a.png')).toEqual([]);
+  expect(pictures(undefined)).toEqual([]);
 });
 
 test('settings turns Name/Value rows into an object', () => {

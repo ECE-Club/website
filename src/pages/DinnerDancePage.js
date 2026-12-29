@@ -5,18 +5,22 @@ import Page from '../components/Page';
 import Card from '../components/Card';
 import ExternalLink from '../components/ExternalLink';
 import { CYAN, AMBER, TEXT, MUTED, display, body, mono, primaryBtn } from '../theme';
-import useContent, { useCurrentYear } from '../hooks/useContent';
+import useContent from '../hooks/useContent';
+import useEvents from '../hooks/useEvents';
+import { useLinks, useYearContent } from '../hooks/useSiteContent';
 import { isShown, safeLink, settings as toSettings } from '../lib/drive';
+import { splitEvents } from '../lib/events';
 import { className, dinnerDanceStatus, formatDate } from '../lib/dinnerDance';
-import * as placeholder from '../data/dinnerDance';
-import { ALL_YEARS_SHEET_ID, INSTAGRAM_URL } from '../config';
 
-const instagram = <ExternalLink href={INSTAGRAM_URL} style={{ color: 'inherit' }}>Instagram</ExternalLink>;
+function Instagram() {
+  const link = safeLink(useLinks().instagram);
+  return <ExternalLink href={link} style={{ color: 'inherit' }}>Instagram</ExternalLink>;
+}
 
 const MESSAGES = {
   loading: 'Loading details...',
-  failed: <>We could not load the details right now. Follow us on {instagram} for updates.</>,
-  tba: <>Details coming soon. Follow us on {instagram} for the announcement.</>,
+  failed: <>We could not load the details right now. Follow us on <Instagram /> for updates.</>,
+  tba: <>Details coming soon. Follow us on <Instagram /> for the announcement.</>,
   announced: 'Tickets are not on sale yet.',
   'sold-out': 'Tickets are sold out.',
   closed: 'Ticket sales are closed.',
@@ -32,15 +36,9 @@ const cardTitle = { ...display, color: TEXT, fontWeight: 700, fontSize: 20 };
 const muted = { ...body, color: MUTED, mt: 0.5, lineHeight: 1.6 };
 
 function useDinnerDance() {
-  const { sheetId, status } = useCurrentYear(ALL_YEARS_SHEET_ID);
-  const details = useContent(sheetId, 'Dinner Dance');
-  const prices = useContent(sheetId, 'Dinner Dance Tickets');
-  if (!ALL_YEARS_SHEET_ID) return { status: 'ready', settings: placeholder.settings, tickets: placeholder.tickets };
-  return {
-    status: status === 'ready' ? details.status : status,
-    settings: toSettings(details.rows),
-    tickets: prices.rows,
-  };
+  const details = useYearContent('Dinner Dance');
+  const prices = useYearContent('Dinner Dance Tickets');
+  return { status: details.status, settings: toSettings(details.rows), tickets: prices.rows };
 }
 
 function Section({ title, children }) {
@@ -88,7 +86,25 @@ function TicketStatus({ status, link }) {
   );
 }
 
+const danceCards = (events) => events
+  .filter((event) => event.type?.toLowerCase() === 'dinner dance')
+  .map(({ startDay, location }) => (
+    <Card key={startDay} sx={{ p: 3 }}>
+      <Typography sx={cardTitle}>{className(startDay)}</Typography>
+      <Typography sx={muted}>{formatDate(startDay)}</Typography>
+      <Typography sx={muted}>{location}</Typography>
+    </Card>
+  ));
+
+function OlderDances({ sheetId, now }) {
+  const { rows } = useContent(sheetId, 'Events');
+  return danceCards(splitEvents(rows, now).past);
+}
+
 export default function DinnerDancePage() {
+  const now = new Date();
+  const { past, olderYears } = useEvents(now);
+  const pastDances = danceCards(past);
   const { status, settings, tickets } = useDinnerDance();
   const shownTickets = tickets.filter(isShown);
   const title = ['ECE Dinner Dance', className(settings.date)].filter(Boolean).join(' ');
@@ -97,7 +113,7 @@ export default function DinnerDancePage() {
     <Page kicker="// DINNER DANCE" title={title}>
       {status === 'ready' && <Details settings={settings} />}
       <Box sx={{ mt: 4 }}>
-        <TicketStatus status={status === 'ready' ? dinnerDanceStatus(settings, new Date()) : status} link={safeLink(settings['ticket link'])} />
+        <TicketStatus status={status === 'ready' ? dinnerDanceStatus(settings, now) : status} link={safeLink(settings['ticket link'])} />
       </Box>
 
       {shownTickets.length > 0 && (
@@ -120,15 +136,12 @@ export default function DinnerDancePage() {
         ))}
       </Section>
 
-      <Section title="Past years">
-        {placeholder.pastYears.map(({ name, date, venue }) => (
-          <Card key={name} sx={{ p: 3 }}>
-            <Typography sx={cardTitle}>{name}</Typography>
-            <Typography sx={muted}>{formatDate(date)}</Typography>
-            <Typography sx={muted}>{venue}</Typography>
-          </Card>
-        ))}
-      </Section>
+      {(pastDances.length > 0 || olderYears.length > 0) && (
+        <Section title="Past years">
+          {pastDances}
+          {olderYears.map((older) => <OlderDances key={older.Year} sheetId={older['Sheet ID']} now={now} />)}
+        </Section>
+      )}
     </Page>
   );
 }

@@ -1,70 +1,67 @@
-# Getting Started with Create React App
+# ECE Club website
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+The site at [ece.skule.ca](https://ece.skule.ca), built with React.
 
-## Available Scripts
+- **Changing words, events, links or prices?** See [Changing content](docs/content.md).
+- **New team taking over?** Start with the [yearly handover](docs/handover.md).
 
-In the project directory, you can run:
+## Run it on your computer
 
-### `npm start`
+You need [Node.js](https://nodejs.org) 22.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+```
+npm ci
+npm start
+```
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+The site opens at http://localhost:3000 and reloads as you edit.
 
-### `npm test`
+## How a change goes live
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+```
+your branch ──pull request──> revamp ──pull request──> main ──automatic──> deploy ──> ece.skule.ca
+                                │                       │                    │
+                           development            last check before      the finished site
+                                                    going live
+```
 
-### `npm run build`
+| Branch | What it is | Who changes it |
+|---|---|---|
+| your branch | One task, made from `revamp` | You |
+| `revamp` | Development: finished tasks collect here | Pull requests |
+| `main` | Everything here is about to go live | Pull requests from `revamp` |
+| `deploy` | The built site that visitors see | GitHub only. Never edit it by hand |
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+1. Make a branch from `revamp` and open a pull request back into `revamp`.
+2. GitHub tests and builds every pull request. Do not merge until the check is green.
+3. When `revamp` is ready for visitors, open a pull request from `revamp` into `main`.
+4. Merging into `main` runs the tests again, builds the site, puts it on `deploy` and tells the web server to collect it. If a test fails, nothing is published and the live site stays as it was.
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+It takes about five minutes. The **Actions** tab shows progress, and [version.txt](https://ece.skule.ca/version.txt) shows which commit is live.
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+### Undo a bad release
 
-### `npm run eject`
+Open the pull request on GitHub, press **Revert**, and merge the new pull request into `main`. The previous version is back after one build.
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+## Before you ask for a review
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+```
+npm test -- --watchAll=false
+npm run build
+```
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+Look at your page at phone width (360 px) and laptop width (1280 px).
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+This repository is public. Never commit passwords, private links or people's personal details.
 
-## Learn More
+## Where things are
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+| Folder | What is inside |
+|---|---|
+| `src/pages` | One file per page |
+| `src/components` | Pieces shared between pages |
+| `src/data/saved.js` | The content shown until the Google Drive sheets are connected |
+| `src/hooks`, `src/lib` | Reading and sorting content |
+| `src/theme.js` | Colours, fonts and buttons |
+| `public` | Images and icons |
+| `.github/workflows` | The automatic checks and publishing |
