@@ -2,6 +2,7 @@ import React from 'react';
 import { Box, Typography } from '@mui/material';
 import Page from '../components/Page';
 import usePuzzleDay from '../hooks/usePuzzleDay';
+import CodingPuzzle from '../components/CodingPuzzle';
 import { AMBER, mono } from '../theme';
 
 const formatDay = (day) => new Date(day).toLocaleDateString('en-US', {
@@ -21,6 +22,7 @@ function Puzzles() {
       <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: 'minmax(0, 1fr)' }}>
         {/* Circuit */}
         {/* Coding */}
+        <CodingPuzzle key={day} day={day} />
       </Box>
     </Page>
   );
