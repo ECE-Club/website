@@ -1,10 +1,10 @@
 import React from 'react';
 import { Box, Button, Typography } from '@mui/material';
-import { ArrowForward } from '@mui/icons-material';
 import Page from '../components/Page';
-import Card from '../components/Card';
 import ExternalLink from '../components/ExternalLink';
-import { CYAN, AMBER, TEXT, MUTED, display, body, mono, primaryBtn } from '../theme';
+import Terminal, { Facts } from '../components/Terminal';
+import { TraceItem } from '../components/Trace';
+import { AMBER, CYAN, MUTED, TEXT, itemTitle, mono, paragraph, primaryBtn, sectionTitle } from '../theme';
 import useContent from '../hooks/useContent';
 import useEvents from '../hooks/useEvents';
 import { useLinks, useYearContent } from '../hooks/useSiteContent';
@@ -14,7 +14,7 @@ import { className, dinnerDanceStatus, formatDate } from '../lib/dinnerDance';
 
 function Instagram() {
   const link = safeLink(useLinks().instagram);
-  return <ExternalLink href={link} style={{ color: 'inherit' }}>Instagram</ExternalLink>;
+  return <ExternalLink href={link} style={{ color: CYAN }}>Instagram</ExternalLink>;
 }
 
 const MESSAGES = {
@@ -27,13 +27,9 @@ const MESSAGES = {
   over: "That's a wrap. Thanks for coming!",
 };
 
-const EXPECT = ['A three-course meal', 'Dancing', 'A night out with ECE'];
+const TBA = 'To be announced';
 
-const cardGrid = {
-  display: 'grid', gap: 2.5, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
-};
-const cardTitle = { ...display, color: TEXT, fontWeight: 700, fontSize: 20 };
-const muted = { ...body, color: MUTED, mt: 0.5, lineHeight: 1.6 };
+const EXPECT = ['A three-course meal', 'Dancing', 'A night out with ECE'];
 
 function useDinnerDance() {
   const details = useYearContent('Dinner Dance');
@@ -43,57 +39,46 @@ function useDinnerDance() {
 
 function Section({ title, children }) {
   return (
-    <Box sx={{ mt: 6 }}>
-      <Typography component="h2" sx={{ ...display, color: TEXT, fontWeight: 700, fontSize: { xs: 26, md: 32 }, mb: 2.5 }}>
-        {title}
-      </Typography>
-      <Box sx={cardGrid}>{children}</Box>
-    </Box>
+    <TraceItem section>
+      <Typography component="h2" sx={sectionTitle}>{title}</Typography>
+      {children}
+    </TraceItem>
   );
 }
 
 function Details({ settings }) {
-  const details = [
-    ['Date', formatDate(settings.date)],
-    ['Venue', settings.venue],
-    ['Address', settings.address],
-    ['Times', settings.times],
-  ];
+  const date = formatDate(settings.date);
   return (
-    <Box sx={cardGrid}>
-      {details.map(([label, value]) => (
-        <Card key={label} sx={{ p: 3, overflowWrap: 'anywhere' }}>
-          <Typography sx={{ ...mono, color: AMBER, fontSize: 13 }}>{label}</Typography>
-          <Typography sx={{ ...cardTitle, mt: 1 }}>{value || 'To be announced'}</Typography>
-        </Card>
-      ))}
-    </Box>
+    <Terminal path="~/dinner-dance.txt" sx={{ maxWidth: 640, mb: 3 }}>
+      <Facts rows={[
+        ['Date', date ? <Box component="span" sx={{ color: AMBER }}>{date}</Box> : TBA],
+        ['Venue', settings.venue || TBA],
+        ['Address', settings.address || TBA],
+        ['Times', settings.times || TBA],
+      ]} />
+    </Terminal>
   );
 }
 
 function TicketStatus({ status, link }) {
   if (status === 'on-sale' && link?.startsWith('https:')) {
     return (
-      <Button href={link} target="_blank" rel="noopener noreferrer" sx={primaryBtn} endIcon={<ArrowForward />}>
+      <Button href={link} target="_blank" rel="noopener noreferrer" sx={primaryBtn}>
         Get tickets
       </Button>
     );
   }
-  return (
-    <Typography sx={{ ...body, color: CYAN, fontSize: 18 }}>
-      {MESSAGES[status === 'on-sale' ? 'announced' : status]}
-    </Typography>
-  );
+  return <Typography component="div" sx={paragraph}>{MESSAGES[status === 'on-sale' ? 'announced' : status]}</Typography>;
 }
 
 const danceCards = (events) => events
   .filter((event) => event.type?.toLowerCase() === 'dinner dance')
   .map(({ startDay, location }) => (
-    <Card key={startDay} sx={{ p: 3 }}>
-      <Typography sx={cardTitle}>{className(startDay)}</Typography>
-      <Typography sx={muted}>{formatDate(startDay)}</Typography>
-      <Typography sx={muted}>{location}</Typography>
-    </Card>
+    <TraceItem key={startDay}>
+      <Typography component="h3" sx={itemTitle}>{className(startDay)}</Typography>
+      <Typography sx={{ ...mono, color: MUTED, fontSize: 14, mt: 0.5 }}>{formatDate(startDay)}</Typography>
+      <Typography sx={paragraph}>{location}</Typography>
+    </TraceItem>
   ));
 
 function OlderDances({ sheetId, now }) {
@@ -107,42 +92,39 @@ export default function DinnerDancePage() {
   const pastDances = danceCards(past);
   const { status, settings, tickets } = useDinnerDance();
   const shownTickets = tickets.filter(isShown);
+  const danceStatus = status === 'ready' ? dinnerDanceStatus(settings, now) : status;
   const title = ['ECE Dinner Dance', className(settings.date)].filter(Boolean).join(' ');
 
   return (
-    <Page kicker="// DINNER DANCE" title={title}
-      description="The ECE Club's yearly dinner dance at the University of Toronto: date, venue, tickets and past years.">
-      {status === 'ready' && <Details settings={settings} />}
-      <Box sx={{ mt: 4 }}>
-        <TicketStatus status={status === 'ready' ? dinnerDanceStatus(settings, now) : status} link={safeLink(settings['ticket link'])} />
-      </Box>
+    <Page title={title} description="The ECE Club's yearly dinner dance at the University of Toronto: date, venue, tickets and past years.">
+      <TraceItem next={status === 'ready' && danceStatus !== 'over'}>
+        {status === 'ready' && <Details settings={settings} />}
+        <TicketStatus status={danceStatus} link={safeLink(settings['ticket link'])} />
+      </TraceItem>
 
       {shownTickets.length > 0 && (
         <Section title="Tickets">
-          {shownTickets.map((ticket) => (
-            <Card key={ticket.Name} sx={{ p: 3, overflowWrap: 'anywhere' }}>
-              <Typography sx={cardTitle}>{ticket.Name}</Typography>
-              <Typography sx={{ ...mono, color: AMBER, mt: 1 }}>{ticket.Price}</Typography>
-              <Typography sx={muted}>{ticket.Includes}</Typography>
-            </Card>
-          ))}
+          <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 2, display: 'grid', gap: 2 }}>
+            {shownTickets.map((ticket) => (
+              <Box component="li" key={ticket.Name} sx={{ overflowWrap: 'anywhere' }}>
+                <Typography component="h3" sx={itemTitle}>{ticket.Name}</Typography>
+                <Typography sx={{ ...mono, color: TEXT, fontSize: 16 }}>{ticket.Price}</Typography>
+                <Typography sx={paragraph}>{ticket.Includes}</Typography>
+              </Box>
+            ))}
+          </Box>
         </Section>
       )}
 
       <Section title="What to expect">
-        {EXPECT.map((item) => (
-          <Card key={item} sx={{ p: 3 }}>
-            <Typography sx={cardTitle}>{item}</Typography>
-          </Card>
-        ))}
+        <Box component="ul" sx={{ ...paragraph, pl: 2.5, m: 0, mt: 1.5, mb: 2 }}>
+          {EXPECT.map((item) => <li key={item}>{item}</li>)}
+        </Box>
       </Section>
 
-      {(pastDances.length > 0 || olderYears.length > 0) && (
-        <Section title="Past years">
-          {pastDances}
-          {olderYears.map((older) => <OlderDances key={older.Year} sheetId={older['Sheet ID']} now={now} />)}
-        </Section>
-      )}
+      {(pastDances.length > 0 || olderYears.length > 0) && <Section title="Past years" />}
+      {pastDances}
+      {olderYears.map((older) => <OlderDances key={older.Year} sheetId={older['Sheet ID']} now={now} />)}
     </Page>
   );
 }

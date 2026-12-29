@@ -4,18 +4,17 @@ import { ArrowForward, ArrowBack } from '@mui/icons-material';
 import Page from '../components/Page';
 import Card from '../components/Card';
 import ExternalLink from '../components/ExternalLink';
+import { TraceItem } from '../components/Trace';
 import Note, { emptyNote } from '../components/Note';
 import { useLinks, useYearContent } from '../hooks/useSiteContent';
 import { pictures, safeLink } from '../lib/drive';
-import { CYAN, INK, TEXT, MUTED, AMBER, display, body, mono, primaryBtn, ghostBtn } from '../theme';
+import { CYAN, INK, TEXT, MUTED, display, body, mono, primaryBtn, ghostBtn, sectionTitle } from '../theme';
 
-// MUI buttons have no outline of their own for keyboard users
-const focusRing = { '&.Mui-focusVisible': { outline: `2px solid ${CYAN}`, outlineOffset: 2 } };
 const arrow = {
-    ...focusRing, position: 'absolute', top: '50%', transform: 'translateY(-50%)',
-    color: TEXT, bgcolor: 'rgba(4,16,31,0.7)', '&:hover': { bgcolor: INK },
+    position: 'absolute', top: '50%', transform: 'translateY(-50%)',
+    color: TEXT, bgcolor: INK, borderRadius: '4px', '&:hover': { bgcolor: INK, color: CYAN },
 };
-const picture = { display: 'block', width: '100%', height: 'auto', bgcolor: 'white', borderRadius: 2 };
+const picture = { display: 'block', width: '100%', height: 'auto', bgcolor: 'white', borderRadius: '4px' };
 const isAvailable = (product) => product.Available?.toLowerCase() === 'yes';
 
 function ProductDetails({ name, details, sizeGuide, open, onClose }) {
@@ -34,7 +33,7 @@ function ProductDetails({ name, details, sizeGuide, open, onClose }) {
                 )}
             </DialogContent>
             <DialogActions>
-                <Button onClick={onClose} sx={{ ...ghostBtn, ...focusRing }}>Close</Button>
+                <Button onClick={onClose} sx={ghostBtn}>Close</Button>
             </DialogActions>
         </Dialog>
     );
@@ -53,7 +52,7 @@ function ProductCard({ product }) {
     return (
         <Card sx={{ p: 2, display: 'flex', flexDirection: 'column' }}>
             {images.length > 0 && (
-                <Box sx={{ position: 'relative', bgcolor: 'white', borderRadius: 2 }}>
+                <Box sx={{ position: 'relative', bgcolor: 'white', borderRadius: '4px' }}>
                     <Box component="img" src={images[imageIndex]} alt={`${product.Name}, picture ${imageIndex + 1}`}
                         sx={{ display: 'block', width: '100%', height: 325, objectFit: 'contain' }} />
                     {images.length > 1 && (
@@ -71,7 +70,7 @@ function ProductCard({ product }) {
             <Typography component="h3" sx={{ ...display, color: TEXT, fontWeight: 700, fontSize: 22, mt: 2 }}>
                 {product.Name}
             </Typography>
-            <Typography sx={{ ...mono, color: AMBER, fontSize: 18, mt: 0.5 }}>{product.Price}</Typography>
+            <Typography sx={{ ...mono, color: TEXT, fontSize: 16, mt: 0.5 }}>{product.Price}</Typography>
             {!isAvailable(product) && (
                 <Typography sx={{ ...body, color: MUTED, mt: 1.5, lineHeight: 1.6 }}>
                     Sales are closed. Follow us on{' '}
@@ -81,10 +80,10 @@ function ProductCard({ product }) {
             )}
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: 'auto', pt: 2 }}>
                 {(details || sizeGuide) && (
-                    <Button onClick={() => setOpenDetails(true)} sx={{ ...ghostBtn, ...focusRing }}>View Details</Button>
+                    <Button onClick={() => setOpenDetails(true)} sx={ghostBtn}>View Details</Button>
                 )}
                 {isAvailable(product) && link && (
-                    <Button component={ExternalLink} href={link} sx={{ ...primaryBtn, ...focusRing }}>
+                    <Button component={ExternalLink} href={link} sx={primaryBtn}>
                         Buy Now
                     </Button>
                 )}
@@ -103,34 +102,37 @@ function Merch() {
 
     return (
         <Page
-            kicker="// MERCH"
             title="Merch"
             intro={onSale && 'Only available for a limited time.'}
             description="Hoodies and other clothing from the ECE Club at the University of Toronto."
         >
+            <TraceItem wide>
             <Box sx={{
                 backgroundImage: { xs: 'url(/imgs/merch/banner3.webp)', sm: 'url(/imgs/merch/banner2.webp)' },
                 backgroundSize: 'cover', backgroundPosition: { xs: 'center', sm: 'left center' },
-                height: { xs: 420, md: 480 }, borderRadius: 3,
+                height: { xs: 420, md: 480 }, borderRadius: '4px',
                 display: 'flex', alignItems: 'flex-end', justifyContent: 'flex-end', p: { xs: 2, md: 4 },
             }}>
-                <Button onClick={() => productsRef.current.scrollIntoView({ behavior: 'smooth' })} sx={{ ...primaryBtn, ...focusRing }}>
+                <Button onClick={() => productsRef.current.scrollIntoView({ behavior: 'smooth' })} sx={primaryBtn}>
                     {onSale ? 'Shop Now' : 'See The Merch'}
                 </Button>
             </Box>
+            </TraceItem>
 
-            {/* scroll margin keeps the heading below the fixed navbar */}
-            <Box ref={productsRef} sx={{ mt: 6, scrollMarginTop: '90px' }}>
-                <Typography component="h2" sx={{ ...display, color: TEXT, fontWeight: 700, fontSize: { xs: 26, md: 32 }, mb: 2.5 }}>
-                    Featured Products
-                </Typography>
-                {products.length === 0 && <Note>{emptyNote(status, 'merch')}</Note>}
+            <TraceItem section>
+                {/* scroll margin keeps the heading below the fixed navbar */}
+                <Box ref={productsRef} sx={{ scrollMarginTop: '90px' }}>
+                    <Typography component="h2" sx={sectionTitle}>Featured Products</Typography>
+                </Box>
+            </TraceItem>
+            {products.length === 0 && <Note>{emptyNote(status, 'merch')}</Note>}
+            {products.length > 0 && <TraceItem>
                 <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))' }}>
                     {products.map((product) => (
                         <ProductCard key={product.Name} product={product} />
                     ))}
                 </Box>
-            </Box>
+            </TraceItem>}
         </Page>
     );
 }

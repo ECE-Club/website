@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Typography } from '@mui/material';
 import Grid2 from '@mui/material/Unstable_Grid2';
+import Note from '../components/Note';
+import Page from '../components/Page';
+import { TraceItem } from '../components/Trace';
 import TeamCard from '../components/TeamCard.js';
 import useSheet from '../hooks/useSheet';
-import usePageInfo from '../hooks/usePageInfo';
 import { TEAM_SHEET_URL, TEAM_LABEL, PHOTO_DIR, PLACEHOLDER } from '../config';
 
 // matches current img naming convention (webp files)
@@ -54,7 +55,6 @@ function usePhotoStatus(urls) {
 }
 
 function MeetTheTeam() {
-  usePageInfo({ title: 'Meet the Team', description: 'The students who run the ECE Club at the University of Toronto this year.' });
   const { rows, loading, error } = useSheet(TEAM_SHEET_URL);
 
   const members = rows
@@ -75,34 +75,14 @@ function MeetTheTeam() {
   ));
 
   return (
-    <div>
-      <Typography sx={{ color: 'white', margin: '10px 30px 0 30px' }} variant="h4">
-        Meet The Team ({TEAM_LABEL})
-      </Typography>
-      <Typography sx={{ color: 'white', margin: '10px 30px 10px 30px' }} variant="h6">
-        More like a family than a team!
-      </Typography>
-      <br />
-
-      {loading && (
-        <Typography sx={{ color: 'white', margin: '10px 30px' }}>Loading the team...</Typography>
-      )}
-      {error && (
-        <Typography sx={{ color: 'white', margin: '10px 30px' }}>
-          Couldn't load the team right now. Please try again later.
-        </Typography>
-      )}
-
-      <Grid2
-        alignItems="center"
-        container
-        spacing={2}
-        justifyContent="center"
-        sx={{ margin: '0px 25px 10px 30px' }}
-      >
-        {TeamElements}
-      </Grid2>
-    </div>
+    <Page title="Meet the Team" intro={`The ${TEAM_LABEL} team. More like a family than a team!`}
+      description="The students who run the ECE Club at the University of Toronto this year.">
+      {loading && <Note>Loading the team...</Note>}
+      {error && <Note>Couldn't load the team right now. Please try again later.</Note>}
+      <TraceItem wide>
+        <Grid2 container spacing={2} sx={{ justifyContent: { xs: 'center', sm: 'flex-start' } }}>{TeamElements}</Grid2>
+      </TraceItem>
+    </Page>
   );
 }
 

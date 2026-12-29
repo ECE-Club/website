@@ -1,7 +1,7 @@
 import React from 'react';
 import { Typography } from '@mui/material';
-import Card from './Card';
-import { CYAN, body } from '../theme';
+import { TraceItem } from './Trace';
+import { paragraph } from '../theme';
 
 export function emptyNote(status, things) {
   if (status === 'loading') return `Loading ${things}...`;
@@ -9,10 +9,7 @@ export function emptyNote(status, things) {
   return `No ${things} right now.`;
 }
 
+// A sentence on the trace, for when there is nothing to list.
 export default function Note({ children }) {
-  return (
-    <Card sx={{ p: 3 }}>
-      <Typography sx={{ ...body, color: CYAN, fontSize: 18 }}>{children}</Typography>
-    </Card>
-  );
+  return <TraceItem><Typography component="div" sx={paragraph}>{children}</Typography></TraceItem>;
 }
