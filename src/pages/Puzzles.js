@@ -1,16 +1,21 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { Box, Typography } from '@mui/material';
 import Page from '../components/Page';
 import CircuitPuzzle from '../components/CircuitPuzzle';
 import usePuzzleDay from '../hooks/usePuzzleDay';
-import CodingPuzzle from '../components/CodingPuzzle';
+import Note from '../components/Note';
 import { AMBER, mono } from '../theme';
+
+// Loaded only on this page, because the problems and their solutions are large.
+const CodingPuzzle = lazy(() => import('../components/CodingPuzzle').catch(() => ({
+  default: () => <Note>The coding puzzle did not load. Refresh the page to try again.</Note>,
+})));
 
 const formatDay = (day) => new Date(day).toLocaleDateString('en-US', {
   timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
 });
 
-// Each puzzle takes key={day}, so a new day starts it fresh.
+// Each puzzle has the day in its key, so a new day starts it fresh.
 function Puzzles() {
   const day = usePuzzleDay();
   return (
@@ -24,7 +29,9 @@ function Puzzles() {
         {/* Circuit */}
         <CircuitPuzzle key={day} day={day} />
         {/* Coding */}
-        <CodingPuzzle key={day} day={day} />
+        <Suspense fallback={<Note>Loading the coding puzzle...</Note>}>
+          <CodingPuzzle key={day} day={day} />
+        </Suspense>
       </Box>
     </Page>
   );

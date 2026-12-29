@@ -23,13 +23,21 @@ The columns of every tab are listed in `src/lib/tabs.js`. Keep tab names and hea
 
 ## Changing the coding puzzle
 
-The site shows one problem a day from `src/data/codingProblems.js`, in order, and starts again at the end. To add or remove a problem, change it there and open a pull request.
+The site shows one problem a day from `src/data/codingProblems.js`, in order, and starts again at the end. Visitors solve it on the page in Python, C++, Java or JavaScript. To add a problem, copy one in that file, change it, and open a pull request:
 
-- Only use problems that are free and Easy on LeetCode, with one main idea and doable in under 10 minutes.
-- **slug** is the part of the address after `leetcode.com/problems/`, such as `two-sum`.
-- **hint** is one short sentence in your own words. Do not copy text from LeetCode.
-- Neighbours need different topics, and so do the last and the first. Keep at least 60 problems. `npm test` checks both.
-- Adding or removing a problem changes which one falls on each day, today included. If that matters, publish right after the 4 am reset.
+- **title**, **topic** and **text**: the problem in your own words. Each line becomes its own paragraph, so put each rule in a list on its own line. State every rule that the tests check, and keep it doable in under 10 minutes.
+- **name**, **params** and **returns**: the function to write. The types are `int`, `double`, `bool`, `string`, `int[]` and `string[]`. Avoid names that mean something in one of the languages, such as `byte` or `from`.
+- **tests**: 4 to 8, each with the values to pass in and the right answer. The first two are shown as examples.
+- **hint**: one short sentence that fits every language.
+- **solutions**: a full function in each language. Do not use a backslash or a backtick. `npm test` only runs the JavaScript one, so paste the others into the page and press Run tests.
+
+Neighbours need different topics, and so do the last and the first. Keep at least 40 problems. `npm test` checks this.
+
+Most problems are adapted from Exercism, so keep the licence at the top of the file. Mark any others with a comment, as the ones already there are. Do not copy from sites such as LeetCode, whose problems are not free to reuse.
+
+Adding or removing a problem changes which one falls on each day, today included. If that matters, publish right after the 4 am reset.
+
+JavaScript runs in the visitor's browser. The other languages run on two free public services, Compiler Explorer and, if that fails, Wandbox. If a language stops working on the site, the service may have retired its version: `src/lib/codeServices.js` says where to find a new one.
 
 ## Filling in a row
 
