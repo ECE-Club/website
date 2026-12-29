@@ -63,7 +63,7 @@ test('a win shows the answer with its values, locks the switches and adds to the
   run(wrong[1]);
   run(answer);
   expect(screen.getByRole('status')).toHaveTextContent('Solved in 2 of 4 tries.');
-  expect(screen.getByText('Streak: 3')).toBeInTheDocument();
+  expect(screen.getByText('Streak: 3 days')).toBeInTheDocument();
   SWITCHES.forEach((name, i) => {
     expect(switchFor(name)).toBeDisabled();
     expect(switchFor(name)).toHaveAttribute('aria-checked', String(answer[i] === '1'));
