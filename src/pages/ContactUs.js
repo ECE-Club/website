@@ -15,7 +15,8 @@ function ContactUs() {
     const linktree = safeLink(links.linktree);
 
     return (
-        <Page kicker="// CONTACT US" title="Contact Us" intro="The best ways to get in touch.">
+        <Page kicker="// CONTACT US" title="Contact Us" intro="The best ways to get in touch."
+            description="How to reach the ECE Club at the University of Toronto.">
             <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))' }}>
                 <ContactCard
                     icon={<Instagram />}

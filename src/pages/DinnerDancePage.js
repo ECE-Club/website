@@ -110,7 +110,8 @@ export default function DinnerDancePage() {
   const title = ['ECE Dinner Dance', className(settings.date)].filter(Boolean).join(' ');
 
   return (
-    <Page kicker="// DINNER DANCE" title={title}>
+    <Page kicker="// DINNER DANCE" title={title}
+      description="The ECE Club's yearly dinner dance at the University of Toronto: date, venue, tickets and past years.">
       {status === 'ready' && <Details settings={settings} />}
       <Box sx={{ mt: 4 }}>
         <TicketStatus status={status === 'ready' ? dinnerDanceStatus(settings, now) : status} link={safeLink(settings['ticket link'])} />

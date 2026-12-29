@@ -9,7 +9,7 @@ const focusRing = { '&.Mui-focusVisible': { outline: `2px solid ${CYAN}`, outlin
 
 function NotFound() {
     return (
-        <Page kicker="// 404" title="Page not found" intro="There is nothing at this address.">
+        <Page kicker="// 404" title="Page not found" intro="There is nothing at this address." hidden>
             <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
                 <Button component={Link} to="/" sx={{ ...primaryBtn, ...focusRing }}>Home</Button>
                 <Button component={Link} to="/events" sx={{ ...ghostBtn, ...focusRing }}>Events</Button>
