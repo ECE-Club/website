@@ -1,8 +1,10 @@
 import React from 'react';
 import { Container, Typography } from '@mui/material';
 import { CYAN, TEXT, MUTED, display, body, mono } from '../theme';
+import useTitle from '../hooks/useTitle';
 
 function Page({ kicker, title, intro, children }) {
+  useTitle(title);
   return (
     <Container maxWidth="lg" sx={{ py: { xs: 5, md: 8 } }}>
       <Typography sx={{ ...mono, color: CYAN, fontSize: 13, letterSpacing: 1.5 }}>{kicker}</Typography>
