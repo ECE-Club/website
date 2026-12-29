@@ -13,6 +13,7 @@ Content is kept apart from the pages, as tables with named columns. Dates sort t
 | Articles page | Articles |
 | Dinner Dance page | Dinner Dance, Dinner Dance Tickets |
 | Meet the Team | The team's own sheet, see [handover](handover.md) |
+| Coding puzzle | No tab: the list in `src/data/codingProblems.js` |
 
 **Until the Google Drive sheets are connected** (`ALL_YEARS_SHEET_ID` in `src/config.js` is empty), these tables are in `src/data/saved.js`. Change a row there and open a pull request.
 
@@ -31,6 +32,16 @@ The columns of every tab are listed in `src/lib/tabs.js`. Keep tab names and hea
 - **Dinner Dance status:** `tba`, `announced`, `on-sale`, `sold-out` or `closed`. After the date, the page thanks people for coming by itself.
 
 Only post photos of people who agreed to it.
+
+## Changing the coding puzzle
+
+The site shows one problem a day from `src/data/codingProblems.js`, in order, and starts again at the end. To add or remove a problem, change it there and open a pull request.
+
+- Only use problems that are free and Easy on LeetCode, with one main idea and doable in under 10 minutes.
+- **slug** is the part of the address after `leetcode.com/problems/`, such as `two-sum`.
+- **hint** is one short sentence in your own words. Do not copy text from LeetCode.
+- Neighbours need different topics, and so do the last and the first. Keep at least 60 problems. `npm test` checks both.
+- Adding or removing a problem changes which one falls on each day, today included. If that matters, publish right after the 4 am reset.
 
 ## Connecting the Google Drive sheets (once)
 
