@@ -1,14 +1,15 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { Box, Button, Typography } from '@mui/material';
 import Page from '../components/Page';
 import ExternalLink from '../components/ExternalLink';
 import Terminal, { Facts } from '../components/Terminal';
 import { TraceItem } from '../components/Trace';
-import { AMBER, CYAN, MUTED, TEXT, itemTitle, mono, paragraph, primaryBtn, sectionTitle } from '../theme';
+import { AMBER, CYAN, MUTED, TEXT, itemTitle, mono, paragraph, primaryBtn, sectionTitle, textLink } from '../theme';
 import useContent from '../hooks/useContent';
 import useEvents from '../hooks/useEvents';
 import { useLinks, useYearContent } from '../hooks/useSiteContent';
-import { isShown, safeLink, settings as toSettings } from '../lib/drive';
+import { isShown, pictures, safeLink, settings as toSettings } from '../lib/drive';
 import { splitEvents } from '../lib/events';
 import { className, dinnerDanceStatus, formatDate } from '../lib/dinnerDance';
 
@@ -73,13 +74,28 @@ function TicketStatus({ status, link }) {
 
 const danceCards = (events) => events
   .filter((event) => event.type?.toLowerCase() === 'dinner dance')
-  .map(({ startDay, location }) => (
-    <TraceItem key={startDay}>
-      <Typography component="h3" sx={itemTitle}>{className(startDay)}</Typography>
-      <Typography sx={{ ...mono, color: MUTED, fontSize: 14, mt: 0.5 }}>{formatDate(startDay)}</Typography>
-      <Typography sx={paragraph}>{location}</Typography>
-    </TraceItem>
-  ));
+  .map(({ startDay, location, image, photos }) => {
+    const [picture] = pictures(image);
+    const name = className(startDay);
+    return (
+      <TraceItem key={startDay}>
+        <Box sx={{ display: 'flex', gap: 3 }}>
+          {picture && (
+            <Box component="img" src={picture} alt="" loading="lazy"
+              sx={{ width: { xs: 96, sm: 160 }, height: { xs: 96, sm: 120 }, objectFit: 'cover', borderRadius: '4px', flexShrink: 0 }} />
+          )}
+          <div>
+            <Typography component="h3" sx={itemTitle}>{name}</Typography>
+            <Typography sx={{ ...mono, color: MUTED, fontSize: 14, mt: 0.5 }}>{formatDate(startDay)}</Typography>
+            <Typography sx={paragraph}>{location}</Typography>
+            <Box component={Link} to={`/events#${startDay}`} sx={{ ...textLink, display: 'inline-block', py: 1 }}>
+              See {name} {pictures(photos).length > 0 ? 'photos' : 'details'}
+            </Box>
+          </div>
+        </Box>
+      </TraceItem>
+    );
+  });
 
 function OlderDances({ sheetId, now }) {
   const { rows } = useContent(sheetId, 'Events');

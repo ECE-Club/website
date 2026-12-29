@@ -1,15 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Box, Button, ButtonBase, Dialog, Typography } from '@mui/material';
 import { ExpandMore } from '@mui/icons-material';
 import ExternalLink from './ExternalLink';
 import { TraceItem } from './Trace';
+import { HEADER_HEIGHT } from './Navbar';
 import { AMBER, CYAN, INK, MUTED, TEXT, body, ghostBtn, itemTitle, mono, paragraph, primaryBtn, textLink } from '../theme';
 import { pictures, safeLink } from '../lib/drive';
 import { calendarLink, formatWhen } from '../lib/events';
 
 // `list-style` and the webkit rule remove the browser's own small triangle.
 const detailsBtn = {
-  ...ghostBtn, display: 'flex', alignItems: 'center', gap: 0.5, width: 'fit-content', cursor: 'pointer',
+  ...ghostBtn, display: 'flex', alignItems: 'center', gap: 0.5, width: 'fit-content', whiteSpace: 'nowrap', cursor: 'pointer',
   listStyle: 'none', '&::-webkit-details-marker': { display: 'none' },
 };
 const pastLink = { ...textLink, fontSize: 16, textTransform: 'none', textDecoration: 'underline', p: 0, '&:hover': { color: TEXT, textDecoration: 'underline' } };
@@ -60,11 +61,20 @@ function Photos({ title, cell }) {
 // One event on the trace. `next` marks the one that is coming up first.
 // Past events show what, when and where, and open for the rest, so the timeline stays short enough to scan.
 function EventCard({ event, upcoming, next }) {
-  const { title, start, location, description, image, photos, linkLabel } = event;
+  const { title, start, startDay, location, description, image, photos, linkLabel } = event;
   const [picture] = pictures(image);
   const link = safeLink(event.link);
   const past = Boolean(start) && !upcoming;
   const size = past ? 80 : 160;
+
+  // A link such as /events#2026-02-13 opens that day's event and goes to it.
+  const card = useRef(null);
+  useEffect(() => {
+    if (!startDay || window.location.hash !== `#${startDay}`) return;
+    const details = card.current.querySelector('details');
+    if (details) details.open = true;
+    card.current.scrollIntoView();
+  }, [startDay]);
 
   const more = (
     <>
@@ -80,8 +90,8 @@ function EventCard({ event, upcoming, next }) {
 
   return (
     <TraceItem next={next}>
-      <Box sx={{
-        display: 'grid', columnGap: 4, rowGap: 0.5, overflowWrap: 'anywhere',
+      <Box ref={card} sx={{
+        scrollMarginTop: `${HEADER_HEIGHT + 24}px`, display: 'grid', columnGap: 4, rowGap: 0.5, overflowWrap: 'anywhere',
         gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: start ? '180px minmax(0, 1fr)' : 'minmax(0, 1fr)' },
       }}>
         {start && <Typography sx={{ ...mono, color: next ? AMBER : MUTED, fontSize: 14, lineHeight: 1.6 }}>{formatWhen(event)}</Typography>}
