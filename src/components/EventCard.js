@@ -1,11 +1,17 @@
 import React, { useState } from 'react';
 import { Box, Button, ButtonBase, Dialog, Typography } from '@mui/material';
+import { ExpandMore } from '@mui/icons-material';
 import ExternalLink from './ExternalLink';
 import { TraceItem } from './Trace';
 import { AMBER, CYAN, INK, MUTED, TEXT, body, ghostBtn, itemTitle, mono, paragraph, primaryBtn, textLink } from '../theme';
 import { pictures, safeLink } from '../lib/drive';
 import { calendarLink, formatWhen } from '../lib/events';
 
+// `list-style` and the webkit rule remove the browser's own small triangle.
+const detailsBtn = {
+  ...ghostBtn, display: 'flex', alignItems: 'center', gap: 0.5, width: 'fit-content', cursor: 'pointer',
+  listStyle: 'none', '&::-webkit-details-marker': { display: 'none' },
+};
 const pastLink = { ...textLink, fontSize: 16, textTransform: 'none', textDecoration: 'underline', p: 0, '&:hover': { color: TEXT, textDecoration: 'underline' } };
 
 function LinkButton({ href, sx, children }) {
@@ -85,12 +91,12 @@ function EventCard({ event, upcoming, next }) {
             {location && <Typography sx={{ ...body, color: MUTED, fontSize: 16, mt: 0.5 }}>{location}</Typography>}
             {!past && more}
             {past && hasMore && (
-              <details>
-                <Box component="summary" aria-label={`Details of ${title}`} sx={{ ...textLink, width: 'fit-content', py: 0.75, cursor: 'pointer' }}>
-                  Details
+              <Box component="details" sx={{ mt: 1.5, '&[open] > summary svg': { transform: 'rotate(180deg)' } }}>
+                <Box component="summary" aria-label={`Details of ${title}`} sx={detailsBtn}>
+                  Details <ExpandMore sx={{ fontSize: 20 }} />
                 </Box>
                 {more}
-              </details>
+              </Box>
             )}
           </Box>
           {picture && (

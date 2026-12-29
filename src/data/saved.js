@@ -59,6 +59,7 @@ const saved = {
     {
       Title: 'Ping Pong Tournament',
       Start: '2026-11-09',
+      Location: 'ECE Common Room (BA1120)',
       Description: 'Our ping pong tournament ran all through November. ECE students of every skill level signed up, played their matches over several days, and competed for Amazon gift cards and ECE Club hoodies.',
       Image: '/imgs/event_icons/PingPong.webp',
       Photos: '/imgs/events/2026-ping-pong-1.webp, /imgs/events/2026-ping-pong-2.webp, /imgs/events/2026-ping-pong-3.webp',
