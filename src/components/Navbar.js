@@ -13,6 +13,7 @@ const groups = [
   ] },
   { label: 'Students', links: [
     { label: 'Resources', to: '/resources' },
+    { label: 'Daily Puzzles', to: '/puzzles' },
   ] },
   { label: 'Merch', links: [
     { label: 'Merch', to: '/merch' },
