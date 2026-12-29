@@ -63,5 +63,5 @@ This repository is public. Never commit passwords, private links or people's per
 | `src/data/saved.js` | The site's words, events and links |
 | `src/hooks`, `src/lib` | Reading and sorting content |
 | `src/theme.js` | Colours, fonts and buttons |
-| `public` | Images and icons |
+| `public` | Images, icons, and `sitemap.xml`, the list of pages for search engines |
 | `.github/workflows` | The automatic checks and publishing |
