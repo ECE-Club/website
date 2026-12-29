@@ -1,4 +1,4 @@
-// Shown until the Drive sheets are connected. Each row has its tab's columns, so it can be pasted there.
+// The site's content. docs/content.md explains how to fill in a row.
 import { TABS } from '../lib/tabs';
 
 const blank = (tab) => Object.fromEntries(TABS[tab].map((column) => [column, column === 'Show' ? 'yes' : '']));
