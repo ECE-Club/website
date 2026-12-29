@@ -33,3 +33,16 @@ test('a past event keeps its details closed until asked, and an upcoming one sho
   render(<EventCard event={event} upcoming />);
   expect(screen.getByText('Six students talked')).toBeVisible();
 });
+
+test('a link to the day of a past event opens it and goes to it', () => {
+  const scroll = jest.fn();
+  Element.prototype.scrollIntoView = scroll;
+  window.location.hash = '#2026-02-13';
+  const event = (startDay) => ({ title: startDay, description: `About ${startDay}`, startDay, start: new Date(`${startDay}T18:00:00-05:00`) });
+  render(<><EventCard event={event('2026-02-13')} /><EventCard event={event('2025-02-14')} /></>);
+  expect(screen.getByText('About 2026-02-13')).toBeVisible();
+  expect(screen.getByText('About 2025-02-14')).not.toBeVisible();
+  expect(scroll).toHaveBeenCalledTimes(1);
+  window.location.hash = '';
+  delete Element.prototype.scrollIntoView;
+});
