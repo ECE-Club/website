@@ -1,18 +1,18 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Typography } from '@mui/material';
-import { AMBER, TEXT, body, mono } from '../theme';
+import { Box } from '@mui/material';
+import { AMBER, CYAN } from '../theme';
 import useEvents from '../hooks/useEvents';
 import { formatWhen } from '../lib/events';
 
 function NextEvent() {
   const [next] = useEvents(new Date()).upcoming;
-  if (!next) return null;
+  if (!next) return <>Nothing scheduled right now</>;
   return (
-    <Typography sx={{ ...body, color: TEXT, mt: 3 }}>
-      <span style={{ ...mono, color: AMBER, fontSize: 13 }}>Next: </span>
-      <Link to="/events" style={{ color: 'inherit' }}>{next.title}</Link>, {formatWhen(next)}
-    </Typography>
+    <>
+      <Link to="/events" style={{ color: CYAN }}>{next.title}</Link>
+      <Box sx={{ color: AMBER }}>{formatWhen(next)}</Box>
+    </>
   );
 }
 

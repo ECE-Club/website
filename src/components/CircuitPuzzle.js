@@ -4,13 +4,12 @@ import Card from './Card';
 import CircuitDiagram from './CircuitDiagram';
 import usePuzzleProgress from '../hooks/usePuzzleProgress';
 import { SWITCHES, circuitFor, depthsOf, describe, evaluate } from '../lib/circuit';
-import { AMBER, CYAN, MUTED, SOFT, TEXT, body, display, mono, primaryBtn } from '../theme';
+import { AMBER, CYAN, INK, LINE, MUTED, SOFT, TEXT, body, display, mono, primaryBtn } from '../theme';
 
 const MAX_TRIES = 4;
 const STEP_TIME = 700;
-const focusRing = { '&.Mui-focusVisible': { outline: `2px solid ${CYAN}`, outlineOffset: 2 } };
 const smallHeading = { ...display, color: TEXT, fontWeight: 700, fontSize: 18, mb: 1 };
-const cell = { py: 0.75, px: 0.25, borderTop: '1px solid rgba(148,163,184,0.18)', fontWeight: 400 };
+const cell = { py: 0.75, px: 0.25, borderTop: `1px solid ${LINE}`, fontWeight: 400 };
 
 const onOff = (value) => (Number(value) ? 'on' : 'off');
 const flip = (switches, i) => switches.slice(0, i) + (1 - switches[i]) + switches.slice(i + 1);
@@ -52,9 +51,9 @@ function Switch({ name, on, ...props }) {
   return (
     <ButtonBase {...props} role="switch" aria-checked={on} aria-label={`Switch ${name}`}
       sx={{
-        ...mono, ...focusRing, flexDirection: 'column', py: 1, borderRadius: 2, fontSize: 18,
-        color: on ? CYAN : SOFT, bgcolor: on ? 'rgba(56,189,248,0.16)' : 'transparent',
-        border: `1px solid ${on ? CYAN : 'rgba(148,163,184,0.4)'}`,
+        ...mono, flexDirection: 'column', py: 1, borderRadius: '4px', fontSize: 18,
+        color: on ? CYAN : SOFT, bgcolor: on ? INK : 'transparent',
+        border: `1px solid ${on ? CYAN : MUTED}`,
       }}>
       {name}
       <span style={{ fontSize: 13 }}>{on ? 'On' : 'Off'}</span>
@@ -147,9 +146,8 @@ function CircuitPuzzle({ day }) {
   };
 
   return (
-    // The empty rule turns off the card's lift on hover, which would move the switches.
     <Card component="section" aria-labelledby="circuit-title"
-      sx={{ p: { xs: 2, md: 3 }, '@media (hover: hover)': {} }}>
+      sx={{ p: { xs: 2, md: 3 } }}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 2 }}>
         <Typography id="circuit-title" component="h2" sx={{ ...display, color: TEXT, fontWeight: 700, fontSize: 26 }}>Circuit</Typography>
         {streak > 0 && <Typography sx={{ ...mono, color: AMBER, fontSize: 14 }}>Streak: {streak} {streak === 1 ? 'day' : 'days'}</Typography>}
@@ -191,7 +189,7 @@ function CircuitPuzzle({ day }) {
           <div>
             {/* One button for both, so keyboard focus is not lost when the puzzle ends. */}
             <Button onClick={finished ? copyResult : run} aria-disabled={running || undefined}
-              sx={{ ...primaryBtn, ...focusRing, ...(running && { opacity: 0.6 }) }}>
+              sx={{ ...primaryBtn, ...(running && { opacity: 0.6 }) }}>
               {finished ? 'Copy result' : 'Run'}
             </Button>
             <Typography role="status" sx={{ ...body, color: TEXT, lineHeight: 1.6, mt: 1.5 }}>

@@ -13,9 +13,9 @@ const renderOn = (date) => {
 afterEach(() => jest.useRealTimers());
 
 test('shows the next event and its date', () => {
-  expect(renderOn('2027-01-15T12:00:00-05:00')).toHaveTextContent('Next: Next dance, Friday, February 12, 2027');
+  expect(renderOn('2027-01-15T12:00:00-05:00')).toHaveTextContent('Next danceFriday, February 12, 2027');
 });
 
-test('shows nothing when no event is coming up', () => {
-  expect(renderOn('2027-02-13T12:00:00-05:00')).toBeEmptyDOMElement();
+test('says so when no event is coming up', () => {
+  expect(renderOn('2027-02-13T12:00:00-05:00')).toHaveTextContent('Nothing scheduled right now');
 });

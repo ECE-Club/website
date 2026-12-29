@@ -8,6 +8,7 @@ import { DialogTitle } from '@mui/material';
 import { Button } from '@mui/material';
 import { Typography } from '@mui/material';
 import { Zoom } from '@mui/material';
+import { INK, LINE, TEXT, ghostBtn } from '../theme';
 
 const Transition = React.forwardRef(function Transition(props, ref) {
     return <Zoom ref={ref} {...props} />;
@@ -18,8 +19,8 @@ function TeamCard(props) {
     const [dialog, setDialog] = React.useState(false)
 
     const contactElements = props.contact.map((contact) =>
-        <div>
-            <Typography sx={{fontSize: 18}} variant="p" color="#152a51">
+        <div key={contact}>
+            <Typography sx={{fontSize: 18}} variant="p" color={TEXT}>
                 {contact}
             </Typography> 
             <br />
@@ -38,33 +39,31 @@ function TeamCard(props) {
 
     return (
         <div>
-            <Dialog TransitionComponent={Transition} onClose={() => setDialog(false)} open={dialog}>
+            <Dialog TransitionComponent={Transition} onClose={() => setDialog(false)} open={dialog} PaperProps={{ sx: { bgcolor: INK } }}>
                 <DialogTitle>
                     {contactElements}
                 </DialogTitle>
             </Dialog>
-            <Card variant="elevated" sx={{ width: "250px", borderRadius:"10px", background: "white"}}>
+            <Card elevation={0} sx={{ width: "250px", borderRadius: "4px", bgcolor: INK, border: `1px solid ${LINE}` }}>
                 <CardMedia
                       component="img"
                       image={props.picture}
                       height="250px"
                 />
                 <CardContent sx={{width: "35vh"}}>
-                    <Typography sx={{fontSize: 22}} variant="p" color="#152a51">
+                    <Typography sx={{fontSize: 22}} variant="p" color={TEXT}>
                         {name}
                     </Typography> 
-                    <Typography sx={{marginLeft: "-1px", fontSize: 18, fontStyle: "italic"}} variant="h6" color="#152a51">
+                    <Typography sx={{marginLeft: "-1px", fontSize: 18, fontStyle: "italic"}} variant="h6" color={TEXT}>
                         {props.year}
                     </Typography>
-                    <Typography sx={{fontSize: 24, height: 48}} variant="h6" color="#152a51">
+                    <Typography sx={{fontSize: 24, height: 48}} variant="h6" color={TEXT}>
                         {props.role} 
                     </Typography> 
                 </CardContent>
                 <CardActions>
-                    <Button size="small" onClick={() => setDialog(true)} sx={{':hover': { backgroundColor: '#050050'}, margin: "20px auto 10px auto", backgroundColor:"#152a51"}}>
-                        <Typography color="white">
-                            CONTACT
-                        </Typography> 
+                    <Button size="small" onClick={() => setDialog(true)} sx={{ ...ghostBtn, margin: "20px auto 10px auto" }}>
+                        Contact 
                     </Button>
                 </CardActions>
             </Card>

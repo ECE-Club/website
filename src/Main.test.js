@@ -33,6 +33,7 @@ const PAGES = [
     ['/articles', /^Articles \| ECE Club$/],
     ['/merch', /^Merch \| ECE Club$/],
     ['/puzzles', /^Daily Puzzles \| ECE Club$/],
+    ['/terminal', /^Terminal \| ECE Club$/],
 ];
 
 test.each(PAGES)('renders %s with its own title', (path, title) => {

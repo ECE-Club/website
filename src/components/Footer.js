@@ -1,28 +1,29 @@
 import React from 'react';
-import { Instagram, SmartToy, Mail } from '@mui/icons-material';
-import { BottomNavigation, BottomNavigationAction, Paper } from '@mui/material';
+import { Box, Container } from '@mui/material';
+import ExternalLink from './ExternalLink';
 import { useLinks } from '../hooks/useSiteContent';
 import { safeLink } from '../lib/drive';
-
-const iconStyle = { fontSize: 36, fill: "white" };
-const newTab = { target: "_blank", rel: "noopener noreferrer" };
+import { INK, LINE, MUTED, body, textLink } from '../theme';
 
 function Footer() {
-    const { instagram, discord, email } = useLinks();
+  const { instagram, discord, email } = useLinks();
+  const links = [['Instagram', instagram], ['Discord', discord], [email, `mailto:${email}`]];
 
-    return (
-        <div>
-            <Paper sx={{ height: "55px", position: 'fixed', bottom: 0, left: 0, right: 0 }} elevation={10} >
-                <BottomNavigation style={{ background: '#152a51' }}>
-                    <BottomNavigationAction component="a" href={safeLink(instagram)} {...newTab} aria-label="Instagram" icon={<Instagram style={iconStyle} />} />
-                    <BottomNavigationAction component="a" href={safeLink(discord)} {...newTab} aria-label="Discord" icon={<SmartToy style={iconStyle} />} />
-                    <BottomNavigationAction component="a" href={safeLink(`mailto:${email}`)} aria-label="Email" icon={<Mail style={iconStyle} />} />
-                </BottomNavigation>
-            </Paper>
-            <br />
-        </div>
-    )
-
+  return (
+    <Box component="footer" sx={{ bgcolor: INK, borderTop: `1px solid ${LINE}` }}>
+      <Container maxWidth="lg" sx={{
+        ...body, color: MUTED, fontSize: 14, py: 3,
+        display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 4, rowGap: 1,
+      }}>
+        <span>University of Toronto Electrical and Computer Engineering Club</span>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 3 }}>
+          {links.filter(([, link]) => safeLink(link)).map(([name, link]) => (
+            <Box key={name} component={ExternalLink} href={safeLink(link)} sx={{ ...textLink, py: 1 }}>{name}</Box>
+          ))}
+        </Box>
+      </Container>
+    </Box>
+  );
 }
 
 export default Footer;

@@ -23,3 +23,13 @@ test('opens a photo in a pop-up, moves to the next one, and closes', async () =>
   fireEvent.click(popup.getByText('Close'));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });
+
+test('a past event keeps its details closed until asked, and an upcoming one shows them', () => {
+  const event = { title: 'Panel', description: 'Six students talked', start: new Date('2026-09-30T18:00:00-04:00') };
+  const { unmount } = render(<EventCard event={event} />);
+  expect(screen.getByText('Six students talked')).not.toBeVisible();
+  expect(screen.getByText('Details')).toBeVisible();
+  unmount();
+  render(<EventCard event={event} upcoming />);
+  expect(screen.getByText('Six students talked')).toBeVisible();
+});
