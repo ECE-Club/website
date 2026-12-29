@@ -5,7 +5,7 @@ import Grid2 from '@mui/material/Unstable_Grid2';
 import { keyframes } from '@emotion/react';
 import {
   Event, People, Inbox, Article, NewspaperOutlined,
-  School, MeetingRoom, Forum, ArrowForward,
+  School, MeetingRoom, Forum, ArrowForward, Extension,
 } from '@mui/icons-material';
 import NextEvent from '../components/NextEvent';
 import { useLinks } from '../hooks/useSiteContent';
@@ -45,6 +45,7 @@ const quickLinks = [
   { icon: People, name: 'Meet The Team', link: '/meettheteam', info: "Who's behind the scenes" },
   { icon: Inbox, name: 'Contact Us', link: '/contactus', info: 'Ways to reach the club' },
   { icon: Article, name: 'Resources', link: '/resources', info: 'Important club documents' },
+  { icon: Extension, name: 'Daily Puzzles', link: '/puzzles', info: 'New every day at 4 am' },
 ];
 
 function SectionTitle({ kicker, title }) {
