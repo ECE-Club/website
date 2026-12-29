@@ -42,7 +42,7 @@ JavaScript runs in the visitor's browser. The other languages run on two free pu
 - **Dates:** `2027-02-12` or `2027-02-12 18:00`, Toronto time, 24-hour clock.
 - **Show:** `yes` to show the row. Anything else hides it from the page, but the code is public, so people can still read it.
 - **Type** (Events): `Announcement` for a notice at the top of the page, which needs no date. `Dinner Dance` adds the event to that page's past years. Otherwise leave it empty.
-- **Images:** put the picture in `public/imgs` and write its path, such as `/imgs/event_icons/PingPong.png`. Shrink photos first: about 1600 px wide and under 250 KB. The club's originals are in Event Photos on the shared drive.
+- **Images:** put the picture in `public/imgs` and write its path, such as `/imgs/event_icons/PingPong.webp`. Shrink photos first: about 1600 px wide and under 250 KB. The club's originals are in Event Photos on the shared drive.
 - **Photos** (Events): pictures of what happened, shown under the summary. Separate several with commas.
 - **Available** (Merch): `yes` shows the Buy button.
 - **Dinner Dance status:** `tba`, `announced`, `on-sale`, `sold-out` or `closed`. After the date, the page thanks people for coming by itself.

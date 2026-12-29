@@ -109,7 +109,7 @@ function Merch() {
             description="Hoodies and other clothing from the ECE Club at the University of Toronto."
         >
             <Box sx={{
-                backgroundImage: { xs: 'url(/imgs/merch/banner3.png)', sm: 'url(/imgs/merch/banner2.png)' },
+                backgroundImage: { xs: 'url(/imgs/merch/banner3.webp)', sm: 'url(/imgs/merch/banner2.webp)' },
                 backgroundSize: 'cover', backgroundPosition: { xs: 'center', sm: 'left center' },
                 height: { xs: 420, md: 480 }, borderRadius: 3,
                 display: 'flex', alignItems: 'flex-end', justifyContent: 'flex-end', p: { xs: 2, md: 4 },
