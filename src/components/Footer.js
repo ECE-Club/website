@@ -30,8 +30,7 @@ function Footer() {
           </Box>
         </Box>
         <Box sx={{ borderTop: `1px solid ${LINE}`, pt: 3 }}>
-          Site maintained by the ECE Club. Powered by{' '}
-          <Box component={ExternalLink} href="https://skule.ca" sx={textLink}>EngSoc</Box>.
+          Site maintained by the ECE Club.
         </Box>
       </Container>
     </Box>
