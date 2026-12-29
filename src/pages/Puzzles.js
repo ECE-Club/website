@@ -1,6 +1,7 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
 import Page from '../components/Page';
+import CircuitPuzzle from '../components/CircuitPuzzle';
 import usePuzzleDay from '../hooks/usePuzzleDay';
 import { AMBER, mono } from '../theme';
 
@@ -20,6 +21,7 @@ function Puzzles() {
       <Typography sx={{ ...mono, color: AMBER, fontSize: 14, mb: 2.5 }}>{formatDay(day)}</Typography>
       <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: 'minmax(0, 1fr)' }}>
         {/* Circuit */}
+        <CircuitPuzzle key={day} day={day} />
         {/* Coding */}
       </Box>
     </Page>
