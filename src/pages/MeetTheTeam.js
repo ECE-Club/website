@@ -3,6 +3,7 @@ import { Typography } from '@mui/material';
 import Grid2 from '@mui/material/Unstable_Grid2';
 import TeamCard from '../components/TeamCard.js';
 import useSheet from '../hooks/useSheet';
+import usePageInfo from '../hooks/usePageInfo';
 import { TEAM_SHEET_URL, TEAM_LABEL, PHOTO_DIR, PLACEHOLDER } from '../config';
 
 // matches current img naming convention (webp files)
@@ -53,6 +54,7 @@ function usePhotoStatus(urls) {
 }
 
 function MeetTheTeam() {
+  usePageInfo({ title: 'Meet the Team', description: 'The students who run the ECE Club at the University of Toronto this year.' });
   const { rows, loading, error } = useSheet(TEAM_SHEET_URL);
 
   const members = rows

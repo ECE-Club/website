@@ -23,6 +23,7 @@ function Puzzles() {
       kicker="// DAILY PUZZLES"
       title="Daily Puzzles"
       intro="Under ten minutes each, new every day at 4 am Toronto time. Your progress and streak stay in this browser."
+      description="A circuit puzzle and a coding puzzle from the ECE Club, new every day. Code in Python, C++, Java or JavaScript."
     >
       <Typography sx={{ ...mono, color: AMBER, fontSize: 14, mb: 2.5 }}>{formatDay(day)}</Typography>
       <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: 'minmax(0, 1fr)' }}>

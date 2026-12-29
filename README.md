@@ -29,7 +29,7 @@ your branch ──pull request──> revamp ──pull request──> main ─�
 |---|---|---|
 | your branch | One task, made from `revamp` | You |
 | `revamp` | Development: finished tasks collect here | Pull requests |
-| `main` | Everything here is about to go live | Pull requests from `revamp` |
+| `main` | Everything here is about to go live | Pull requests from `revamp`, merged by the ECE-Club account |
 | `deploy` | The built site that visitors see | GitHub only. Never edit it by hand |
 
 1. Make a branch from `revamp` and open a pull request back into `revamp`.
@@ -60,8 +60,8 @@ This repository is public. Never commit passwords, private links or people's per
 |---|---|
 | `src/pages` | One file per page |
 | `src/components` | Pieces shared between pages |
-| `src/data/saved.js` | The content shown until the Google Drive sheets are connected |
+| `src/data/saved.js` | The site's words, events and links |
 | `src/hooks`, `src/lib` | Reading and sorting content |
 | `src/theme.js` | Colours, fonts and buttons |
-| `public` | Images and icons |
+| `public` | Images, icons, and `sitemap.xml`, the list of pages for search engines |
 | `.github/workflows` | The automatic checks and publishing |

@@ -1,3 +1,4 @@
+import fs from 'fs';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
@@ -22,11 +23,27 @@ const renderAt = (path) => render(
     </MemoryRouter>
 );
 
-test.each([
-    '/', '/meettheteam', '/contactus', '/resources', '/events', '/dinnerdance', '/articles', '/merch', '/puzzles',
-])('renders %s', (path) => {
+const PAGES = [
+    ['/', /^ECE Club \| University of Toronto$/],
+    ['/meettheteam', /^Meet the Team \| ECE Club$/],
+    ['/contactus', /^Contact Us \| ECE Club$/],
+    ['/resources', /^Resources \| ECE Club$/],
+    ['/events', /^Events \| ECE Club$/],
+    ['/dinnerdance', /^ECE Dinner Dance.* \| ECE Club$/],
+    ['/articles', /^Articles \| ECE Club$/],
+    ['/merch', /^Merch \| ECE Club$/],
+    ['/puzzles', /^Daily Puzzles \| ECE Club$/],
+];
+
+test.each(PAGES)('renders %s with its own title', (path, title) => {
     renderAt(path);
     expect(screen.queryByText('Page not found')).not.toBeInTheDocument();
+    expect(document.title).toMatch(title);
+});
+
+test('the sitemap lists every page', () => {
+    const listed = [...fs.readFileSync('public/sitemap.xml', 'utf8').matchAll(/<loc>https:\/\/ece\.skule\.ca(.*?)<\/loc>/g)];
+    expect(listed.map(([, path]) => path).sort()).toEqual(PAGES.map(([path]) => path).sort());
 });
 
 test.each([

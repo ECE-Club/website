@@ -106,6 +106,7 @@ function Merch() {
             kicker="// MERCH"
             title="Merch"
             intro={onSale && 'Only available for a limited time.'}
+            description="Hoodies and other clothing from the ECE Club at the University of Toronto."
         >
             <Box sx={{
                 backgroundImage: { xs: 'url(/imgs/merch/banner3.png)', sm: 'url(/imgs/merch/banner2.png)' },

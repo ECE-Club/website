@@ -12,7 +12,8 @@ function Resources() {
     const resources = rows.filter((row) => isShown(row) && safeLink(row.Link));
 
     return (
-        <Page kicker="// RESOURCES" title="Resources" intro="Important documents and links that we would like you to see.">
+        <Page kicker="// RESOURCES" title="Resources" intro="Important documents and links that we would like you to see."
+            description="Useful links and documents for ECE students at the University of Toronto, including the club's constitution.">
             <Box sx={{ display: 'grid', gap: 2.5 }}>
                 {resources.map(({ Title, Link, Description }, i) => (
                     <Card key={Title} component={ExternalLink} href={safeLink(Link)} sx={{ display: 'block', p: 3, textDecoration: 'none', overflowWrap: 'anywhere' }}>

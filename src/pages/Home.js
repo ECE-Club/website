@@ -13,6 +13,7 @@ import { safeLink } from '../lib/drive';
 import {
   CYAN, INDIGO, AMBER, TEXT, MUTED, display, body, mono, glass, primaryBtn, ghostBtn, reduceMotion,
 } from '../theme';
+import usePageInfo from '../hooks/usePageInfo';
 
 // Optional: put a photo in public/imgs/home/ and set this, e.g. '/imgs/home/hero.jpg'
 const HERO_PHOTO = '';
@@ -59,6 +60,7 @@ function SectionTitle({ kicker, title }) {
 }
 
 function Home() {
+  usePageInfo();
   const discord = safeLink(useLinks().discord);
 
   return (

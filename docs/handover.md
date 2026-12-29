@@ -10,7 +10,7 @@ The outgoing team gives the new Communications Director and webmasters:
 - [ ] Edit access to the club's Google shared drive
 - [ ] The Plesk login for the web server, through a password manager. Never by chat, email or a document, and change the password each year
 
-Someone in the new team should be an admin of the repository. Only an admin can manage access and branch rules.
+Someone in the new team should be an admin of the repository. Only an admin can manage access and branch rules, and only an admin can merge into `main`.
 
 ## 2. Update the team page
 
@@ -21,16 +21,7 @@ Someone in the new team should be an admin of the repository. Only an admin can 
 
 ## 3. Start the year's content
 
-If the Google Drive sheets are connected:
-
-- [ ] Copy last year's `Website` folder into the new year's folder, rename the sheet and clear the old rows
-- [ ] Set the new `Website` folder to "Anyone with the link: Viewer"
-- [ ] In "Website - All Years", add a row to the Years tab and move `yes` in the Current column to it
-
-Past events stay on the site, because older years stay in the Years tab.
-
-If they are not connected yet, update `src/data/saved.js`. See [Changing content](content.md).
-
+- [ ] Update `src/data/saved.js`: links, merch, and the new Dinner Dance date. Leave past events where they are. See [Changing content](content.md)
 - [ ] Open every link on the Contact and Resources pages, and check the locker notice is still true
 
 ## 4. Publish once
