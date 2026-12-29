@@ -1,6 +1,8 @@
 import React from 'react';
 import { Routes, Route, useLocation } from "react-router-dom";
 import Navbar from './components/Navbar';
+import ScrollToTop from './components/ScrollToTop';
+import NotFound from './pages/NotFound';
 import Home from './pages/Home';
 import AboutUs from './pages/AboutUs';
 import MeetTheTeam from './pages/MeetTheTeam';
@@ -33,6 +35,7 @@ function Main() {
 
   return (
     <div style={{backgroundColor}}>
+      <ScrollToTop />
       <Navbar />
         <div style={{ height: "80px" }} />
       <Routes>
@@ -46,6 +49,7 @@ function Main() {
         <Route path="events" element={<Events />} />
         <Route path="articles" element={<Articles />} />
         <Route path="merch" element={<Merch />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
       <div style={{ height: "70px"}} />
       <Footer/>

@@ -2,6 +2,7 @@ import React from 'react';
 import { Typography } from '@mui/material';
 import { MobileView } from 'react-device-detect';
 import { BrowserView } from 'react-device-detect';
+import { INSTAGRAM_URL } from '../config';
 
 function Events() {
 
@@ -101,33 +102,35 @@ function Events() {
                 Upcoming Events:
             </Typography>
             <br/>
+            <div style={{ borderRadius: "20px", background: "white", padding: "20px", margin: "10px 30px 18px 30px" }}>
+                <Typography sx={{ color: "#152a51" }} variant="h6">
+                    Nothing scheduled right now. Follow us on <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer">Instagram</a> for updates.
+                </Typography>
+            </div>
+            
+            <Typography sx={{ fontWeight: 'bold', color: "white", margin: "30px 30px -20px 30px" }} variant="h6">
+                Past Events:
+            </Typography>
+            <br/>
             <BrowserView>
                 <div style={{ borderRadius: "20px", background: "white", padding: "20px", margin: "10px 30px 18px 30px" }}>
                     <Typography>
                         <div style={{ display: "flex", alignItems: "center" }}>
-                            <div onClick={() => goToUrl("https://www.tickettailor.com/events/ececlub1")}>
+                            <div>
                                 <img src="/imgs/event_icons/ECEDinnerDanceVenue.png" style={{ width: "140px", height: "140px" }} />                        
                             </div>
                             <div style={{ marginLeft: "20px", width: "calc(100% - 160px)" }}>
-                                <Typography sx={{ cursor:'pointer', color: "#152a51", margin: "10px 0" }} variant="h5">
+                                <Typography sx={{ color: "#152a51", margin: "10px 0" }} variant="h5">
                                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                                        <div onClick={() => goToUrl("https://www.tickettailor.com/events/ececlub1")} style={{ fontWeight: 'bold' }}> ECE Dinner Dance 2T6 </div>
+                                        <div style={{ fontWeight: 'bold' }}> ECE Dinner Dance 2T6 </div>
                                         <div style={{ textAlign: "right" }}> February 13th, 2026 </div>
                                     </div>
                                 </Typography>
                                 <Typography sx={{ color: "#152a51", margin: "10px 0", overflowWrap: "break-word" }} variant="h6">
                                     <div style={{textAlign: "justify"}}>
-                                        Join us for an unforgettable evening at <u>Chateau Le Jardin</u> in Woodbridge, ON on <b>Friday, February 13th, 2026</b>! 
-                                        Experience an elegant night filled with delicious dining, premium drinks, live entertainment, and dancing. 
-                                        Don't miss out on this exclusive event - secure your spot now! 🎉
+                                        We spent an unforgettable evening at <u>Chateau Le Jardin</u> in Woodbridge, ON on <b>Friday, February 13th, 2026</b>! 
+                                        It was an elegant night filled with delicious dining, premium drinks, live entertainment, and dancing. 
                                     </div>
-                                </Typography>
-                                <Typography
-                                    sx={{ color: "#152a51", margin: "10px 0", overflowWrap: "break-word", textDecoration: 'underline', cursor: 'pointer' }}
-                                    variant="h6"
-                                    onClick={() => goToUrl("https://www.tickettailor.com/events/ececlub1")}
-                                >
-                                    Get your tickets today!
                                 </Typography>
                             </div>
                         </div>
@@ -138,38 +141,25 @@ function Events() {
                 <div style={{ borderRadius: "20px", background: "white", padding: "20px", margin: "10px 30px 18px 30px" }}>
                     <Typography>
                         <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-                            <div onClick={() => goToUrl("https://www.tickettailor.com/events/ececlub1")}>
+                            <div>
                                 <img src="/imgs/event_icons/ECEDinnerDanceVenue.png" style={{ width: "200px", height: "200px" }} />                        
                             </div>
                             <div style={{ marginTop: "10px", width: "100%" }}>
-                                <Typography sx={{ cursor:'pointer', color: "#152a51", margin: "5px 0" }} variant="h5">
-                                    <div onClick={() => goToUrl("https://www.tickettailor.com/events/ececlub1")} style={{ fontWeight: 'bold', textAlign: "center"}}> ECE Dinner Dance 2T6 </div>
+                                <Typography sx={{ color: "#152a51", margin: "5px 0" }} variant="h5">
+                                    <div style={{ fontWeight: 'bold', textAlign: "center"}}> ECE Dinner Dance 2T6 </div>
                                     <div style={{ textAlign: "right" }}> February 13th, 2026 </div>
                                 </Typography>
                                 <Typography sx={{ color: "#152a51", margin: "5px 8px", overflowWrap: "break-word" }} variant="h7">
                                     <div style={{textAlign: "justify"}}>
-                                        Join us for an unforgettable evening at <u>Chateau Le Jardin</u> in Woodbridge, ON on <b>Friday, February 13th, 2026</b>! 
-                                        Experience an elegant night filled with delicious dining, premium drinks, live entertainment, and dancing. 
-                                        Don't miss out on this exclusive event - secure your spot now! 🎉
+                                        We spent an unforgettable evening at <u>Chateau Le Jardin</u> in Woodbridge, ON on <b>Friday, February 13th, 2026</b>! 
+                                        It was an elegant night filled with delicious dining, premium drinks, live entertainment, and dancing. 
                                     </div>
-                                </Typography>
-                                <Typography
-                                    sx={{ color: "#152a51", margin: "10px 0", overflowWrap: "break-word", textDecoration: 'underline', cursor: 'pointer' }}
-                                    variant="h6"
-                                    onClick={() => goToUrl("https://www.tickettailor.com/events/ececlub1")}
-                                >
-                                    Get your tickets today!
                                 </Typography>
                             </div>
                         </div>
                     </Typography>
                 </div>
             </MobileView>
-            
-            <Typography sx={{ fontWeight: 'bold', color: "white", margin: "30px 30px -20px 30px" }} variant="h6">
-                Past Events:
-            </Typography>
-            <br/>
             <BrowserView>
                 <div style={{ borderRadius: "20px", background: "white", padding: "20px", margin: "10px 30px 18px 30px" }}>
                     <Typography>

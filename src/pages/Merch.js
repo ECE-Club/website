@@ -1,29 +1,18 @@
 import React, { useState, useRef } from 'react';
-import { Container, Typography, Grid, Card, CardMedia, CardContent, CardActions, Button, Select, MenuItem, FormControl, InputLabel, IconButton, Dialog, DialogTitle, DialogContent, DialogActions} from '@mui/material';
+import { Container, Typography, Grid, Card, CardMedia, CardContent, CardActions, Button, Link, IconButton, Dialog, DialogTitle, DialogContent, DialogActions} from '@mui/material';
 import { ArrowForward, ArrowBack } from '@mui/icons-material';
 import products from '../data/products.js';
+import { INSTAGRAM_URL } from '../config';
 
 function ProductCard({ product }) {
-    const [selectedSize, setSelectedSize] = useState('');
-    const [errorMsg, setErrorMsg] = useState('');
     const [imageIndex, setImageIndex] = useState(0);
     const [openDetails, setOpenDetails] = useState(false);
-
-    const handleSizeChange = (event) => {
-        setSelectedSize(event.target.value);
-        setErrorMsg('');
-    };
 
     const handleImageToggle = (direction) => {
         setImageIndex(prevIndex => (prevIndex === 0 ? 1 : 0));
     };
 
     const handleBuyClick = () => {
-        // if (selectedSize) {
-        //     window.location.href = product.paymentLinks[selectedSize];
-        // } else {
-        //     setErrorMsg("Please select a size!");
-        // }
         window.open(product.paymentLinks.form, '_blank');
     };
 
@@ -66,33 +55,16 @@ function ProductCard({ product }) {
                 />
                 <CardContent>
                     <Typography variant="h6" sx={{fontweight: 'bold', marginBottom: '10px'}}>{product.name}</Typography>
-                    {/* <Typography variant="body2" color="textSecondary">
-                        {product.originalPrice}
-                    </Typography> */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
                         <Typography variant="body1" sx={{color: '#2c77e0', fontWeight: 'bold', fontSize: { xs: '1rem', sm: '2rem', md: '1.5rem' } }}>
                             {product.originalPrice}
                         </Typography>
-                        {/* <Typography variant="body1" sx={{ color: 'red', fontWeight: 'bold', fontSize: { xs: '1rem', sm: '2rem', md: '1.5rem' } }}>
-                            {product.discountedPrice}
-                        </Typography> */}
                     </div>
-                    {/*<br/>
-                     <FormControl fullWidth>
-                        <InputLabel>Size</InputLabel>
-                        <Select
-                            value={selectedSize}
-                            onChange={handleSizeChange}
-                            label="Size"
-                        >
-                            {product.sizes.map((size) => (
-                                <MenuItem key={size} value={size.toLowerCase()}>{size}</MenuItem>
-                            ))}
-                        </Select>
-                    </FormControl> */}
-                    {errorMsg && (
-                        <Typography variant="body2" color="error" sx={{ marginTop: '10px', fontWeight: 'bold' }}>
-                            {errorMsg}
+                    {!product.available && (
+                        <Typography variant="body1">
+                            Sales are closed. Follow us on{' '}
+                            <Link href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer">Instagram</Link>
+                            {' '}for the next drop.
                         </Typography>
                     )}
                 </CardContent>
@@ -100,15 +72,16 @@ function ProductCard({ product }) {
                     <Button size="small" color="secondary" sx={{ marginLeft: '0.5vw',fontSize: '17px'}} onClick={handleDetailsOpen} >
                         View Details
                     </Button>
-                    <Button 
-                        size="small" 
-                        color="primary" 
-                        onClick={handleBuyClick}
-                        sx={{ fontSize: '17px', fontWeight: 'bold', justifyContent: 'flex-end'}}
-                    >
-                        Buy Now
-                    </Button>
-                    
+                    {product.available && (
+                        <Button 
+                            size="small" 
+                            color="primary" 
+                            onClick={handleBuyClick}
+                            sx={{ fontSize: '17px', fontWeight: 'bold', justifyContent: 'flex-end'}}
+                        >
+                            Buy Now
+                        </Button>
+                    )}
                 </CardActions>
             </Card>
             <Dialog open={openDetails} onClose={handleDetailsClose} maxWidth="md" fullWidth>
@@ -139,6 +112,7 @@ function ProductCard({ product }) {
 }
 
 function Merch() {
+    const onSale = products.some((product) => product.available);
     const productsSectionRef = useRef(null);
     const isMobile = window.innerWidth <= 600; // Check if it's mobile
     const backgroundImage = isMobile ? 'url(/imgs/merch/banner3.png)' : 'url(/imgs/merch/banner2.png)';
@@ -168,15 +142,6 @@ function Merch() {
                 bottom: 20,
             }} 
             >
-                <div style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    // backgroundColor: 'rgba(54, 87, 170, 0.2)'
-                }}></div>
-
             <div style={{
                     position: 'relative',
                     zIndex: 2,
@@ -192,19 +157,20 @@ function Merch() {
                     marginLeft: 'auto',
                 }}>
                 <Typography variant="h1" sx={{ fontWeight: 'bold', marginBottom: '20px', color: "#ffffff", textShadow: '4px 5px 5px rgba(3, 4, 44, 0.7)', fontSize: { xs: '1.90rem', sm: '3rem', md: '4rem', lg: '4rem'},}}>
-                    Shop ECE Club Hoodies!
+                    {onSale ? 'Shop ECE Club Hoodies!' : 'ECE Club Hoodies'}
                 </Typography>
-                <Typography variant="h5" sx={{ fontWeight: 'bold', marginBottom: '30px', color: "#ffffff", textShadow: '4px 5px 5px rgba(3, 4, 44, 0.7)', fontSize: { xs: '0.85rem', sm: '1rem', md: '2rem', lg: '2rem' }}}>
-                    Only available for a limited time. <br/>
-                    {/* Early Bird discount available until March 9th! */}
-                </Typography>
+                {onSale && (
+                    <Typography variant="h5" sx={{ fontWeight: 'bold', marginBottom: '30px', color: "#ffffff", textShadow: '4px 5px 5px rgba(3, 4, 44, 0.7)', fontSize: { xs: '0.85rem', sm: '1rem', md: '2rem', lg: '2rem' }}}>
+                        Only available for a limited time. <br/>
+                    </Typography>
+                )}
                 <Button 
                     variant="contained" 
                     color="primary" 
                     onClick={handleScroll}
                     sx={{ padding: { xs: '7px 20px', sm: '7px 20px', md: '10px 30px', lg: '10px 30px'}, backgroundColor: '#13178a', fontSize: { xs: '0.75rem', sm: '2rem', md: '2rem', lg: '2rem'}, fontWeight: 'bold', boxShadow: '3px 4px 15px rgba(0, 0, 0, 0.3)', '&:hover': { backgroundColor: '#0c0f66'}}}
                 >
-                    Shop Now
+                    {onSale ? 'Shop Now' : 'See The Hoodie'}
                 </Button>
             </div>
         </div>

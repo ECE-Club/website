@@ -2,11 +2,11 @@ import React from 'react';
 import { Typography } from '@mui/material';
 import Grid2 from '@mui/material/Unstable_Grid2';
 import { Instagram } from '@mui/icons-material';
-import { Facebook } from '@mui/icons-material';
 import { SmartToy } from '@mui/icons-material';
 import { Mail } from '@mui/icons-material';
 import { Link } from '@mui/icons-material';
 import ContactCard from '../components/ContactCard.js';
+import { CLUB_EMAIL, DISCORD_URL, INSTAGRAM_URL } from '../config';
 
 function ContactUs() {
     return (
@@ -28,22 +28,22 @@ function ContactUs() {
                 <ContactCard
                     icon = {<Instagram style={{fontSize:"12vh", fill: "#152a51"}} />}
                     name = "Instagram"
-                    link = "https://www.instagram.com/ece__club/"
+                    link = {INSTAGRAM_URL}
                     at = "@ece__club"
                     info = "Announcements, promotions, and more. DMs always open."
                 />
                 <ContactCard
                     icon = {<SmartToy style={{fontSize:"12vh", fill: "#152a51"}} />}
                     name = "Discord"
-                    link = "https://discord.gg/rhawdWcJR5"
+                    link = {DISCORD_URL}
                     at = "ECE Club"
                     info = "Our community. Join here for everything ECE Club."
                 />
                 <ContactCard
                     icon = {<Mail style={{fontSize:"12vh", fill: "#152a51"}} />}
                     name = "E-mail"
-                    link = "mailto:ece@g.skule.ca"
-                    at = "ece@g.skule.ca"
+                    link = {`mailto:${CLUB_EMAIL}`}
+                    at = {CLUB_EMAIL}
                     info = "Reach out here for formal inquiries. Fast replies."
                 />
                 <ContactCard

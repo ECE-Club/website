@@ -6,13 +6,13 @@ import { CardContent } from '@mui/material';
 
 function ContactCard(props) {
 
-    function goToUrl() {
-        window.location.replace(props.link);
-    }
+    const newTab = props.link.startsWith('https:')
+        ? { target: '_blank', rel: 'noopener noreferrer' }
+        : {};
 
     return (
         <Grid2>
-            <Card style={{cursor:'pointer'}} onClick={goToUrl} variant="outlined" sx={{ borderRadius: "20px", background: "white" }}> 
+            <Card component="a" href={props.link} {...newTab} variant="outlined" sx={{ display: "block", textDecoration: "none", borderRadius: "20px", background: "white" }}> 
                 <CardContent>
                     <Grid2 
                         direction="column"

@@ -2,6 +2,7 @@ const products = [
     { 
         id: 1, 
         name: 'ECE Hoodie', 
+        available: false,
         originalPrice: '$55.00 CAD', 
         discountedPrice: '$55.00 CAD', 
         images: ['imgs/merch/eceHoodieFront.png', 'imgs/merch/eceHoodieBack.png'],
