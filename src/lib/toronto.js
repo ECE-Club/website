@@ -16,8 +16,9 @@ function wallClock(instant) {
   return Date.parse(`${part.year}-${part.month}-${part.day}T${part.hour}:${part.minute}:00Z`);
 }
 
-export function torontoDay(now) {
-  return new Date(wallClock(now)).toISOString().slice(0, 10);
+// startHour is when a new day begins on the Toronto clock.
+export function torontoDay(now, startHour = 0) {
+  return new Date(wallClock(now) - startHour * 3600000).toISOString().slice(0, 10);
 }
 
 export function torontoTime(day, hours, minutes) {

@@ -8,18 +8,21 @@ import { CYAN, INDIGO, TEXT, SOFT, body } from '../theme';
 // A group with one link shows as that link; with more, it is a menu
 const groups = [
   { label: 'Events', links: [
-    { label: 'All Events', to: '/events' },
+    { label: 'Events', to: '/events' },
+  ] },
+  { label: 'Dinner Dance', links: [
     { label: 'Dinner Dance', to: '/dinnerdance' },
   ] },
-  { label: 'Students', links: [
-    { label: 'Resources', to: '/resources' },
+  { label: 'Puzzles', links: [
+    { label: 'Puzzles', to: '/puzzles' },
   ] },
-  { label: 'Merch', links: [
-    { label: 'Merch', to: '/merch' },
+  { label: 'Resources', links: [
+    { label: 'Resources', to: '/resources' },
   ] },
   { label: 'Club', links: [
     { label: 'Meet The Team', to: '/meettheteam' },
     { label: 'Articles', to: '/articles' },
+    { label: 'Merch', to: '/merch' },
     { label: 'Contact Us', to: '/contactus' },
   ] },
 ];
