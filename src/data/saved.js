@@ -53,14 +53,14 @@ const saved = {
       Description: 'Details coming soon.',
       Link: 'https://ece.skule.ca/dinnerdance',
       'Link Label': 'Dinner Dance page',
-      Image: '/imgs/event_icons/ECEDinnerDanceVenue.png',
+      Image: '/imgs/event_icons/ECEDinnerDanceVenue.webp',
       Type: 'Dinner Dance',
     },
     {
       Title: 'Ping Pong Tournament',
       Start: '2026-11-09',
       Description: 'Our ping pong tournament ran all through November. ECE students of every skill level signed up, played their matches over several days, and competed for Amazon gift cards and ECE Club hoodies.',
-      Image: '/imgs/event_icons/PingPong.png',
+      Image: '/imgs/event_icons/PingPong.webp',
       Photos: '/imgs/events/2026-ping-pong-1.webp, /imgs/events/2026-ping-pong-2.webp, /imgs/events/2026-ping-pong-3.webp',
     },
     {
@@ -77,7 +77,7 @@ const saved = {
       Start: '2026-02-13',
       Location: 'Chateau Le Jardin, Woodbridge, ON',
       Description: 'We spent an unforgettable evening at Chateau Le Jardin in Woodbridge, ON on Friday, February 13th, 2026! It was an elegant night filled with delicious dining, premium drinks, live entertainment, and dancing.',
-      Image: '/imgs/event_icons/ECEDinnerDanceVenue.png',
+      Image: '/imgs/event_icons/ECEDinnerDanceVenue.webp',
       Type: 'Dinner Dance',
     },
     {
@@ -87,14 +87,14 @@ const saved = {
       Location: 'ECE Common Room (BA1120)',
       Description: 'Midterm season got you stressed? Take a break and unwind with some friendly competition! A Ping Pong Tournament is happening AGAIN on March 7th from 6:00-7:30 PM in the ECE Common Room (BA1120).',
       Link: 'https://www.instagram.com/p/DGyMXpNPv4m/?hl=en',
-      Image: '/imgs/event_icons/PingPong.png',
+      Image: '/imgs/event_icons/PingPong.webp',
     },
     {
       Title: 'ECE Dinner Dance 2T5',
       Start: '2025-02-14',
       Location: 'Chateau Le Jardin, Woodbridge, ON',
       Description: "Mark your calendars: February 14th, 2025! This year, we're hosting our event at the stunning Chateau Le Jardin in Woodbridge, ON that can accommodate up to 400 guests. Tickets will include a 3-course meal, an open bar🥂, a DJ + music 🎶, and a photobooth to capture all the memories. Hurry before they're sold out! 💃",
-      Image: '/imgs/event_icons/ECEDinnerDanceVenue.png',
+      Image: '/imgs/event_icons/ECEDinnerDanceVenue.webp',
       Type: 'Dinner Dance',
     },
     {
@@ -103,7 +103,7 @@ const saved = {
       Location: 'ECE Common Room',
       Description: 'Ready for a Spooky Challenge? 🎃🦇 Join us for the ECE Club’s Halloween Escape Room on NOVEMBER 8th at the ECE COMMON ROOM! Gather your friends (2-6 people) and see if you can make it out in time. Register now and secure your spot! 👻',
       Link: 'https://www.instagram.com/p/DBpLPZrS1In/',
-      Image: '/imgs/event_icons/HalloweenEscape.png',
+      Image: '/imgs/event_icons/HalloweenEscape.webp',
     },
     {
       Title: 'Ping Pong Tournament',
@@ -111,7 +111,7 @@ const saved = {
       Location: 'ECE Common Room (BA1120)',
       Description: 'A Ping Pong Tournament is happening AGAIN on March 19th at 6:10 PM in the ECE Common Room (BA1120). Come for some competitive fun while enjoying free pop & pizza, and battle it out for awesome ECE-themed prizes! Don’t want to miss the game? Sign up link is in our Linktree!',
       Link: 'https://www.instagram.com/p/C4jd1cePoaV/',
-      Image: '/imgs/event_icons/PingPong.png',
+      Image: '/imgs/event_icons/PingPong.webp',
     },
     {
       Title: 'ECE Iron Ring After Party',
@@ -119,7 +119,7 @@ const saved = {
       Location: 'Prenup Pub (191 College St)',
       Description: 'Attention graduating ECEs! Join us for an after-party on Saturday, March 2nd, 6:30 pm at Prenup Pub (191 College St) to celebrate receiving your iron ring. Enjoy food, drinks, and fun with fellow ECEs! RSVP via the form in our linktree ASAP for venue planning. Friends are welcome to join; fill out the form too. ECEs receiving rings will have priority access to food if venue capacity is reached.',
       Link: 'https://www.instagram.com/p/C30pD-xPWIG/',
-      Image: '/imgs/event_icons/PrenubPub.png',
+      Image: '/imgs/event_icons/PrenubPub.webp',
     },
     {
       Title: 'ECE Department Feedback Session',
@@ -127,14 +127,14 @@ const saved = {
       Location: 'ECE Common Room (BA1120)',
       Description: "Attention ECE Students! We need your feedback! Share your thoughts on the ECE program, Prof. Deepa Kundur, and the future of ECE at UofT. Join us this Friday, March 1st, 12PM at the ECE Common Room (BA1120). Free food provided by the Dean’s Office. RSVP via the link in our bio! Can't attend? Use the input box at the form's bottom to share your opinions! Your input is valuable and will shape the future of our department. Don't miss this opportunity to make your voice heard!",
       Link: 'https://www.instagram.com/p/C30hK3wP1ND/',
-      Image: '/imgs/event_icons/UofTECE.png',
+      Image: '/imgs/event_icons/UofTECE.webp',
     },
     {
       Title: 'ECE Dinner Dance 2T4',
       Start: '2024-02-16',
       Location: 'Chateau Le Jardin, Woodbridge, ON',
       Description: 'Mark your calendars! ECE Dinner Dance will return on February 16th, 2024! Our venue this year is Chateau Le Jardin, a gorgeous mansion located in the heart of Woodbridge, ON, and able to accommodate up to 400 people. Dinner Dance tickets will include a 3-course meal, an open bar, a DJ + music, and transportation.',
-      Image: '/imgs/event_icons/ECEDinnerDanceVenue.png',
+      Image: '/imgs/event_icons/ECEDinnerDanceVenue.webp',
       Type: 'Dinner Dance',
     },
     {
@@ -144,7 +144,7 @@ const saved = {
       Location: 'ECE common room (BA1120)',
       Description: 'This Valentine’s Day, Feb 14th, come to the ECE common room (BA1120) from 10 AM to 2 PM for a Sweet treat! We’re selling candy grams for just $2 each!! Spread some joy this Valentine’s Day by getting a candy gram for your friends, classmates, TAs, or your favourite prof! We look forward to seeing you there!',
       Link: 'https://www.instagram.com/p/C3GBJrLLJX8/',
-      Image: '/imgs/event_icons/ValentinesDay.png',
+      Image: '/imgs/event_icons/ValentinesDay.webp',
     },
     {
       Title: 'PEY Co-op ECE Common Room Chat',
@@ -162,7 +162,7 @@ const saved = {
       Location: 'GB120',
       Description: 'Are you in second-year ECE and have questions about Magellan? 🤔 ECE club is hosting a Magellan 101 session where you’ll get the inside scoop directly from upper years about different courses before you have to do course selection! You’ll become familiar with the course selection process as well as the different areas and certain engineering minors. Also, ✨ FREE DINNER ✨ will be provided! Come join us in GB120 on Friday, January 19th from 6:30 - 8:00 pm!',
       Link: 'https://www.instagram.com/p/C2OlZLgMbEL/',
-      Image: '/imgs/event_icons/Magellan101.png',
+      Image: '/imgs/event_icons/Magellan101.webp',
     },
   ),
   'Dinner Dance': rows('Dinner Dance',
@@ -179,7 +179,7 @@ const saved = {
     Name: 'ECE Hoodie',
     Price: '$55.00 CAD',
     Sizes: 'XS, S, M, L, XL, XXL, XXXL',
-    Images: '/imgs/merch/eceHoodieFront.png, /imgs/merch/eceHoodieBack.png',
+    Images: '/imgs/merch/eceHoodieFront.webp, /imgs/merch/eceHoodieBack.webp',
     'Size Guide': '/imgs/merch/eceHoodieSizing.png',
     Details: '/imgs/merch/eceHoodieDetail.png',
     Link: 'https://docs.google.com/forms/d/e/1FAIpQLSeFSvp5z8Da6JL68OCO_t1-YCDvEXt46gaiLnDA8G4ScGi7mw/viewform?usp=dialog',
@@ -189,7 +189,7 @@ const saved = {
     Title: 'Invest in Quality Cold Weather Gear',
     Description: "To thrive in Toronto's harsh winters, it's important to invest in practical, high-quality winter gear. Stay active to support physical and mental health, with options like U of T's sports and fitness activities. Be mindful of mental health during the long, dark days—staying active, getting enough sunlight, and seeking support can help. Despite the cold, Toronto offers opportunities to embrace winter through activities like ice skating, tobogganing, and festive events.",
     Link: 'https://drive.google.com/file/d/1-4MagaNyUgXXxYtKJdSMMOBC0igy5R6j/view?usp=sharing',
-    Image: '/imgs/article_imgs/article1alt.jpg',
+    Image: '/imgs/article_imgs/article1alt.webp',
   }),
 };
 
