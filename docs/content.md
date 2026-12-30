@@ -2,6 +2,49 @@
 
 Content is kept apart from the pages, as tables with named columns. Dates sort themselves: an event moves from Upcoming to Past on its own.
 
+You do not need to install anything. In every guide below you can edit on GitHub: open the file on the `dev` branch, press the pencil, and when you save choose **Create a new branch** and open a pull request into `dev`. To add a picture, open its folder and use **Add file, Upload files**. GitHub checks your change. It is on the live site after the next release, see "How a change goes live" in the [README](../README.md).
+
+## Add or edit an event
+
+1. **Picture (optional).** Shrink it first, for example at [squoosh.app](https://squoosh.app): WebP, about 480 px wide. Put it in `public/imgs/event_icons`.
+2. **Text.** In `src/data/saved.js`, find `Events: rows('Events',` and copy this in below it. To edit an event, change its text there instead.
+
+```js
+    {
+      Title: 'PEY Panel',
+      Start: '2027-01-20 18:00',
+      End: '2027-01-20 20:00',
+      Location: 'MC102',
+      Description: 'Fourth-year students talk about their PEY Co-op terms. Food is provided.',
+      Link: 'https://example.com/sign-up',
+      'Link Label': 'Sign up',
+      Image: '/imgs/event_icons/PEYPanel.webp',
+    },
+```
+
+3. Leave out any line you do not need. Only `Title` and `Start` are required. If the text has an apostrophe, put it in double quotes: `"Here's the plan"`.
+4. Open the pull request.
+
+The order does not matter: the site sorts by date and moves the event to Past when it is over. After the event, change the description to say how it went, and add pictures from it in `public/imgs/events`:
+
+```js
+      Photos: '/imgs/events/2027-pey-panel-1.webp, /imgs/events/2027-pey-panel-2.webp',
+```
+
+To take an event down, add `Show: 'no',`.
+
+## Change the team page
+
+**Names, roles and contacts** come from the team's Google Sheet, in the tab that is published to the web. Edit the row there: the site follows within a few minutes, with no release. Everything on that tab is public.
+
+**Photos** are in this repository, in the folder that `TEAM_FOLDER` in `src/config.js` names:
+
+1. Shrink the photo to about 600 px wide, as WebP. The page shows the middle as a square.
+2. Name it after the person's first and last name in the sheet, with no spaces, accents or punctuation: `Zoë O'Brien-Lee` is `ZoeOBrienLee.webp`. Capital letters matter.
+3. Add it to the folder and open a pull request. Until then the page shows a plain figure.
+
+**A whole new team** each May: follow the [yearly handover](handover.md).
+
 ## Where content lives
 
 | Content | Tab |
@@ -13,7 +56,7 @@ Content is kept apart from the pages, as tables with named columns. Dates sort t
 | Articles page | Articles |
 | Coding puzzle | No tab: the list in `src/data/codingProblems.js` |
 | Dinner Dance page | Dinner Dance, Dinner Dance Tickets |
-| Meet the Team | The team's own sheet, see [handover](handover.md) |
+| Meet the Team | The team's own Google Sheet, see "Change the team page" above |
 
 These tables are in `src/data/saved.js`. Change a row there and open a pull request: see "How a change goes live" in the [README](../README.md). The tests check that dates can be read, links are valid and pictures exist.
 
@@ -42,7 +85,7 @@ JavaScript runs in the visitor's browser. The other languages run on two free pu
 - **Dates:** `2027-02-12` or `2027-02-12 18:00`, Toronto time, 24-hour clock.
 - **Show:** `yes` to show the row. Anything else hides it from the page, but the code is public, so people can still read it.
 - **Type** (Events): `Announcement` for a notice at the top of the page, which needs no date. `Dinner Dance` adds the event to that page's past years. Otherwise leave it empty.
-- **Images:** put the picture in `public/imgs` and write its path, such as `/imgs/event_icons/PingPong.webp`. Shrink photos first: about 1600 px wide and under 250 KB. The club's originals are in Event Photos on the shared drive.
+- **Images:** put the picture in `public/imgs` and write its path, such as `/imgs/event_icons/PingPong.webp`. Shrink them first: about 480 px wide for an event picture, 1600 px for a photo, and always under 300 KB. The club's originals are in Event Photos on the shared drive.
 - **Photos** (Events): pictures of what happened, shown under the summary. Separate several with commas.
 - **Available** (Merch): `yes` shows the Buy button.
 - **Dinner Dance status:** `tba`, `announced`, `on-sale`, `sold-out` or `closed`. After the date, the page thanks people for coming by itself.

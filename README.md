@@ -2,7 +2,7 @@
 
 The site at [ece.skule.ca](https://ece.skule.ca). It is a React app that is built into plain files. There is no server code, database or login of our own.
 
-- **Changing words, events, links or prices?** See [Changing content](docs/content.md).
+- **Adding an event, or changing the team, words, links or prices?** See [Changing content](docs/content.md). You can do it on GitHub, without installing anything.
 - **New team taking over?** Start with the [yearly handover](docs/handover.md).
 
 ## Run it on your computer
@@ -16,7 +16,7 @@ This works the same on Windows, Mac and Linux. Everything the project needs is i
 ```
 git clone https://github.com/ECE-Club/website.git
 cd website
-git switch revamp
+git switch dev
 npm ci
 npm start
 ```
@@ -37,8 +37,8 @@ The site opens at http://localhost:3000 and reloads as you edit. You need no pas
 flowchart TD
     subgraph github["GitHub"]
         branch["Your branch"] -->|"pull request"| check1["Check: tests and build"]
-        check1 -->|"merge when green"| revamp["revamp branch"]
-        revamp -->|"pull request"| check2["Check: tests and build"]
+        check1 -->|"merge when green"| dev["dev branch"]
+        dev -->|"pull request"| check2["Check: tests and build"]
         check2 -->|"merged by the ECE-Club account"| main["main branch"]
         main -->|"starts"| publish["Publish workflow: tests and build"]
         publish -->|"saves the finished site"| deploy["deploy branch"]
@@ -50,16 +50,16 @@ flowchart TD
 
 | Branch | What it is | Who changes it |
 |---|---|---|
-| your branch | One task, made from `revamp` | You |
-| `revamp` | Development: finished tasks collect here | Pull requests |
-| `main` | Everything here goes live | Pull requests from `revamp`, merged by the ECE-Club account |
+| your branch | One task, made from `dev` | You |
+| `dev` | Development: finished tasks collect here | Pull requests |
+| `main` | Everything here goes live | Pull requests from `dev`, merged by the ECE-Club account |
 | `deploy` | The built site that visitors see | GitHub only. Never edit it by hand |
 
 ### Step by step
 
-1. Make a branch from `revamp`. When it is done, open a pull request back into `revamp` and fill in the [checklist](.github/pull_request_template.md).
+1. Make a branch from `dev`. When it is done, open a pull request back into `dev` and fill in the [checklist](.github/pull_request_template.md).
 2. Wait for the green check. GitHub does not stop you from merging a red one, so look.
-3. When `revamp` is ready for visitors, open a pull request from `revamp` into `main`. It needs one approval, and only the ECE-Club account can merge it.
+3. When `dev` is ready for visitors, open a pull request from `dev` into `main`. The ECE-Club account approves and merges it. Choose **Create a merge commit**: squash or rebase makes the two branches drift apart, and the next release gets false conflicts.
 4. Merging starts the **Publish** workflow. It tests and builds again, saves the site to `deploy`, and tells the web server to collect it. If a test fails, nothing is published and the live site stays as it was.
 
 ### Did it work?
@@ -75,7 +75,7 @@ A green run without `Live.` means the repository secret `PLESK_WEBHOOK_URL` is m
 
 1. On GitHub, open the pull request that went into `main` and press **Revert**.
 2. Merge the new pull request into `main` with the ECE-Club account. The previous version is live after one Publish run.
-3. Open a pull request from `main` into `revamp`, so `revamp` drops the release too. To bring the work back, revert the revert on a new branch and fix the mistake there.
+3. Open a pull request from `main` into `dev`, so `dev` drops the release too. To bring the work back, revert the revert on a new branch and fix the mistake there.
 
 ## What a visitor's browser uses
 
