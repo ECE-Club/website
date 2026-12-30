@@ -114,7 +114,8 @@ const linesOf = (db, order) => db.Lines.filter((l) => str(order.Code) !== '' && 
 const holds = (order) => ['waiting', 'paid'].includes(low(order.Status));
 const sameItem = (line, item) => str(line.Item) === str(item.Name) && str(line.Option) === str(item.Option);
 const kindOf = (order, sale) => low(order.Kind || (sale && sale.Kind)) || 'ticket';
-const itemsOf = (db, slug) => db.Items.filter((i) => str(i.Sale) === slug && low(i.Show) !== 'no');
+// A forgotten price must not give tickets away. A typed 0 is free on purpose.
+const itemsOf = (db, slug) => db.Items.filter((i) => str(i.Sale) === slug && str(i.Price) !== '' && low(i.Show) !== 'no');
 
 // The lines that hold a seat: those of waiting and paid orders.
 function heldLines(db, slug) {

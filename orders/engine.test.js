@@ -481,3 +481,9 @@ test('a row already marked repeated does not turn the first one into repeated', 
   const data = db({ Orders: [order()], Payments: [row, payment({ Result: 'repeated' })] });
   assert.equal(e.matchPayment(data, row, NOW).result, 'approved');
 });
+
+test('an item with no price typed is not for sale, so it is never free by accident', () => {
+  const db = { Sales: [{ Slug: 's', Status: 'open', Kind: 'ticket' }], Orders: [], Lines: [],
+    Items: [{ Sale: 's', Name: 'Forgot', Price: '' }, { Sale: 's', Name: 'Free', Price: 0 }] };
+  assert.deepEqual(e.saleView(db, 's', new Date()).sale.items.map((i) => i.name), ['Free']);
+});
