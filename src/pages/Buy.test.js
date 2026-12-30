@@ -7,7 +7,7 @@ import * as config from '../config';
 import { callOrders } from '../lib/orders';
 
 jest.mock('../lib/orders', () => ({ callOrders: jest.fn() }));
-jest.mock('../config', () => ({ __esModule: true, PAY_EMAIL: 'ece@skule.ca', RECAPTCHA_SITE_KEY: '' }));
+jest.mock('../config', () => ({ __esModule: true, PAY_EMAIL: 'ece@skule.ca', CAPTCHA_SITE_KEY: '' }));
 
 const item = (name, option, price, left = null) => ({ name, option, price, left });
 const DANCE = {
@@ -34,7 +34,7 @@ beforeEach(() => {
     Object.defineProperty(window, 'crypto', {
         configurable: true, value: { randomUUID: () => { uuid += 1; return `uuid-${uuid}`; } },
     });
-    config.RECAPTCHA_SITE_KEY = '';
+    config.CAPTCHA_SITE_KEY = '';
     sale = DANCE;
     sendOrder = jest.fn().mockResolvedValue({ ok: true, order: ORDER });
     view = jest.fn().mockResolvedValue({ ok: true, order: ORDER });
@@ -339,18 +339,18 @@ test.each(['paid', 'void'])('starts fresh when the earlier order is %s', async (
     expect(await screen.findByRole('heading', { name: 'Get your tickets' })).toBeInTheDocument();
 });
 
-test('sends the reCAPTCHA answer when there is a site key', async () => {
-    config.RECAPTCHA_SITE_KEY = 'site-key';
+test('sends the Turnstile answer when there is a site key', async () => {
+    config.CAPTCHA_SITE_KEY = 'site-key';
     let solve;
-    window.grecaptcha = { render: jest.fn((box, options) => { solve = options.callback; return 0; }), reset: jest.fn() };
+    window.turnstile = { render: jest.fn((box, options) => { solve = options.callback; return 0; }), reset: jest.fn() };
     open();
     await toPayment();
     agree();
     press(PLACE);
-    expect(screen.getByText('Tick the reCAPTCHA box first.')).toBeInTheDocument();
+    expect(screen.getByText('Complete the security check first.')).toBeInTheDocument();
     act(() => solve('human'));
     press(PLACE);
     await screen.findByText(/order-token/);
     expect(sent().captcha).toBe('human');
-    delete window.grecaptcha;
+    delete window.turnstile;
 });

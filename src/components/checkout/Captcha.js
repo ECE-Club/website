@@ -1,22 +1,21 @@
 import React, { useEffect, useRef } from 'react';
-import { RECAPTCHA_SITE_KEY } from '../../config';
+import { CAPTCHA_SITE_KEY } from '../../config';
 
-const SCRIPT = 'https://www.google.com/recaptcha/api.js?onload=drawCaptcha&render=explicit';
+const SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=drawCaptcha&render=explicit';
 
-// Google's "I'm not a robot" box. Change `key` to get a new one after an answer is used.
+// Cloudflare Turnstile's "are you human" box. Change `key` to get a new one after an answer is used.
 function Captcha({ onAnswer }) {
   const box = useRef(null);
 
   useEffect(() => {
     const holder = box.current;
+    let id;
     const draw = () => {
-      // a fresh element each time, because Google refuses to draw twice in one
-      const widget = holder.appendChild(document.createElement('div'));
-      window.grecaptcha.render(widget, {
-        sitekey: RECAPTCHA_SITE_KEY, callback: onAnswer, 'expired-callback': () => onAnswer(''),
+      id = window.turnstile.render(holder, {
+        sitekey: CAPTCHA_SITE_KEY, callback: onAnswer, 'expired-callback': () => onAnswer(''), 'error-callback': () => onAnswer(''),
       });
     };
-    if (window.grecaptcha?.render) {
+    if (window.turnstile?.render) {
       draw();
     } else {
       window.drawCaptcha = draw;
@@ -28,6 +27,7 @@ function Captcha({ onAnswer }) {
     }
     return () => {
       delete window.drawCaptcha;
+      if (id !== undefined) window.turnstile.remove?.(id);
       holder.replaceChildren();
     };
   }, [onAnswer]);

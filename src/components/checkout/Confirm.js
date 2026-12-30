@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Box } from '@mui/material';
 import Captcha from './Captcha';
 import { filledLines, itemLabel, money, totals } from '../../lib/checkout';
-import { RECAPTCHA_SITE_KEY } from '../../config';
+import { CAPTCHA_SITE_KEY } from '../../config';
 import { BLUE, Button, Field, H1, H2, Notice, Panel, RadioCard, Text } from './ui';
 
 // `onPlace(captcha)` sends the order. `problem` is why the last try failed.
@@ -17,11 +17,11 @@ function Confirm({ sale, form, update, sending, problem, onPlace, onBack }) {
   const emails = [...new Set([form.email, ...lines.map((line) => line.email)])];
 
   const place = async () => {
-    if (RECAPTCHA_SITE_KEY && !captcha) { setUnticked(true); return; }
+    if (CAPTCHA_SITE_KEY && !captcha) { setUnticked(true); return; }
     setUnticked(false);
     await onPlace(captcha);
-    // Google accepts each answer once
-    if (RECAPTCHA_SITE_KEY) { setCaptcha(''); setBoxNumber((number) => number + 1); }
+    // Each answer works once
+    if (CAPTCHA_SITE_KEY) { setCaptcha(''); setBoxNumber((number) => number + 1); }
   };
 
   return (
@@ -60,8 +60,8 @@ function Confirm({ sale, form, update, sending, problem, onPlace, onBack }) {
         </>
       )}
 
-      {RECAPTCHA_SITE_KEY && <Captcha key={boxNumber} onAnswer={setCaptcha} />}
-      {unticked && <Notice kind="stop" title="Tick the reCAPTCHA box first." />}
+      {CAPTCHA_SITE_KEY && <Captcha key={boxNumber} onAnswer={setCaptcha} />}
+      {unticked && <Notice kind="stop" title="Complete the security check first." />}
       {problem && <Notice kind="stop" title={problem} />}
       {sending && (
         <Box role="status"><Notice kind="info" title="Placing your order, please keep this page open" /></Box>

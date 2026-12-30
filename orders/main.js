@@ -48,18 +48,18 @@ function checkin(request) {
 function order(request) {
   const before = saved(request.token);
   if (before) return before;
-  if (!isHuman(request.token, request.captcha)) return failure('captcha', 'Please tick the "I am not a robot" box again.');
+  if (!isHuman(request.token, request.captcha)) return failure('captcha', 'Please complete the security check again.');
   delete request.captcha;
   return queue(request.token, request);
 }
 
-// A captcha answer works once at Google, so a passed one is remembered for this order's retries.
+// A captcha answer works once, so a passed one is remembered for this order's retries.
 function isHuman(token, captcha) {
   const cache = CacheService.getScriptCache();
-  const secret = setting('RECAPTCHA_SECRET');
+  const secret = setting('CAPTCHA_SECRET');
   if (!secret || !captcha) return false;
   if (cache.get(`c:${token}`) === captcha) return true;
-  const response = UrlFetchApp.fetch('https://www.google.com/recaptcha/api/siteverify', { method: 'post', payload: { secret, response: captcha } });
+  const response = UrlFetchApp.fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'post', payload: { secret, response: captcha } });
   const passed = JSON.parse(response.getContentText()).success === true;
   if (passed) cache.put(`c:${token}`, captcha, CACHE_SECONDS);
   return passed;

@@ -21,5 +21,5 @@ export const PLACEHOLDER = `data:image/svg+xml,${encodeURIComponent(placeholderS
 
 // Ordering. All public by design: the browser needs them. Secrets stay in the script's properties.
 export const ORDERS_URL = ''; // the Apps Script web app's address
-export const RECAPTCHA_SITE_KEY = ''; // reCAPTCHA v2 checkbox; blank shows none
+export const CAPTCHA_SITE_KEY = ''; // Cloudflare Turnstile; blank shows no check
 export const PAY_EMAIL = 'ece@skule.ca'; // e-transfers and help
