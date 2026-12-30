@@ -37,7 +37,9 @@ const DROPDOWNS = {
   Payments: { Method: ['e-transfer', 'cash', 'sponsor', 'card'] },
 };
 const CHECKBOXES = { Lines: 'Admitted', Payments: 'Ready' };
-const ROWS = { Orders: 5000, Lines: 5000 };
+// Every blank row of Lines is read with each order, because its formulas and checkboxes make it look used.
+// append() adds rows when these run out.
+const ROWS = 1000;
 
 function setup() {
   const book = openBook();
@@ -66,7 +68,7 @@ function setupTab(book, tab) {
   if (sheet.getLastRow() === 0) sheet.getRange(1, 1, 1, headings.length).setValues([headings]).setFontWeight('bold');
   headings.forEach((heading) => columnOf(sheet, heading));
   sheet.setFrozenRows(1);
-  const spare = (ROWS[tab] || 1000) - sheet.getMaxRows();
+  const spare = ROWS - sheet.getMaxRows();
   if (spare > 0) sheet.insertRowsAfter(sheet.getMaxRows(), spare);
 
   (TEXT_COLUMNS[tab] || []).forEach((h) => below(sheet, h).setNumberFormat('@'));

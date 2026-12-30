@@ -1,6 +1,11 @@
 // Reads the tabs into rows and writes changes back. Only this file and setup.js know about Google Sheets.
 
-const TABS = ['Types', 'Sales', 'Items', 'Orders', 'Lines', 'Payments', 'Discounts'];
+// Every tab read makes a buyer wait, so each job reads only what it uses. Orders come before Lines, because
+// they are written after them: an order that is seen always has its lines.
+const PAGE_TABS = ['Sales', 'Orders', 'Lines'];
+const SALE_TABS = [...PAGE_TABS, 'Items'];
+const CHANGE_TABS = [...SALE_TABS, 'Discounts'];
+const MINUTE_TABS = [...SALE_TABS, 'Payments'];
 
 // A leading apostrophe stores a string as text: a name like =IMPORTXML() cannot run.
 const asText = (value) => (typeof value === 'string' && value !== '' ? `'${value}` : value);
@@ -44,17 +49,33 @@ function spanOf(headings, current, set) {
 
 const openBook = () => SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
 
-function readAll() {
-  const book = openBook();
-  return Object.fromEntries(TABS.map((tab) => [tab, toRows(book.getSheetByName(tab).getDataRange().getValues())]));
+// The book, and the cells of each tab as last read. Every run of the script starts with these empty.
+let book = null;
+const seen = {};
+
+function sheetOf(tab) {
+  book = book || openBook();
+  return book.getSheetByName(tab);
 }
 
-// Adds rows to Orders or Lines.
+function readTab(tab) {
+  seen[tab] = sheetOf(tab).getDataRange().getValues();
+  return seen[tab];
+}
+
+function readTabs(tabs) {
+  // Drops what Google remembers from an earlier read in this run.
+  SpreadsheetApp.flush();
+  return Object.fromEntries(tabs.map((tab) => [tab, toRows(readTab(tab))]));
+}
+
+// Adds rows to Orders or Lines. The first try uses the cells already read. The rows are checked just before
+// writing, and if they are not empty the tab is read again.
 function append(tab, rows) {
-  const sheet = openBook().getSheetByName(tab);
+  const sheet = sheetOf(tab);
   const formulas = tab === 'Lines' ? ['Sale', 'Status'] : [];
   for (let tries = 0; tries < 3; tries++) {
-    const values = sheet.getDataRange().getValues();
+    const values = tries ? readTab(tab) : seen[tab];
     const headings = values[0];
     // The formula columns are last and are never written.
     const width = formulas.length ? headings.indexOf(formulas[0]) : headings.length;
@@ -72,13 +93,13 @@ function append(tab, rows) {
 
 // Changes the first row that has the `where` values. Rows are never remembered by number.
 function update(tab, where, set) {
-  const sheet = openBook().getSheetByName(tab);
+  const sheet = sheetOf(tab);
   for (let tries = 0; tries < 3; tries++) {
-    const values = sheet.getDataRange().getValues();
+    const values = tries ? readTab(tab) : seen[tab];
     const headings = values[0];
     const asRow = (cells) => Object.fromEntries(headings.map((heading, i) => [heading, cells[i]]));
     const index = values.findIndex((cells, i) => i > 0 && sameRow(asRow(cells), where));
-    if (index < 0) break;
+    if (index < 0) continue;
     // A person may have sorted the tab since it was read.
     const current = sheet.getRange(index + 1, 1, 1, headings.length).getValues()[0];
     if (!sameRow(asRow(current), where)) continue;
@@ -90,7 +111,10 @@ function update(tab, where, set) {
 }
 
 // Lines go in before their orders, so a crash leaves no order without its lines.
+// Call after readTabs, in the same run.
 function write(changes) {
+  // So the checks before writing see the Sheet as it is now, not as it was read.
+  if (changes.length) SpreadsheetApp.flush();
   ['Lines', 'Orders'].forEach((tab) => {
     const rows = changes.filter((c) => c.row && c.tab === tab).map((c) => c.row);
     if (!rows.length) return;

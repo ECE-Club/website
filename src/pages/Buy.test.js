@@ -3,6 +3,7 @@ import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import Buy from './Buy';
+import Order from './Order';
 import * as config from '../config';
 import { callOrders } from '../lib/orders';
 
@@ -259,6 +260,25 @@ test('retries a failed send with the same token', async () => {
     expect(sendOrder).toHaveBeenCalledTimes(3);
     expect(new Set(sendOrder.mock.calls.map(([data]) => data.token)).size).toBe(1);
     expect(where()).toBe('/order#order-token');
+});
+
+test('shows how to pay as soon as the order is placed, without waiting to read it back', async () => {
+    const order = { ...ORDER, saleName: 'Test Dance', kind: 'ticket', name: 'John Doe', total: 125, lines: [] };
+    sendOrder.mockResolvedValue({ ok: true, order });
+    let reply;
+    view.mockReturnValue(new Promise((resolve) => { reply = resolve; }));
+    render(
+        <MemoryRouter initialEntries={['/buy/dance']}>
+            <Routes><Route path="/buy/:slug" element={<Buy />} /><Route path="/order" element={<Order />} /></Routes>
+        </MemoryRouter>
+    );
+    await toPayment();
+    agree();
+    press(PLACE);
+    expect(await screen.findByText('4K7D2R John Doe')).toBeInTheDocument();
+    // The script is still asked, and what it says wins
+    await act(async () => { reply({ ok: true, order: { ...order, status: 'void' } }); });
+    expect(await screen.findByRole('heading', { name: 'This order was cancelled' })).toBeInTheDocument();
 });
 
 test('after 6 retries it says so and keeps the token', async () => {

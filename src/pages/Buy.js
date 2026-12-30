@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import Choose from '../components/checkout/Choose';
 import Details from '../components/checkout/Details';
 import Confirm from '../components/checkout/Confirm';
-import useAnswer from '../components/checkout/useAnswer';
+import useAnswer, { keepAnswer } from '../components/checkout/useAnswer';
 import { Button, ButtonLink, H1, Notice, Screen, Steps, Text, Waiting } from '../components/checkout/ui';
 import { chosenLines, orderRequest } from '../lib/checkout';
 import callWithRetry from '../lib/retry';
@@ -91,6 +91,7 @@ function Checkout({ sale, form, update, reload }) {
     setSending(false);
     if (answer.ok) {
       update({ placed: answer.order.token });
+      keepAnswer('view', answer.order.token, answer);
       navigate(`/order#${answer.order.token}`);
       return;
     }

@@ -23,9 +23,9 @@ function handle(text) {
   const read = readRequest(text);
   if (!read.ok) return read;
   const request = read.request;
-  if (request.action === 'sale') return saleView(readAll(), request.slug, new Date());
-  if (request.action === 'view') return orderView(readAll(), request.token);
-  if (request.action === 'ticket') return ticketView(readAll(), request.token);
+  if (request.action === 'sale') return saleView(readTabs(SALE_TABS), request.slug, new Date());
+  if (request.action === 'view') return orderView(readTabs(PAGE_TABS), request.token);
+  if (request.action === 'ticket') return ticketView(readTabs(PAGE_TABS), request.token);
   if (request.action === 'order') return order(request);
   return doorRefusal(request.door, setting('DOOR_CODE')) || checkin(request);
 }
@@ -104,22 +104,22 @@ function saveWaiting() {
   const cache = CacheService.getScriptCache();
   const entries = waitingEntries();
   const answered = Object.keys(cache.getAll(entries.map((e) => `r:${e.id}`))).map((name) => name.slice(2));
-  const { answers, changes } = runBatch(readAll(), entries, answered, new Date(), random);
+  const { answers, changes } = runBatch(readTabs(CHANGE_TABS), entries, answered, new Date(), random);
   write(changes);
-  const cached = {};
-  Object.keys(answers).forEach((id) => (cached[`r:${id}`] = JSON.stringify(answers[id])));
-  cache.putAll(cached, CACHE_SECONDS);
+  cache.putAll(Object.fromEntries(Object.keys(answers).map((id) => [`r:${id}`, JSON.stringify(answers[id])])), CACHE_SECONDS);
 }
 
 function everyMinute() {
+  const now = new Date();
+  const properties = PropertiesService.getScriptProperties();
+  waitingEntries().filter((e) => isStale(e.at, now)).forEach((e) => properties.deleteProperty(`q:${e.id}`));
+  // Looks without the lock first, so buyers do not wait for a run with nothing to do.
+  const before = readTabs(MINUTE_TABS);
+  if (!fillBlanks(before, now, random).length && !pendingPayments(before).length) return;
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(1000)) return;
   try {
-    const now = new Date();
-    waitingEntries()
-      .filter((e) => isStale(e.at, now))
-      .forEach((e) => PropertiesService.getScriptProperties().deleteProperty(`q:${e.id}`));
-    const db = readAll();
+    const db = readTabs(MINUTE_TABS);
     const save = (changes) => { apply(db, changes); write(changes); };
     save(fillBlanks(db, now, random));
     pendingPayments(db).forEach((payment) => save(matchPayment(db, payment, now).changes));
