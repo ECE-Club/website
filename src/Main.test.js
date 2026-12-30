@@ -48,6 +48,7 @@ test('the sitemap lists every page', () => {
 });
 
 test.each([
+    ['/index.html', '/'],
     ['/aboutus', '/'],
     ['/academics', '/resources'],
     ['/eventsandmentorship', '/events'],

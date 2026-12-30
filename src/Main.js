@@ -26,6 +26,8 @@ function Main() {
       <Box component="main" sx={{ ...circuitBackground, flexGrow: 1, pt: `${HEADER_HEIGHT}px` }}>
         <Routes>
           <Route path="/" element={<Home />} />
+          {/* Google lists the homepage at this address */}
+          <Route path="index.html" element={<Navigate to="/" replace />} />
           <Route path="aboutus" element={<Navigate to="/" replace />} />
           <Route path="meettheteam" element={<MeetTheTeam />} />
           <Route path="academics" element={<Navigate to="/resources" replace />} />
