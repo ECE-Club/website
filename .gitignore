@@ -2,3 +2,6 @@ node_modules/
 .DS_Store
 .env
 build/
+
+# Points clasp at the club's script; differs between the test and live copies
+.clasp.json

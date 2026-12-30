@@ -1,0 +1,485 @@
+// The ordering rules. Plain rows in, plain changes out. No Google calls.
+// `db` is the tabs as arrays of rows keyed by column heading. A change is
+// { tab, row } to add a row, or { tab, where, set } to change the first row with the `where` values.
+
+const MAX_BYTES = 8192;
+const MAX_PER_ORDER = 5;
+const HOURS_TO_PAY = 48;
+const MAX_WAITING = 2;
+const STALE_MS = 2 * 60 * 1000;
+// Codes never use characters that look alike, such as 0 and O or 2 and Z.
+const DIGITS = '23456789';
+const LETTERS = 'ACDEFHJKMNPQRTVWXY';
+
+const refuse = (reason, message) => ({ ok: false, reason, message });
+const invalid = (message) => refuse('invalid', message);
+const notFound = () => refuse('not_found', 'We could not find that.');
+
+const str = (value) => String(value === undefined || value === null ? '' : value).trim();
+const low = (value) => str(value).toLowerCase();
+const num = (value) => Number(str(value).replace(/[$,\s]/g, ''));
+const limit = (value) => (str(value) === '' ? Infinity : num(value));
+const cents = (value) => Math.round(num(value) * 100);
+const time = (value) => (value instanceof Date ? value.getTime() : Date.parse(str(value)));
+const iso = (value) => (str(value) === '' || isNaN(time(value)) ? '' : new Date(time(value)).toISOString());
+const ticked = (value) => value === true || low(value) === 'true';
+const sum = (values) => values.reduce((a, b) => a + b, 0);
+
+const sameRow = (row, where) => Object.keys(where).every((column) => str(row[column]) === str(where[column]));
+
+function apply(db, changes) {
+  changes.forEach((change) => {
+    if (change.row) db[change.tab].push(Object.assign({}, change.row));
+    else Object.assign(db[change.tab].find((row) => sameRow(row, change.where)) || {}, change.set);
+  });
+}
+
+// Requests
+
+const LINK = /:\/\/|www\.|[\p{L}\d-]\.(com|ca|net|org|io|ly|co|me|gg|xyz|info|ru)(?![\p{L}\d])/iu;
+const isText = (max) => (v) => v.length <= max;
+const isName = (v) => v.length <= 80 && /\p{L}/u.test(v) && !/\p{Cc}/u.test(v) && !LINK.test(v);
+const isEmail = (v) => v.length <= 254 && /^[^\s@<>(),;:"\\]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/.test(v);
+const isPhone = (v) => /^\+?[\d ().-]{7,20}$/.test(v) && v.replace(/\D/g, '').length >= 7;
+const isUofT = (v) => /[@.](utoronto\.ca|toronto\.edu)$/i.test(v);
+const isToken = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const optional = (check) => (v) => v === '' || check(v);
+const required = (check) => (v) => v !== '' && check(v);
+
+const ORDER_FIELDS = {
+  token: isToken, slug: required(isText(80)), buyerType: (v) => ['student', 'staff', 'guest'].includes(v),
+  name: isName, email: isEmail, phone: optional(isPhone), hostName: optional(isName), hostEmail: optional(isEmail),
+  discountCode: isText(40), captcha: isText(4000),
+};
+const LINE_FIELDS = { item: required(isText(80)), option: isText(80), person: isName, email: isEmail };
+const FIELDS = {
+  sale: { slug: required(isText(80)) },
+  order: ORDER_FIELDS,
+  view: { token: isToken },
+  ticket: { token: isToken },
+  checkin: { token: isToken, door: isText(100), scan: isToken },
+};
+
+// Copies only the expected fields. Returns null if any is wrong.
+function pick(source, checks) {
+  if (!source || typeof source !== 'object') return null;
+  const out = {};
+  for (const field of Object.keys(checks)) {
+    const value = source[field] === undefined ? '' : source[field];
+    if (typeof value !== 'string' || !checks[field](value.trim())) return null;
+    out[field] = value.trim();
+  }
+  return out;
+}
+
+function pickLine(source) {
+  const line = pick(source, LINE_FIELDS);
+  if (!line) return null;
+  const answers = Object.entries(source.answers || {});
+  if (answers.length > 20 || !answers.every(([q, a]) => q.length <= 200 && typeof a === 'string' && a.length <= 300)) return null;
+  line.answers = Object.fromEntries(answers);
+  return line;
+}
+
+function readRequest(text) {
+  const bad = invalid('Something in the form is not right. Please check it and try again.');
+  // Each %XX is one byte.
+  if (typeof text !== 'string' || text.length > MAX_BYTES || encodeURIComponent(text).replace(/%../g, '.').length > MAX_BYTES) return bad;
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch (error) {
+    return bad;
+  }
+  if (!body || !Object.prototype.hasOwnProperty.call(FIELDS, body.action)) return bad;
+  const request = pick(body, FIELDS[body.action]);
+  if (!request) return bad;
+  if (body.action === 'order') {
+    const count = Array.isArray(body.lines) ? body.lines.length : 0;
+    if (count < 1 || count > MAX_PER_ORDER) return invalid('An order holds 1 to 5 tickets or items.');
+    request.lines = body.lines.map(pickLine);
+    if (request.lines.includes(null)) return bad;
+    if (request.buyerType === 'guest' && !request.hostName) return invalid('Please give the name of your host.');
+    if (request.buyerType === 'staff' && !isUofT(request.email)) return invalid('Staff and faculty must use a U of T email.');
+  }
+  return { ok: true, request: Object.assign({ action: body.action }, request) };
+}
+
+// Sales
+
+const findSale = (db, slug) => db.Sales.find((s) => str(s.Slug) !== '' && str(s.Slug) === str(slug));
+const findOrder = (db, token) => db.Orders.find((o) => str(o.Token) !== '' && low(o.Token) === low(token));
+const findByCode = (db, code) => db.Orders.find((o) => str(o.Code) !== '' && low(o.Code) === low(code));
+const linesOf = (db, order) => db.Lines.filter((l) => str(order.Code) !== '' && low(l.Order) === low(order.Code));
+const holds = (order) => ['waiting', 'paid'].includes(low(order.Status));
+const sameItem = (line, item) => str(line.Item) === str(item.Name) && str(line.Option) === str(item.Option);
+const kindOf = (order, sale) => low(order.Kind || (sale && sale.Kind)) || 'ticket';
+const itemsOf = (db, slug) => db.Items.filter((i) => str(i.Sale) === slug && low(i.Show) !== 'no');
+
+// The lines that hold a seat: those of waiting and paid orders.
+function heldLines(db, slug) {
+  const codes = new Set(db.Orders.filter((o) => str(o.Sale) === slug && holds(o)).map((o) => low(o.Code)));
+  return db.Lines.filter((l) => codes.has(low(l.Order)));
+}
+
+// Whether these lines still fit inside the sale capacity and each item limit.
+function hasRoom(db, sale, lines) {
+  const held = heldLines(db, str(sale.Slug));
+  if (held.length + lines.length > limit(sale.Capacity)) return false;
+  return db.Items.filter((i) => str(i.Sale) === str(sale.Slug)).every((item) => {
+    const wanted = lines.filter((l) => sameItem(l, item)).length;
+    return !wanted || held.filter((l) => sameItem(l, item)).length + wanted <= limit(item.Limit);
+  });
+}
+
+const perOrder = (sale) => low(sale['Discount Per']) === 'order' || (str(sale['Discount Per']) === '' && low(sale.Kind) === 'merch');
+
+function describeSale(db, sale, now) {
+  const slug = str(sale.Slug);
+  const held = heldLines(db, slug);
+  const left = (cap, used) => (cap === Infinity ? null : Math.max(0, cap - used));
+  const saleLeft = left(limit(sale.Capacity), held.length);
+  const items = itemsOf(db, slug).map((item) => ({
+    name: str(item.Name), option: str(item.Option), price: num(item.Price),
+    left: left(limit(item.Limit), held.filter((l) => sameItem(l, item)).length),
+  }));
+  let state = 'open';
+  if (low(sale.Status) === 'paused') state = 'paused';
+  else if (now.getTime() < time(sale.Opens)) state = 'early';
+  else if (now.getTime() > time(sale.Closes)) state = 'closed';
+  else if (saleLeft === 0 || items.every((item) => item.left === 0)) state = 'sold_out';
+  return {
+    slug, name: str(sale.Name), type: str(sale.Type), kind: low(sale.Kind) || 'ticket', state,
+    opens: iso(sale.Opens), closes: iso(sale.Closes), details: str(sale.Details),
+    etransferDiscount: num(sale['E-transfer Discount']), discountPer: perOrder(sale) ? 'order' : 'item',
+    card: low(sale.Card) === 'yes', guests: low(sale.Guests) === 'yes',
+    questions: str(sale.Questions).split(';').map(str).filter(Boolean),
+    maxPerOrder: Math.min(MAX_PER_ORDER, num(sale['Max Per Order']) || MAX_PER_ORDER),
+    left: saleLeft, items,
+  };
+}
+
+// Draft and unknown sales look the same.
+function saleView(db, slug, now) {
+  const sale = findSale(db, slug);
+  if (!sale || !['open', 'paused'].includes(low(sale.Status))) return notFound();
+  return { ok: true, sale: describeSale(db, sale, now) };
+}
+
+// Money
+
+// A date typed without a time lasts to the end of that day.
+function expired(value, now) {
+  if (str(value) === '') return false;
+  const at = new Date(time(value));
+  const dayOnly = at.getHours() === 0 && at.getMinutes() === 0;
+  return now.getTime() > at.getTime() + (dayOnly ? 24 * 3600 * 1000 : 0);
+}
+
+// What a code takes off one price: a number of dollars, or text like 100%.
+const off = (discount, price) =>
+  Math.min(price, str(discount.Off).endsWith('%') ? (price * num(str(discount.Off).slice(0, -1))) / 100 : num(discount.Off) || 0);
+
+// `used` is how many orders already use the discount. Items.Price is the card price.
+function totals(sale, lines, discount, now, used) {
+  const no = refuse('discount', 'That discount code cannot be used on this order.');
+  let card = sum(lines.map((l) => num(l.Price)));
+  if (discount) {
+    if (str(discount.Sale) !== str(sale.Slug) || expired(discount.Expires, now) || used >= limit(discount.Limit)) return no;
+    if (str(discount.Item) === '') card -= off(discount, card);
+    else {
+      const matching = lines.filter((l) => str(l.Item) === str(discount.Item));
+      if (!matching.length) return no;
+      card -= sum(matching.map((l) => off(discount, num(l.Price))));
+    }
+  }
+  const saving = num(sale['E-transfer Discount']) * (perOrder(sale) ? 1 : lines.length);
+  const round = (value) => Math.max(0, Math.round(value * 100) / 100);
+  return { ok: true, total: round(card - saving), cardTotal: round(card) };
+}
+
+// Random values
+
+function uuid(random) {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const digit = Math.floor(random() * 16);
+    return (c === 'x' ? digit : (digit % 4) + 8).toString(16);
+  });
+}
+
+// 3 digits and 3 letters in any order, never 1 character away from an existing code.
+function newCode(existing, random) {
+  const from = (chars) => chars[Math.floor(random() * chars.length)];
+  const close = (a, b) => a.length === b.length && [...a].filter((c, i) => c !== b[i]).length <= 1;
+  let code;
+  do {
+    const left = [DIGITS, DIGITS, DIGITS, LETTERS, LETTERS, LETTERS];
+    code = '';
+    while (left.length) code += from(left.splice(Math.floor(random() * left.length), 1)[0]);
+  } while (existing.some((other) => close(code, str(other).toUpperCase())));
+  return code;
+}
+
+// Orders
+
+function orderView(db, token) {
+  const order = findOrder(db, token);
+  if (!order) return notFound();
+  const sale = findSale(db, order.Sale);
+  const paid = low(order.Status) === 'paid';
+  return {
+    ok: true,
+    order: {
+      token: str(order.Token), code: str(order.Code), saleSlug: str(order.Sale),
+      saleName: str(sale ? sale.Name : order.Sale), kind: kindOf(order, sale), status: low(order.Status) || 'waiting',
+      name: str(order.Name), email: str(order.Email), total: num(order.Total), cardTotal: num(order['Card Total']),
+      collectedAt: iso(order['Collected At']),
+      lines: linesOf(db, order).map((l) => ({
+        token: paid ? str(l.Token) : '', item: str(l.Item), option: str(l.Option), price: num(l.Price), person: str(l.Person),
+      })),
+    },
+  };
+}
+
+// The same token always gives the same order, so a retry is safe.
+function placeOrder(db, request, now, random) {
+  if (findOrder(db, request.token)) return Object.assign(orderView(db, request.token), { changes: [] });
+  const view = saleView(db, request.slug, now);
+  if (!view.ok) return view;
+  const sale = findSale(db, request.slug);
+  const info = view.sale;
+  if (info.state === 'sold_out') return refuse('sold_out', 'Sorry, this is sold out.');
+  if (info.state !== 'open') return refuse('not_open', 'This sale is not open.');
+  if (request.buyerType === 'guest' && !info.guests) return invalid('This sale is not open to guests.');
+  if (request.lines.length > info.maxPerOrder) return refuse('limit', `One order can hold at most ${info.maxPerOrder}.`);
+  const waiting = db.Orders.filter((o) => low(o.Status) === 'waiting' && low(o.Email) === low(request.email));
+  if (waiting.length >= MAX_WAITING) return refuse('too_many', 'You already have unpaid orders. Please pay for them first.');
+
+  const lines = [];
+  for (const wanted of request.lines) {
+    const item = itemsOf(db, info.slug).find((i) => str(i.Name) === wanted.item && str(i.Option) === wanted.option);
+    if (!item) return invalid('One of the items is no longer for sale. Please reload the page.');
+    const answers = info.questions.map((q) => [q, str(wanted.answers[q])]);
+    if (answers.some(([, a]) => !a)) return invalid('Please answer every question.');
+    lines.push({
+      Item: str(item.Name), Option: str(item.Option), Price: num(item.Price), Person: wanted.person,
+      Email: wanted.email, Answers: answers.map(([q, a]) => `${q}: ${a}`).join('; '),
+    });
+  }
+  if (!hasRoom(db, sale, lines)) return refuse('sold_out', 'Sorry, there are not enough left.');
+
+  const wantedCode = low(request.discountCode);
+  const discount = wantedCode ? db.Discounts.find((d) => low(d.Code) === wantedCode) : null;
+  if (wantedCode && !discount) return refuse('discount', 'That discount code is not known.');
+  const used = db.Orders.filter((o) => low(o['Discount Code']) === wantedCode && !['void', 'refunded'].includes(low(o.Status))).length;
+  const money = totals(sale, lines, discount, now, used);
+  if (!money.ok) return money;
+
+  // Codes left on Lines by a crashed write are taken too.
+  const code = newCode(db.Orders.map((o) => o.Code).concat(db.Lines.map((l) => l.Order)), random);
+  const free = money.total === 0;
+  const deadline = now.getTime() + (num(sale['Hours To Pay']) || HOURS_TO_PAY) * 3600 * 1000;
+  const changes = lines.map((line) => ({
+    tab: 'Lines',
+    row: Object.assign({ Token: uuid(random), Order: code }, line, { Admitted: false, 'Used At': '', 'Emailed At': '' }),
+  }));
+  changes.push({
+    tab: 'Orders',
+    row: {
+      Token: request.token, Code: code, Type: str(sale.Type), Sale: info.slug, Kind: info.kind,
+      'Buyer Type': request.buyerType, Name: request.name, Email: request.email, Phone: request.phone,
+      'Host Name': request.hostName, 'Host Email': request.hostEmail,
+      'Discount Code': discount ? str(discount.Code) : '', Total: money.total, 'Card Total': money.cardTotal,
+      Status: free ? 'paid' : 'waiting', Created: now,
+      Deadline: new Date(Math.min(deadline, time(sale.Closes) || Infinity)),
+      'Paid At': free ? now : '', 'Paid Reference': free ? 'FREE' : '', 'Collected At': '',
+      'Card Session': '', 'Emails Sent': '', Note: '',
+    },
+  });
+  const after = Object.assign({}, db, { Orders: db.Orders.slice(), Lines: db.Lines.slice() });
+  apply(after, changes);
+  return Object.assign(orderView(after, request.token), { changes });
+}
+
+// Payments
+
+const FOLD = { Ł: 'L', Ø: 'O', Đ: 'D', Æ: 'AE', Œ: 'OE', ß: 'SS' };
+const plain = (text) =>
+  str(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[ŁØĐÆŒß]/g, (c) => FOLD[c]);
+const words = (text) => plain(text).replace(/['’.]/g, '').split(/[^\p{L}]+/u).filter(Boolean);
+
+// Looks for one exact code in a message. Only capitals, spaces and symbols are ignored.
+// Returns the code, or null for none or two, and the rest of the message as a name.
+function readMessage(message, codes) {
+  const text = plain(message);
+  const kept = [...text].map((letter, at) => ({ letter, at })).filter(({ letter }) => /[A-Z0-9]/.test(letter));
+  const typed = kept.map(({ letter }) => letter).join('');
+  const bare = (code) => plain(code).replace(/[^A-Z0-9]/g, '');
+  const found = codes.filter((code) => bare(code) && typed.includes(bare(code)));
+  if (found.length !== 1) return { code: null, name: words(text).join(' ') };
+
+  const start = typed.indexOf(bare(found[0]));
+  const rest = text.slice(0, kept[start].at) + ' ' + text.slice(kept[start + bare(found[0]).length - 1].at + 1);
+  return { code: found[0], name: words(rest).join(' ') };
+}
+
+// The first and last name on the order must both be in `given`. JEAN LUC and JEANLUC are the same.
+function nameMatches(orderName, given) {
+  const wanted = str(orderName).split(/\s+/).map((part) => words(part).join(''))
+    .filter((part) => part && !['JR', 'SR', 'II', 'III', 'IV'].includes(part));
+  const parts = words(given);
+  const has = (name) => parts.some((_, i) => parts.some((__, j) => j >= i && parts.slice(i, j + 1).join('') === name));
+  return wanted.length > 0 && has(wanted[0]) && has(wanted[wanted.length - 1]);
+}
+
+// Decides one Payments row. The order is changed first, then the row gets its result.
+function matchPayment(db, payment, now) {
+  const reference = str(payment.Reference);
+  const done = (result, order, pay) => {
+    const changes = [];
+    if (pay) {
+      const set = { Status: 'paid', 'Paid At': now, 'Paid Reference': reference };
+      changes.push({ tab: 'Orders', where: { Code: order.Code }, set });
+    }
+    changes.push({
+      tab: 'Payments',
+      where: { Reference: payment.Reference, Ready: payment.Ready, Result: '' },
+      set: { Result: result, 'Order Code': order ? str(order.Code) : '' },
+    });
+    return { result, changes };
+  };
+  if (!reference) return done('flagged: no reference');
+  if (db.Payments.some((p) => p !== payment && str(p.Reference) === reference && !['', 'repeated'].includes(str(p.Result)))) return done('repeated');
+  const settled = db.Orders.find((o) => str(o['Paid Reference']) === reference);
+  if (settled) return done('matched', settled);
+
+  const approved = str(payment['Approved Order']);
+  const read = readMessage(payment.Message, db.Orders.map((o) => str(o.Code)));
+  const order = findByCode(db, approved || read.code);
+  if (!order) return done(approved ? 'flagged: no order' : 'unmatched');
+  const status = low(order.Status);
+  if (status === 'paid') return done('duplicate, refund due', order);
+  const closed = status === 'void' || status === 'refunded';
+  if (approved) {
+    const sale = findSale(db, order.Sale);
+    if (closed && !(sale && hasRoom(db, sale, linesOf(db, order)))) return done('flagged: no room', order);
+    return done('approved', order, true);
+  }
+  if (closed) return done(`flagged: ${status}`, order);
+  if (cents(payment.Amount) !== cents(order.Total)) return done('flagged: amount', order);
+  if (!nameMatches(order.Name, read.name) && !nameMatches(order.Name, payment.Sender)) return done('flagged: name', order);
+  return done('matched', order, true);
+}
+
+// Rows typed by hand
+
+// Fills only blank cells, and only on rows that are finished.
+function fillBlanks(db, now, random) {
+  const changes = [];
+  const fill = (tab, row, columns, values) => {
+    const set = {};
+    Object.keys(values).forEach((column) => {
+      if (str(row[column]) === '' && str(values[column]) !== '') set[column] = values[column];
+    });
+    if (!Object.keys(set).length) return;
+    const where = {};
+    columns.concat('Token').forEach((column) => (where[column] = row[column]));
+    changes.push({ tab, where, set });
+  };
+  db.Orders.filter((o) => str(o.Code) && str(o.Name) && str(o.Sale)).forEach((order) => {
+    const sale = findSale(db, order.Sale);
+    fill('Orders', order, ['Code'], {
+      Token: uuid(random), Type: sale ? str(sale.Type) : '', Kind: sale ? low(sale.Kind) : '', Created: now,
+    });
+  });
+  db.Lines.filter((l) => str(l.Order) && str(l.Person)).forEach((line) => {
+    fill('Lines', line, ['Order', 'Item', 'Option', 'Person', 'Email'], {
+      Token: uuid(random), 'Used At': ticked(line.Admitted) ? now : '',
+    });
+  });
+  return changes;
+}
+
+// Tickets and the door
+
+// A ticket's token is a line's. Merch is picked up with the order's token.
+function findTicket(db, token) {
+  const line = db.Lines.find((l) => str(l.Token) !== '' && low(l.Token) === low(token));
+  const order = line ? findByCode(db, line.Order) : findOrder(db, token);
+  if (!order) return null;
+  const sale = findSale(db, order.Sale);
+  const kind = kindOf(order, sale);
+  if ((kind === 'merch') === Boolean(line)) return null;
+  const items = (line ? [line] : linesOf(db, order)).map((l) => ({ item: str(l.Item), option: str(l.Option) }));
+  return {
+    order, line,
+    ticket: {
+      token: str(line ? line.Token : order.Token), kind, saleName: str(sale ? sale.Name : order.Sale),
+      status: low(order.Status) || 'waiting', person: str(line ? line.Person : order.Name),
+      item: line ? items[0].item : '', option: line ? items[0].option : '',
+      usedAt: iso(line ? line['Used At'] : order['Collected At']), items,
+    },
+  };
+}
+
+function ticketView(db, token) {
+  const found = findTicket(db, token);
+  return found ? { ok: true, ticket: found.ticket } : notFound();
+}
+
+function checkIn(db, token, now) {
+  const found = findTicket(db, token);
+  if (!found) return notFound();
+  const { order, line, ticket } = found;
+  if (ticket.status === 'void') return refuse('void', 'This order was cancelled.');
+  if (ticket.status === 'refunded') return refuse('refunded', 'This order was refunded.');
+  if (ticket.status !== 'paid') return refuse('unpaid', 'This order is not paid.');
+  if (line ? ticked(line.Admitted) || str(line['Used At']) : str(order['Collected At'])) {
+    const used = refuse('used', line ? 'This ticket was already used.' : 'This order was already collected.');
+    return Object.assign(used, { usedAt: ticket.usedAt });
+  }
+  const change = line
+    ? { tab: 'Lines', where: { Token: line.Token }, set: { Admitted: true, 'Used At': now } }
+    : { tab: 'Orders', where: { Token: order.Token }, set: { 'Collected At': now } };
+  return { ok: true, ticket: Object.assign({}, ticket, { usedAt: now.toISOString() }), changes: [change] };
+}
+
+// A missing door code refuses everyone.
+const doorRefusal = (given, expected) => (expected && given === expected ? null : refuse('door', 'That door code is not right.'));
+
+// The waiting list and the every-minute run
+
+// An entry this old belongs to a buyer who has gone or is retrying.
+const isStale = (at, now) => now.getTime() - at > STALE_MS;
+
+// Runs waiting requests in the order they came, applying each to `db` before the next.
+// Returns the answer for each id and every change to write.
+function runBatch(db, entries, answered, now, random) {
+  const answers = {};
+  const changes = [];
+  entries
+    .filter((entry) => !answered.includes(entry.id) && !isStale(entry.at, now))
+    .sort((a, b) => a.at - b.at)
+    .forEach(({ id, request }) => {
+      try {
+        const out = request.action === 'order' ? placeOrder(db, request, now, random) : checkIn(db, request.token, now);
+        apply(db, out.changes || []);
+        changes.push(...(out.changes || []));
+        answers[id] = Object.assign({}, out);
+        delete answers[id].changes;
+      } catch (error) {
+        console.error(error);
+        answers[id] = refuse('error', 'Something went wrong. Please try again.');
+      }
+    });
+  return { answers, changes };
+}
+
+const pendingPayments = (db) => db.Payments.filter((p) => ticked(p.Ready) && !str(p.Result));
+
+if (typeof module !== 'undefined') {
+  module.exports = {
+    readRequest, saleView, placeOrder, totals, newCode, readMessage, nameMatches, matchPayment, fillBlanks,
+    apply, sameRow, orderView, ticketView, checkIn, doorRefusal, isStale, runBatch, pendingPayments,
+  };
+}
