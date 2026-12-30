@@ -18,3 +18,8 @@ const placeholderSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400
 <path d='M60 400c0-95 62-150 140-150s140 55 140 150z' fill='#9fb2d1'/></svg>`;
 
 export const PLACEHOLDER = `data:image/svg+xml,${encodeURIComponent(placeholderSvg)}`;
+
+// Ordering. All public by design: the browser needs them. Secrets stay in the script's properties.
+export const ORDERS_URL = ''; // the Apps Script web app's address
+export const RECAPTCHA_SITE_KEY = ''; // reCAPTCHA v2 checkbox; blank shows none
+export const PAY_EMAIL = 'ece@skule.ca'; // e-transfers and help

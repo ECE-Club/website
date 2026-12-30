@@ -1,0 +1,136 @@
+import React from 'react';
+import { Box } from '@mui/material';
+import { chosenLines, itemKey, itemLabel, money, roomFor, totals } from '../../lib/checkout';
+import { BLUE, Button, Column, H1, H2, LINE, MUTE, Notice, PALE, Panel, RED, Row, Text, WHITE, totalRow } from './ui';
+
+const price = (amount) => (Number.isInteger(amount) ? `$${amount}` : money(amount));
+const soldOut = <Box component="span" sx={{ fontWeight: 700, color: RED }}>Sold out</Box>;
+
+function Stepper({ label, count, max, onChange }) {
+  const step = (by, sign, word, disabled) => (
+    <Box component="button" type="button" aria-label={`${word} ${label}`} disabled={disabled} onClick={() => onChange(count + by)}
+      sx={{
+        width: 46, height: 46, borderRadius: '8px', border: `1.5px solid ${BLUE}`, bgcolor: WHITE, color: BLUE,
+        font: '600 24px/1 Inter, sans-serif', cursor: 'pointer', '&:disabled': { opacity: 0.35, cursor: 'default' },
+      }}>{sign}</Box>
+  );
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: '10px', ml: 'auto' }}>
+      {step(-1, '−', 'Fewer', count === 0)}
+      <Box component="span" sx={{ fontSize: 20, fontWeight: 700, width: 24, textAlign: 'center' }}>{count}</Box>
+      {step(1, '+', 'More', count >= max)}
+    </Box>
+  );
+}
+
+function TicketItem({ sale, counts, item, onCount }) {
+  const label = itemLabel(item);
+  return (
+    <Panel>
+      <Row label={<Box component="h3" sx={{ m: 0, fontSize: 18 }}>{label}</Box>} value={price(item.price)}
+        sx={{ fontSize: 20, fontWeight: 700 }} />
+      {item.left === 0 ? soldOut : (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: '12px', color: MUTE, fontSize: 15 }}>
+          Up to {sale.maxPerOrder} per order
+          <Box component="span" sx={{ ml: 'auto', color: 'initial' }}>
+            <Stepper label={label} count={counts[itemKey(item)] || 0} max={roomFor(sale, counts, item)}
+              onChange={(count) => onCount({ ...counts, [itemKey(item)]: count })} />
+          </Box>
+        </Box>
+      )}
+    </Panel>
+  );
+}
+
+// One product with its sizes. Picking a size replaces the size picked before.
+function Product({ sale, counts, name, items, onCount }) {
+  // the page title already says it when the sale is one product
+  const picked = items.find((item) => counts[itemKey(item)] > 0);
+  const others = Object.fromEntries(Object.entries(counts).filter(([key]) => !items.some((item) => itemKey(item) === key)));
+  return (
+    <Column sx={{ gap: '12px' }}>
+      {name !== sale.name && <H2>{name}</H2>}
+      <Row label="Price" value={price((picked || items[0]).price)} />
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '10px' }}>
+        {items.map((item) => {
+          const chosen = item === picked;
+          const out = item.left === 0;
+          return (
+            <Box component="button" type="button" key={item.option} disabled={out || (!chosen && roomFor(sale, others, item) === 0)}
+              aria-pressed={chosen} onClick={() => onCount({ ...others, [itemKey(item)]: 1 })}
+              sx={{
+                minHeight: 52, borderRadius: '8px', font: '600 17px/1.2 Inter, sans-serif', cursor: 'pointer',
+                border: chosen ? `3px solid ${BLUE}` : '1.5px solid #6b7c9e', color: 'inherit',
+                bgcolor: chosen ? PALE : WHITE, '&:disabled': { bgcolor: '#eef0f4', color: MUTE, cursor: 'default' },
+              }}>
+              {item.option}
+              {out && <Box component="span" sx={{ display: 'block', fontSize: 14 }}>Sold out</Box>}
+            </Box>
+          );
+        })}
+      </Box>
+      {picked && sale.maxPerOrder > 1 && (
+        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+          Quantity
+          <Stepper label={name} count={counts[itemKey(picked)]} max={roomFor(sale, counts, picked)}
+            onChange={(count) => onCount({ ...counts, [itemKey(picked)]: count })} />
+        </Box>
+      )}
+    </Column>
+  );
+}
+
+function Summary({ sale, lines }) {
+  const { price: full, discount, total } = totals(sale, lines);
+  const chosen = new Map();
+  lines.forEach(({ item }) => chosen.set(item, (chosen.get(item) || 0) + 1));
+  return (
+    <Panel>
+      {[...chosen].map(([item, count]) => (
+        <Row key={itemKey(item)} label={`${count} × ${itemLabel(item)}`} value={money(item.price * count)} />
+      ))}
+      {discount > 0 && <Row label="E-transfer discount" value={`−${money(discount)}`} />}
+      <Row label={total > 0 ? 'By e-transfer' : 'Total'} value={money(total)}
+        sx={{ ...totalRow, color: BLUE, borderTop: `1.5px solid ${LINE}`, pt: '10px' }} />
+      {full === 0 && <Text>Nothing to pay.</Text>}
+    </Panel>
+  );
+}
+
+function Choose({ sale, counts, onCount, onNext }) {
+  const lines = chosenLines(sale, counts);
+  const merch = sale.kind === 'merch';
+  const sizes = merch && sale.items.every((item) => item.option);
+  const names = [...new Set(sale.items.map((item) => item.name))];
+  return (
+    <>
+      <Column sx={{ gap: '8px' }}>
+        <H1>{merch ? sale.name : 'Get your tickets'}</H1>
+        {sale.details && <Text sx={{ whiteSpace: 'pre-line' }}>{sale.details}</Text>}
+      </Column>
+      {!merch && (
+        <Notice kind="warn" title="Everyone needs their own ticket">
+          Buying for friends or family? Add one ticket for each person. Each name must match their TCard or photo ID.
+        </Notice>
+      )}
+      {sizes
+        ? names.map((name) => (
+          <Product key={name} sale={sale} counts={counts} onCount={onCount} name={name}
+            items={sale.items.filter((item) => item.name === name)} />
+        ))
+        : sale.items.map((item) => <TicketItem key={itemKey(item)} sale={sale} counts={counts} item={item} onCount={onCount} />)}
+      {lines.length > 0 && <Summary sale={sale} lines={lines} />}
+      {merch && (
+        <>
+          <Notice kind="warn" title="No returns. Check your size first.">
+            You can exchange it for a different size only if we have that size left.
+          </Notice>
+          <Notice kind="stop" title="Pickup only. We do not ship.">Collect it on campus.</Notice>
+        </>
+      )}
+      <Button disabled={lines.length === 0} onClick={onNext}>Continue to details</Button>
+    </>
+  );
+}
+
+export default Choose;

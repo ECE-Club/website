@@ -1,5 +1,5 @@
 import React from 'react';
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, Outlet } from "react-router-dom";
 import { Box } from '@mui/material';
 import Navbar, { HEADER_HEIGHT } from './components/Navbar';
 import circuitBackground from './lib/circuitBackground';
@@ -16,36 +16,54 @@ import Articles from './pages/Articles';
 import Merch from './pages/Merch';
 import Puzzles from './pages/Puzzles';
 import TerminalPage from './pages/TerminalPage';
+import Buy from './pages/Buy';
+import Order from './pages/Order';
+import Ticket from './pages/Ticket';
+
+// The header, footer and circuit background of every page except the checkout ones
+function SiteLayout() {
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+      <Navbar />
+      <Box component="main" sx={{ ...circuitBackground, flexGrow: 1, pt: `${HEADER_HEIGHT}px` }}>
+        <Outlet />
+      </Box>
+      <Footer />
+    </Box>
+  );
+}
 
 function Main() {
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+    <>
       <ScrollToTop />
-      <Navbar />
-      <Box component="main" sx={{ ...circuitBackground, flexGrow: 1, pt: `${HEADER_HEIGHT}px` }}>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          {/* Google lists the homepage at this address */}
-          <Route path="index.html" element={<Navigate to="/" replace />} />
-          <Route path="aboutus" element={<Navigate to="/" replace />} />
-          <Route path="meettheteam" element={<MeetTheTeam />} />
-          <Route path="academics" element={<Navigate to="/resources" replace />} />
-          <Route path="contactus" element={<ContactUs />} />
-          <Route path="resources" element={<Resources />} />
-          <Route path="eventsandmentorship" element={<Navigate to="/events" replace />} />
-          <Route path="events" element={<Events />} />
-          <Route path="dinnerdance" element={<DinnerDancePage />} />
-          <Route path="dinnerdance2t3" element={<Navigate to="/dinnerdance" replace />} />
-          <Route path="articles" element={<Articles />} />
-          <Route path="merch" element={<Merch />} />
-          <Route path="puzzles" element={<Puzzles />} />
-          <Route path="terminal" element={<TerminalPage />} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </Box>
-      <Footer />
-    </Box>
+      <Routes>
+        {/* The checkout pages are white, with their own header and footer */}
+        <Route path="buy/:slug" element={<Buy />} />
+        <Route path="order" element={<Order />} />
+        <Route path="ticket" element={<Ticket />} />
+        <Route element={<SiteLayout />}>
+      <Route path="/" element={<Home />} />
+      {/* Google lists the homepage at this address */}
+      <Route path="index.html" element={<Navigate to="/" replace />} />
+      <Route path="aboutus" element={<Navigate to="/" replace />} />
+      <Route path="meettheteam" element={<MeetTheTeam />} />
+      <Route path="academics" element={<Navigate to="/resources" replace />} />
+      <Route path="contactus" element={<ContactUs />} />
+      <Route path="resources" element={<Resources />} />
+      <Route path="eventsandmentorship" element={<Navigate to="/events" replace />} />
+      <Route path="events" element={<Events />} />
+      <Route path="dinnerdance" element={<DinnerDancePage />} />
+      <Route path="dinnerdance2t3" element={<Navigate to="/dinnerdance" replace />} />
+      <Route path="articles" element={<Articles />} />
+      <Route path="merch" element={<Merch />} />
+      <Route path="puzzles" element={<Puzzles />} />
+      <Route path="terminal" element={<TerminalPage />} />
+      <Route path="*" element={<NotFound />} />
+        </Route>
+      </Routes>
+    </>
   );
 
 }
