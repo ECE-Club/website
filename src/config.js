@@ -20,6 +20,6 @@ const placeholderSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400
 export const PLACEHOLDER = `data:image/svg+xml,${encodeURIComponent(placeholderSvg)}`;
 
 // Ordering. All public by design: the browser needs them. Secrets stay in the script's properties.
-export const ORDERS_URL = 'https://script.google.com/macros/s/AKfycbxSOsgP2aWP70hUY26IWOZInN9Lk7Jafs1mmsG0EUp3e8pMgXKxq0oxAwTA8OLE5oJjbQ/exec'; // the Apps Script web app's address
+export const ORDERS_URL = ''; // the Apps Script web app's address
 export const CAPTCHA_SITE_KEY = '0x4AAAAAAHKQX8Rd7H1yoSnm'; // Cloudflare Turnstile; blank shows no check
 export const PAY_EMAIL = 'ece@skule.ca'; // e-transfers and help
