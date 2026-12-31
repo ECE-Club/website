@@ -1,0 +1,44 @@
+# Orders and payments: guide for execs
+
+The "Orders" Google Sheet is the database and the admin page. The website and a script write to it, and you can change it by hand. Never delete or rename a tab or a column heading. Use a filter view when you sort or filter, so that you do not move rows for everyone else. The Sheet's version history shows who changed what.
+
+## Everyday jobs
+
+- **New sale:** Add one row to Sales and one row to Items for each item. Give the sale a short Slug such as `dinner-dance-2027`; its page is `/buy/<Slug>`. Price is the card price. Set Status to `open` when the sale should be visible. For a new kind of event, first add its name to Types, then run `setup` again from the script editor so its rows get a colour.
+- **E-transfer arrived:** Add a row to Payments with the reference, amount, sender name and message from the notice, then tick Ready. The Result column fills in within a minute or two.
+- **Flagged, unmatched or duplicate:** Check the notice. To accept the payment, put the order's code in Approved Order, write the reason in Note and clear Result. A duplicate means the money must be sent back.
+- **Cash or sponsor:** Place the order on the website, then add a Payments row with a new reference such as `CASH-1` (never reuse a number) and put the order's code in Approved Order. For a free ticket, use a 100% discount code.
+- **Discount code:** Add a row to Discounts and give the code out yourself. Sale is required. Off is a number of dollars or a percentage such as `100%`. Limit is the number of orders that may use it.
+- **Wrong name on a ticket:** Change Person in Lines and write the reason in the order's Note.
+- **Host missing:** A guest can buy before their host does. Filter the guest orders and look for the host's name or email in Lines.
+- **Size exchange:** If the new size is not sold out, change Option in Lines. The old size goes back on sale by itself.
+- **More time to pay:** Change Deadline. Overdue orders show in red.
+- **Cancel:** Check the bank first, then set Status to `void`.
+- **Refund:** Send the money back first, then set Status to `refunded`.
+- **Under attack:** Set the sale's Status to `paused`, filter the waiting orders and set the fake ones to `void`. If it goes on, sell through a Google Form or Zeffy.
+
+## Working by hand, with the script off
+
+The Sheet alone is enough to sell, confirm and admit people.
+
+- **Order:** Set the sale to `paused`. Type one row in Orders (Code such as `M-001`, Sale, Name, Email, Total and Status) and one row per person in Lines (Order, which is the code, Item, Price, Person and Email). The script fills in the rest when it is back.
+- **Payment:** Find it in Gmail, set the order's Status to `paid` and fill Paid Reference, so the script knows it is the same payment later. Add it to Payments when you have time, so the totals still match the bank.
+- **Ticket:** Email the person from the club Gmail to say they are on the list.
+- **Door:** Open the event's filter view on Lines, find the name, check their ID and tick Admitted. To undo a tick on purpose, clear both Admitted and Used At. A row with a time but no tick shows in red and is still refused.
+- **Merch pickup:** Find the order, check ID and type the date in Collected At.
+
+The Door tab shows the numbers paid, admitted and still to come for the sale picked in cell B1. Do not tick anything there, because its rows move.
+
+## Setting it up
+
+Do every step in the club Google account. There are two copies of the script and Sheet, **test** and **live**, and you do these steps once for each. Try every change on test first.
+
+1. **Sheet and script.** Make an empty Google Sheet called "Orders" in the club's shared drive, and a standalone Apps Script project at script.google.com. Do not attach the script to the Sheet, because anyone who can edit the Sheet could then act as the club. Turn on the Apps Script API at script.google.com/home/usersettings. On your computer run `npx @google/clasp login`, put a `.clasp.json` file containing `{"scriptId":"<the script's ID>"}` in the `orders` folder (git ignores it), and run `npx @google/clasp push` from that folder. Run `npx @google/clasp logout` when you are done.
+2. **Captcha keys.** At dash.cloudflare.com, signed up with the club address, open Turnstile and add a widget for `ece.skule.ca` in Managed mode. No card is needed and the domain does not move. The site key goes in `src/config.js`. The secret key goes only in Script Properties. The test copy uses Cloudflare's published test keys: https://developers.cloudflare.com/turnstile/troubleshooting/testing/
+3. **Script Properties.** In the script's Project Settings add `SHEET_ID` (from the Sheet's address), `DOOR_CODE` (20 random characters, changed for each event) and `CAPTCHA_SECRET`. Never put these in the repository. If the door code or the secret is missing, the script refuses instead of letting people through.
+4. **Setup and trigger.** In the editor choose the function `setup` and press Run, then allow the permissions it asks for. It builds the tabs, dropdowns, checkboxes, the Door tab and the every-minute trigger, and it is safe to run again. Check under Triggers that `everyMinute` is listed once.
+5. **Deploy.** Choose Deploy, then New deployment, then Web app, run as the club account, access "Anyone". Put the web address in `ORDERS_URL` in `src/config.js`. For later releases, push and then edit the same deployment and pick a new version, which keeps the address.
+
+**Filter views (by hand, once per event).** On the Lines tab choose Data, then Create filter view. Name it after the event, show only that Sale and the Status `paid`, sort by Person, and save it. This is where people tick Admitted.
+
+Also turn on two-step sign-in for the club account, keep the number of people who can use it small, and make sure the club holds the recovery details.

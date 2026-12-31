@@ -1,0 +1,203 @@
+import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { Box } from '@mui/material';
+import useAnswer from '../components/checkout/useAnswer';
+import {
+  BLUE, Button, ButtonLink, Column, H1, H2, LINE, MUTE, Notice, Panel, Row, Screen, Steps, Text, WHITE, Waiting, totalRow,
+} from '../components/checkout/ui';
+import { itemLabel, money } from '../lib/checkout';
+import { PAY_EMAIL } from '../config';
+
+const TITLE = 'Your order';
+const EVERY = 30000;
+const mono = { fontFamily: "'JetBrains Mono', monospace" };
+
+function CopyRow({ number, title, name, shown, copied = shown, note, font }) {
+  const [done, setDone] = useState(false);
+  const copy = () => navigator.clipboard?.writeText(copied).then(() => setDone(true), () => {});
+  return (
+    <Box component="li" sx={{ display: 'flex', gap: '14px', borderTop: `1.5px solid ${LINE}`, py: 2 }}>
+      <Box component="span" aria-hidden="true" sx={{
+        flex: 'none', width: 36, height: 36, borderRadius: '50%', bgcolor: BLUE, color: WHITE, fontWeight: 700, fontSize: 18,
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+      }}>{number}</Box>
+      <Column sx={{ flex: 1, gap: '8px' }}>
+        <Box component="span" sx={{ fontSize: 17, fontWeight: 600 }}>{title}</Box>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '8px 12px', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Box component="span" sx={{ ...font, fontSize: 24, fontWeight: 700, overflowWrap: 'anywhere' }}>{shown}</Box>
+          <Box component="button" type="button" aria-label={`Copy ${name}`} onClick={copy} sx={{
+            height: 44, px: '18px', borderRadius: '8px', border: `2px solid ${BLUE}`, bgcolor: WHITE, color: BLUE,
+            font: '600 16px Inter, sans-serif', cursor: 'pointer',
+          }}>{done ? 'Copied' : 'Copy'}</Box>
+        </Box>
+        <Box component="span" sx={{ lineHeight: 1.45, color: MUTE }}>{note}</Box>
+      </Column>
+    </Box>
+  );
+}
+
+function YourOrder({ order }) {
+  const price = order.lines.reduce((sum, line) => sum + line.price, 0);
+  return (
+    <Panel>
+      <H2>Your order</H2>
+      {order.lines.map((line, index) => (
+        <Row key={index} value={money(line.price)}
+          label={order.kind === 'ticket' ? `${line.person}, ${itemLabel(line)}` : itemLabel(line)} />
+      ))}
+      {price > order.total && <Row label="Discounts" value={`−${money(price - order.total)}`} />}
+      <Row label="Total" value={money(order.total)} sx={{ ...totalRow, borderTop: `1.5px solid ${LINE}`, pt: '10px' }} />
+    </Panel>
+  );
+}
+
+function HowToPay({ order, onSent }) {
+  const message = `${order.code} ${order.name}`;
+  return (
+    <>
+      <Steps current={2} kind={order.kind} />
+      <H1>Send {money(order.total)} by e-transfer</H1>
+      <Notice kind="stop" title="Not paid yet. Send your e-transfer now.">
+        Unpaid orders are cancelled and what they hold goes to someone else.
+      </Notice>
+      <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, gap: { xs: '20px', md: '32px' }, alignItems: { md: 'flex-start' } }}>
+        <Column sx={{ flex: { md: 2 } }}>
+          <Text>Open your banking app and send a new Interac e-Transfer:</Text>
+          <Box component="ol" sx={{ listStyle: 'none', m: 0, p: 0, borderBottom: `1.5px solid ${LINE}` }}>
+            <CopyRow number={1} title="Send the e-transfer to" name="address" shown={PAY_EMAIL}
+              note="Check the address before you send. It deposits automatically, so there is no security question." />
+            <CopyRow number={2} title="Send exactly this amount" name="amount" shown={money(order.total)} copied={order.total.toFixed(2)}
+              note="One e-transfer for the whole order. Do not round it or split it." />
+            <CopyRow number={3} title="Put this in the message box" name="message" shown={message} font={mono}
+              note="Include the code and the name. Without them, we cannot tell the payment is yours." />
+          </Box>
+          <Notice kind="warn" title="Copy all three exactly">
+            If the amount, code or name is wrong, your order is held until a club member checks it.
+          </Notice>
+          <Button onClick={onSent}>I have sent it</Button>
+        </Column>
+        <Column sx={{ flex: { md: 1 } }}>
+          <Box sx={{ display: { xs: 'none', md: 'block' } }}><YourOrder order={order} /></Box>
+          <Notice kind="info" title="Save this page">
+            Bookmark it so you can come back to your order. No email is sent yet, so this page is how you get back.
+          </Notice>
+        </Column>
+      </Box>
+    </>
+  );
+}
+
+function Looking({ order, stale, onBack }) {
+  return (
+    <>
+      <Steps current={2} kind={order.kind} />
+      <H1>Looking for your payment</H1>
+      <Notice kind="stop" title="Already sent it? Do not send it again">
+        One payment is enough. This page changes when it arrives.
+      </Notice>
+      <Panel>
+        <Row label="Order code" value={<strong>{order.code}</strong>} />
+        <Row label="Amount" value={<strong>{money(order.total)}</strong>} />
+        <Row label="Last checked" value={<strong>{stale ? 'could not check, trying again' : 'just now'}</strong>} />
+      </Panel>
+      <Text>Some banks are slower than others. You can close this page and come back to it.</Text>
+      <Notice kind="warn" title="Still waiting?">
+        Check in your banking app that it was sent, with the right amount and message. Then email us your order code.
+      </Notice>
+      <Button ghost onClick={onBack}>I have not sent it yet: show payment details</Button>
+    </>
+  );
+}
+
+function Paid({ order }) {
+  const merch = order.kind === 'merch';
+  const count = order.lines.length;
+  return (
+    <>
+      <Steps current={3} kind={order.kind} />
+      <Notice kind="ok" title={merch ? 'Payment received. Your order is ready.' : `Payment received. Your ${count === 1 ? 'ticket is' : 'tickets are'} ready.`}>
+        {order.total > 0 ? `We received your ${money(order.total)}.` : 'There was nothing to pay.'}
+      </Notice>
+      {merch ? (
+        <>
+          <H1>Your pickup code</H1>
+          {order.collectedAt && <Text>This order has been collected.</Text>}
+          <ButtonLink to={`/ticket#${order.token}`}>Open pickup code</ButtonLink>
+          <YourOrder order={order} />
+        </>
+      ) : (
+        <>
+          <H1>{count === 1 ? 'Your ticket' : `Your ${count} tickets`}</H1>
+          <Notice kind="warn" title="Each person needs their own ticket at the door">
+            No email is sent yet. Open each ticket, save its picture and give it to the person it is for. Everyone also
+            needs a TCard or photo ID that matches the name on their ticket.
+          </Notice>
+          {order.lines.map((line) => (
+            <Panel key={line.token}>
+              <div>
+                <Box component="h2" sx={{ m: 0, fontSize: 20 }}>{line.person}</Box>
+                <Text sx={{ color: MUTE }}>{itemLabel(line)}</Text>
+              </div>
+              <ButtonLink to={`/ticket#${line.token}`}>Open ticket</ButtonLink>
+            </Panel>
+          ))}
+        </>
+      )}
+      <Notice kind="info" title="Is something wrong?">Email {PAY_EMAIL} with your order code, {order.code}.</Notice>
+    </>
+  );
+}
+
+function Cancelled({ order }) {
+  const refunded = order.status === 'refunded';
+  return (
+    <>
+      <Steps current={2} kind={order.kind} />
+      <H1>{refunded ? 'This order was refunded' : 'This order was cancelled'}</H1>
+      <Notice kind="stop" title="Do not send money for this order">
+        {refunded ? 'The money was sent back to you.' : 'We did not receive your payment in time, so it went back on sale.'}
+      </Notice>
+      <ButtonLink to={`/buy/${order.saleSlug}`}>Start a new order</ButtonLink>
+      {!refunded && (
+        <Notice kind="warn" title="Already sent it?">
+          Your money is not lost. Email {PAY_EMAIL} with your order code, <strong>{order.code}</strong>. We will give you
+          what you ordered if any is left, or refund you.
+        </Notice>
+      )}
+    </>
+  );
+}
+
+function OrderView({ token }) {
+  const { answer, stale, load } = useAnswer('view', 'token', token);
+  const [sent, setSent] = useState(false);
+  const order = answer?.ok ? answer.order : null;
+  const waiting = order?.status === 'waiting';
+
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') load(); }, EVERY);
+    return () => clearInterval(timer);
+  }, [waiting, load]);
+
+  useEffect(() => { window.scrollTo(0, 0); }, [sent, order?.status]);
+
+  if (!order) return <Waiting title={TITLE} answer={answer} onRetry={load} />;
+  return (
+    <Screen title={TITLE} aside={order.saleName} wide={waiting && !sent}>
+      {waiting && !sent && <HowToPay order={order} onSent={() => setSent(true)} />}
+      {waiting && sent && <Looking order={order} stale={stale} onBack={() => setSent(false)} />}
+      {order.status === 'paid' && <Paid order={order} />}
+      {(order.status === 'void' || order.status === 'refunded') && <Cancelled order={order} />}
+    </Screen>
+  );
+}
+
+// The order's token is after the #, so it stays out of server logs.
+function Order() {
+  const token = useLocation().hash.slice(1);
+  if (!token) return <Waiting title={TITLE} answer={{ message: 'This link is not complete. Open the whole link to your order.' }} />;
+  return <OrderView key={token} token={token} />;
+}
+
+export default Order;
