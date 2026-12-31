@@ -40,6 +40,8 @@ const CHECKBOXES = { Lines: 'Admitted', Payments: 'Ready' };
 // Every blank row of Lines is read with each order, because its formulas and checkboxes make it look used.
 // append() adds rows when these run out.
 const ROWS = 1000;
+// Given out in the order of the Types tab. Light, so the red warnings still stand out.
+const COLOURS = ['#cfe2f3', '#d9ead3', '#d9d2e9', '#fff2cc', '#fce5cd', '#d0e0e3', '#ead1dc'];
 
 function setup() {
   const book = openBook();
@@ -55,6 +57,7 @@ function setup() {
   redRows(sheet('Orders'), `=AND($${letter('Orders', 'Status')}2="waiting",$${letter('Orders', 'Deadline')}2<>"",$${letter('Orders', 'Deadline')}2<NOW())`);
   redRows(sheet('Payments'), `=LEFT($${letter('Payments', 'Result')}2,7)="flagged"`);
   redRows(sheet('Lines'), `=AND($${letter('Lines', 'Admitted')}2=FALSE,$${letter('Lines', 'Used At')}2<>"")`);
+  colourRows(sheet, letter);
   doorTab(book, letter);
 
   if (!ScriptApp.getProjectTriggers().some((t) => t.getHandlerFunction() === 'everyMinute')) {
@@ -115,6 +118,36 @@ function redRows(sheet, formula) {
   sheet.setConditionalFormatRules(sheet.getConditionalFormatRules().filter((r) => !ours(r)).concat(red));
 }
 
+// `cell` holds a row's type. N("type colour") is always 0: it marks these rules as ours.
+function typeColours(names, cell) {
+  return names.map(([name]) => String(name).trim()).filter(Boolean).map((name, i) => ({
+    formula: `=AND(${cell}="${name.replace(/"/g, '""')}",N("type colour")=0)`,
+    colour: COLOURS[i % COLOURS.length],
+  }));
+}
+
+// Colours each row by its type. They go after the red rules, so red wins. Run setup again after adding a type.
+function colourRows(sheet, letter) {
+  const names = sheet('Types').getRange('A2:A').getValues();
+  // A rule cannot name another tab directly, so Lines looks its sale's type up through INDIRECT.
+  const column = (heading) => `INDIRECT("Sales!${letter('Sales', heading)}:${letter('Sales', heading)}")`;
+  const cells = {
+    Types: '$A2',
+    Sales: `$${letter('Sales', 'Type')}2`,
+    Orders: `$${letter('Orders', 'Type')}2`,
+    Lines: `IFERROR(INDEX(${column('Type')},MATCH($${letter('Lines', 'Sale')}2,${column('Slug')},0)),"")`,
+  };
+  Object.entries(cells).forEach(([tab, cell]) => {
+    const page = sheet(tab);
+    const range = page.getRange(2, 1, page.getMaxRows() - 1, page.getLastColumn());
+    const ours = (rule) => rule.getBooleanCondition()
+      && String(rule.getBooleanCondition().getCriteriaValues()[0]).includes('N("type colour")');
+    const added = typeColours(names, cell).map(({ formula, colour }) =>
+      SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(formula).setBackground(colour).setRanges([range]).build());
+    page.setConditionalFormatRules(page.getConditionalFormatRules().filter((r) => !ours(r)).concat(added));
+  });
+}
+
 // Formulas only, apart from the sale picked in B1.
 function doorTab(book, letter) {
   const door = book.getSheetByName('Door') || book.insertSheet('Door');
@@ -138,3 +171,5 @@ function doorTab(book, letter) {
   door.getRange('A7:E7').setValues([columns]).setFontWeight('bold');
   door.getRange('A8').setFormula(`=IFERROR(SORT(FILTER(${list},${absent})),"")`);
 }
+
+if (typeof module !== 'undefined') module.exports = { typeColours };

@@ -4,7 +4,7 @@ The "Orders" Google Sheet is the database and the admin page. The website and a 
 
 ## Everyday jobs
 
-- **New sale:** Add one row to Sales and one row to Items for each item. Give the sale a short Slug such as `dinner-dance-2027`; its page is `/buy/<Slug>`. Price is the card price. Set Status to `open` when the sale should be visible. For a new kind of event, first add its name to Types.
+- **New sale:** Add one row to Sales and one row to Items for each item. Give the sale a short Slug such as `dinner-dance-2027`; its page is `/buy/<Slug>`. Price is the card price. Set Status to `open` when the sale should be visible. For a new kind of event, first add its name to Types, then run `setup` again from the script editor so its rows get a colour.
 - **E-transfer arrived:** Add a row to Payments with the reference, amount, sender name and message from the notice, then tick Ready. The Result column fills in within a minute or two.
 - **Flagged, unmatched or duplicate:** Check the notice. To accept the payment, put the order's code in Approved Order, write the reason in Note and clear Result. A duplicate means the money must be sent back.
 - **Cash or sponsor:** Place the order on the website, then add a Payments row with a new reference such as `CASH-1` (never reuse a number) and put the order's code in Approved Order. For a free ticket, use a 100% discount code.
