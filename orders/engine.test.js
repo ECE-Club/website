@@ -79,11 +79,19 @@ test('readRequest refuses bad values', () => {
 });
 
 test('readRequest passes real names, staff and guests', () => {
-  for (const name of ['José', "O'Neil", '李明', 'John Doe Jr.', 'Mary-Jane St. Cyr']) {
+  for (const name of ['José Silva', "Sean O'Neil", '李 明', 'John Doe Jr.', 'Mary-Jane St. Cyr', 'Ana Maria de la Cruz']) {
     assert.equal(read(orderBody({ name })).ok, true, name);
   }
   assert.equal(read(orderBody({ buyerType: 'staff', email: 'a.b@ece.utoronto.ca' })).ok, true);
   assert.equal(read(orderBody({ buyerType: 'guest', hostName: 'Sam Host', phone: '+1 (416) 555-0100' })).ok, true);
+});
+
+test('a first and a last name are required for the buyer, the host and each ticket', () => {
+  for (const bad of ['John', 'John -', 'John 2', '  John  ']) {
+    assert.equal(read(orderBody({ name: bad })).ok, false, bad);
+    assert.equal(read(orderBody({ lines: [line({ person: bad })] })).ok, false, bad);
+    assert.equal(read(orderBody({ buyerType: 'guest', hostName: bad })).ok, false, bad);
+  }
 });
 
 // saleView

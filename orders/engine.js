@@ -39,6 +39,8 @@ function apply(db, changes) {
 const LINK = /:\/\/|www\.|[\p{L}\d-]\.(com|ca|net|org|io|ly|co|me|gg|xyz|info|ru)(?![\p{L}\d])/iu;
 const isText = (max) => (v) => v.length <= max;
 const isName = (v) => v.length <= 80 && /\p{L}/u.test(v) && !/\p{Cc}/u.test(v) && !LINK.test(v);
+// First and last, with any middle names between.
+const isFullName = (v) => isName(v) && v.split(/\s+/).filter((word) => /\p{L}/u.test(word)).length >= 2;
 const isEmail = (v) => v.length <= 254 && /^[^\s@<>(),;:"\\]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/.test(v);
 const isPhone = (v) => /^\+?[\d ().-]{7,20}$/.test(v) && v.replace(/\D/g, '').length >= 7;
 const isUofT = (v) => /[@.](utoronto\.ca|toronto\.edu)$/i.test(v);
@@ -48,10 +50,10 @@ const required = (check) => (v) => v !== '' && check(v);
 
 const ORDER_FIELDS = {
   token: isToken, slug: required(isText(80)), buyerType: (v) => ['student', 'staff', 'guest'].includes(v),
-  name: isName, email: isEmail, phone: optional(isPhone), hostName: optional(isName), hostEmail: optional(isEmail),
+  name: isFullName, email: isEmail, phone: optional(isPhone), hostName: optional(isFullName), hostEmail: optional(isEmail),
   discountCode: isText(40), captcha: isText(4000),
 };
-const LINE_FIELDS = { item: required(isText(80)), option: isText(80), person: isName, email: isEmail };
+const LINE_FIELDS = { item: required(isText(80)), option: isText(80), person: isFullName, email: isEmail };
 const FIELDS = {
   sale: { slug: required(isText(80)) },
   order: ORDER_FIELDS,

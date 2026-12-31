@@ -56,7 +56,7 @@ function Details({ sale, form, update, onBack, onNext }) {
           </Notice>
           <Panel>
             <H2>Your host</H2>
-            <Field {...field('hostName')} label="Host’s full name" maxLength={80} />
+            <Field {...field('hostName')} label="Host’s full name" hint="First and last name. A middle name is optional." maxLength={80} />
             <Field {...field('hostEmail')} label="Host’s U of T email" hint="It ends in utoronto.ca" type="email" maxLength={120} />
           </Panel>
         </>
@@ -64,7 +64,7 @@ function Details({ sale, form, update, onBack, onNext }) {
 
       <H2>Buyer</H2>
       <Field {...field('name')} label="Full name" maxLength={80} autoComplete="name"
-        hint="Use the letters A to Z, without accents. If you pay by e-transfer, you will put this name in the message." />
+        hint="First and last name. A middle name is optional. Use the letters A to Z, without accents. If you pay by e-transfer, you will put this name in the message." />
       <Field {...field('email')} type="email" maxLength={120} autoComplete="email"
         label={form.buyerType === 'staff' ? 'U of T email' : 'Email'}
         hint={form.buyerType === 'staff' ? 'It ends in utoronto.ca' : undefined} />
@@ -92,7 +92,7 @@ function Details({ sale, form, update, onBack, onNext }) {
                   error={errors[`${line.id}-person`]?.message} onChange={(value) => person(line, { person: value })}
                   hint={index === 0
                     ? 'We filled in the buyer’s name. Change it if this ticket is for someone else.'
-                    : 'As it appears on their TCard or photo ID.'} />
+                    : 'First and last name, as on their TCard or photo ID.'} />
                 <Field id={`${line.id}-email`} label="Ticket holder’s email" type="email" maxLength={120} value={line.email}
                   error={errors[`${line.id}-email`]?.message} onChange={(value) => person(line, { email: value })} />
               </>

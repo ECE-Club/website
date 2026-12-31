@@ -374,3 +374,11 @@ test('sends the Turnstile answer when there is a site key', async () => {
     expect(sent().captcha).toBe('human');
     delete window.turnstile;
 });
+
+test('asks for a first and a last name', async () => {
+    open();
+    await toDetails();
+    type('Full name', 'John');
+    press('Continue to payment');
+    expect(screen.getByLabelText('Full name')).toHaveAccessibleDescription(/Enter a first and last name/);
+});

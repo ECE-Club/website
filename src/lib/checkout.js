@@ -62,18 +62,22 @@ export function detailErrors(sale, form) {
   const check = (id, name, message) => { if (message) errors[id] = { name, message }; };
   const required = (id, name, value, message) => check(id, name, value?.trim() ? '' : message);
 
+  // first and last, with any middle names between; the script checks the same
+  const fullName = (id, name, value = '') => check(id, name,
+    value.split(/\s+/).filter((word) => /\p{L}/u.test(word)).length >= 2 ? '' : 'Enter a first and last name');
+
   if (form.buyerType === 'guest') {
-    required('hostName', 'host’s name', form.hostName, 'Enter your host’s name');
+    fullName('hostName', 'host’s name', form.hostName);
     check('hostEmail', 'host’s email', emailError(form.hostEmail, true));
   }
-  required('name', 'name', form.name, 'Enter your name');
+  fullName('name', 'name', form.name);
   check('email', 'email', emailError(form.email, form.buyerType === 'staff'));
   const digits = form.phone.replace(/\D/g, '').length;
   check('phone', 'phone', digits >= 10 && digits <= 15 ? '' : 'Enter all 10 digits');
 
   filledLines(sale, form).forEach((line, index) => {
     if (sale.kind === 'ticket') {
-      required(`${line.id}-person`, 'ticket holder’s name', line.person, 'Enter their name');
+      fullName(`${line.id}-person`, 'ticket holder’s name', line.person);
       check(`${line.id}-email`, 'ticket holder’s email', emailError(line.email));
     }
     sale.questions.forEach((question, q) => {
