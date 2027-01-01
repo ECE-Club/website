@@ -225,6 +225,10 @@ function newCode(existing, random) {
 
 // Orders
 
+// What has arrived towards an order that is not yet fully paid.
+const partPaid = (db, order) => sum((db.Payments || [])
+  .filter((p) => str(p.Result) === 'partial' && low(p['Order Code']) === low(order.Code)).map((p) => cents(p.Amount))) / 100;
+
 function orderView(db, token) {
   const order = findOrder(db, token);
   if (!order) return notFound();
@@ -235,7 +239,7 @@ function orderView(db, token) {
     order: {
       token: str(order.Token), code: str(order.Code), saleSlug: str(order.Sale),
       saleName: str(sale ? sale.Name : order.Sale), kind: kindOf(order, sale), status: low(order.Status) || 'waiting',
-      name: str(order.Name), email: str(order.Email), total: num(order.Total), cardTotal: num(order['Card Total']),
+      name: str(order.Name), email: str(order.Email), total: num(order.Total), cardTotal: num(order['Card Total']), paid: partPaid(db, order),
       collectedAt: iso(order['Collected At']),
       lines: linesOf(db, order).map((l) => ({
         token: paid ? str(l.Token) : '', item: str(l.Item), option: str(l.Option), price: num(l.Price), person: str(l.Person),
@@ -347,7 +351,7 @@ function matchPayment(db, payment, now) {
     changes.push({
       tab: 'Payments',
       where: { Reference: payment.Reference, Ready: payment.Ready, Result: '' },
-      set: { Result: result, 'Order Code': order ? str(order.Code) : '' },
+      set: { Result: result, 'Order Code': order ? str(order.Code) : '', Received: payment.Received || now },
     });
     return { result, changes };
   };
@@ -369,9 +373,12 @@ function matchPayment(db, payment, now) {
     return done('approved', order, true);
   }
   if (closed) return done(`flagged: ${status}`, order);
-  if (cents(payment.Amount) !== cents(order.Total)) return done('flagged: amount', order);
   if (!nameMatches(order.Name, read.name) && !nameMatches(order.Name, payment.Sender)) return done('flagged: name', order);
-  return done('matched', order, true);
+  if (!(cents(payment.Amount) > 0)) return done('flagged: amount', order);
+  // Part payments add up. The order keeps its deadline, and what is over goes back by hand.
+  const over = cents(payment.Amount) + cents(partPaid(db, order)) - cents(order.Total);
+  if (over < 0) return done('partial', order);
+  return done(over ? `flagged: overpaid $${(over / 100).toFixed(2)}, refund due` : 'matched', order, true);
 }
 
 // Rows typed by hand

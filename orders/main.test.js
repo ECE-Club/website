@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const CODE = ['engine.js', 'setup.js', 'sheet.js', 'main.js'].map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
+const CODE = ['engine.js', 'notices.js', 'emails.js', 'setup.js', 'sheet.js', 'main.js', 'mail.js'].map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
 const TOKEN = '11111111-1111-4111-8111-111111111111';
 const ORDER = {
   action: 'order', token: TOKEN, slug: 'dance', buyerType: 'student', name: 'John Doe', email: 'john@example.com', captcha: 'x',
@@ -12,10 +12,11 @@ const ORDER = {
 };
 
 // `onRead(tab)` runs after each whole-tab read, to act as a person typing at that moment.
-function google({ onRead = () => {} } = {}) {
+function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500 } = {}) {
   const log = [];
   const tabs = {};
-  const properties = { SHEET_ID: 'x', DOOR_CODE: 'door', CAPTCHA_SECRET: 'x' };
+  const properties = { SHEET_ID: 'x', DOOR_CODE: 'door', CAPTCHA_SECRET: 'x', ...props };
+  const sent = [];
   const cached = {};
   const plain = (v) => (typeof v === 'string' ? v.replace(/^'/, '') : v);
   const sheet = (name) => ({
@@ -49,9 +50,18 @@ function google({ onRead = () => {} } = {}) {
       getAll: (keys) => Object.fromEntries(keys.filter((k) => k in cached).map((k) => [k, cached[k]])),
       putAll: (all) => Object.assign(cached, all),
     }) },
-    LockService: { getScriptLock: () => ({ tryLock: () => { log.push('lock'); return true; }, releaseLock: () => {} }) },
+    LockService: { getScriptLock: () => ({ tryLock: () => { log.push('lock'); return true; }, waitLock: () => {}, releaseLock: () => {} }) },
+    MailApp: { getRemainingDailyQuota: () => quota - sent.length, sendEmail: (m) => { sent.push(m); } },
+    Gmail: { Users: { Messages: {
+      list: () => ({ messages: inbox.map((m) => ({ id: m.id })) }),
+      get: (me, id) => {
+        const m = inbox.find((x) => x.id === id);
+        const headers = [['From', m.from], ['Subject', m.subject], ['Authentication-Results', m.auth]].map(([name, value]) => ({ name, value }));
+        return { internalDate: String(Date.now()), payload: { headers, parts: [{ mimeType: 'text/plain', body: { data: Buffer.from(m.text) } }] } };
+      },
+    } } },
     UrlFetchApp: { fetch: () => ({ getContentText: () => '{"success":true}' }) },
-    Utilities: { getUuid: () => crypto.randomUUID() },
+    Utilities: { getUuid: () => crypto.randomUUID(), newBlob: (bytes) => ({ getDataAsString: () => Buffer.from(bytes).toString() }) },
     ContentService: { MimeType: {}, createTextOutput: (text) => ({ setMimeType: () => JSON.parse(text) }) },
   };
   // Each run starts with fresh globals, as on Google.
@@ -65,7 +75,7 @@ function google({ onRead = () => {} } = {}) {
   const rows = (tab) => tabs[tab].slice(1).map((r) => Object.fromEntries(tabs[tab][0].map((h, i) => [h, r[i]])));
   add('Sales', { Slug: 'dance', Name: 'Dance', Type: 'Dance', Kind: 'ticket', Status: 'open' });
   add('Items', { Sale: 'dance', Name: 'Ticket', Price: 130 });
-  return { log, cached, add, rows, post: (body) => run('doPost', { postData: { contents: JSON.stringify(body) } }), minute: () => run('everyMinute') };
+  return { log, cached, add, rows, sent, properties, post: (body) => run('doPost', { postData: { contents: JSON.stringify(body) } }), minute: () => run('everyMinute') };
 }
 const count = (log, start) => log.filter((l) => l.startsWith(start)).length;
 
@@ -139,4 +149,50 @@ test('the every-minute run fills blanks and matches a payment under the lock', (
   assert.equal(g.rows('Payments')[0].Result, 'matched');
   g.minute();
   assert.equal(count(g.log, 'lock'), 0);
+});
+
+const notice = (code, amount, reference) => ({
+  id: `gm-${reference}`, from: 'John Doe <notify@payments.interac.ca>',
+  auth: 'mx.google.com; dkim=pass header.i=@payments.interac.ca; dmarc=pass header.from=payments.interac.ca',
+  subject: `Interac e-Transfer: You've received $${amount}.00 from John Doe and it has been automatically deposited.`,
+  text: `Transfer Details\nMessage: ${code} John Doe\nDate: Jan 1, 2027\nReference Number: ${reference}\nSent From: John Doe\nAmount: $${amount}.00 (CAD)\n`,
+});
+
+test('Interac mail becomes payments, part payments add up, and each email goes once', () => {
+  const inbox = [];
+  const g = google({ inbox, props: { READ_UP_TO: '1', EMAILS: 'on' } });
+  const { order } = g.post(ORDER);
+  g.minute();
+  assert.deepEqual(g.sent.map((m) => m.to), ['john@example.com']);
+  inbox.push(notice(order.code, 100, 'REF1'));
+  g.minute();
+  assert.equal(g.rows('Payments')[0].Result, 'partial');
+  assert.equal(g.post({ action: 'view', token: TOKEN }).order.paid, 100);
+  inbox.unshift(notice(order.code, order.total - 100, 'REF2'));
+  g.minute();
+  assert.equal(g.rows('Orders')[0].Status, 'paid');
+  assert.deepEqual(g.rows('Payments').map((p) => p.Reference), ['REF1', 'REF2']);
+  assert.match(g.sent[1].subject, /Your ticket/);
+  assert.match(g.sent[2].subject, /^Paid/);
+  const before = g.sent.length;
+  g.minute();
+  assert.equal(g.sent.length, before);
+  assert.equal(g.rows('Payments').length, 2);
+});
+
+test('nothing is read or sent until it is switched on', () => {
+  const g = google({ inbox: [notice('4K7D2R', 5, 'REF9')] });
+  g.post(ORDER);
+  g.minute();
+  assert.equal(g.rows('Payments').length, 0);
+  assert.equal(g.sent.length, 0);
+});
+
+test('an overdue order is voided once the inbox has been read, and new-order emails keep back a reserve', () => {
+  const g = google({ props: { READ_UP_TO: '1', EMAILS: 'on' }, quota: 500 });
+  g.post(ORDER);
+  g.add('Orders', { Code: 'M-001', Name: 'By Hand', Sale: 'dance', Status: 'waiting', Deadline: new Date(Date.now() - 3 * 3600 * 1000), Token: TOKEN.replace(/1/g, '3') });
+  g.minute();
+  assert.deepEqual(g.rows('Orders').map((o) => o.Status), ['waiting', 'void']);
+  assert.equal(g.sent.filter((m) => /is not paid|Your .* order/.test(m.subject)).length, 0);
 });

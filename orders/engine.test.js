@@ -325,7 +325,7 @@ test('paid by another reference, wrong amount, wrong name, void, refunded, no co
     return out.result;
   };
   assert.equal(result({ Status: 'paid', 'Paid Reference': 'OLD' }), 'duplicate, refund due');
-  assert.equal(result({}, { Amount: 120 }), 'flagged: amount');
+  assert.equal(result({}, { Amount: 120 }), 'partial');
   assert.equal(result({}, { Message: '4K7D2R Jane Roe' }), 'flagged: name');
   assert.equal(result({}, { Message: '4K7D2R John', Sender: 'Jane Doe' }), 'flagged: name');
   assert.equal(result({ Status: 'void' }), 'flagged: void');
@@ -494,4 +494,36 @@ test('an item with no price typed is not for sale, so it is never free by accide
   const db = { Sales: [{ Slug: 's', Status: 'open', Kind: 'ticket' }], Orders: [], Lines: [],
     Items: [{ Sale: 's', Name: 'Forgot', Price: '' }, { Sale: 's', Name: 'Free', Price: 0 }] };
   assert.deepEqual(e.saleView(db, 's', new Date()).sale.items.map((i) => i.name), ['Free']);
+});
+
+// Part payments
+const part = (data, over) => {
+  const row = payment(over);
+  data.Payments.push(row);
+  const out = e.matchPayment(data, row, NOW);
+  e.apply(data, out.changes);
+  return out.result;
+};
+
+test('part payments add up, and the order is paid once the total has arrived', () => {
+  const data = db({ Orders: [order()], Lines: [seat()] });
+  assert.equal(part(data, { Reference: 'A', Amount: 100 }), 'partial');
+  assert.equal(data.Orders[0].Status, 'waiting');
+  assert.equal(e.orderView(data, T1).order.paid, 100);
+  assert.equal(part(data, { Reference: 'B', Amount: 25 }), 'matched');
+  assert.equal(data.Orders[0].Status, 'paid');
+});
+
+test('too much money pays the order and is flagged for a refund', () => {
+  const data = db({ Orders: [order()], Lines: [seat()] });
+  assert.equal(part(data, { Reference: 'A', Amount: 100 }), 'partial');
+  assert.equal(part(data, { Reference: 'B', Amount: 30 }), 'flagged: overpaid $5.00, refund due');
+  assert.equal(data.Orders[0].Status, 'paid');
+});
+
+test('a part payment with the wrong name does not count, and money with no amount is flagged', () => {
+  const data = db({ Orders: [order()], Lines: [seat()] });
+  assert.equal(part(data, { Reference: 'A', Amount: 100, Message: '4K7D2R Someone Else' }), 'flagged: name');
+  assert.equal(part(data, { Reference: 'B', Amount: '' }), 'flagged: amount');
+  assert.equal(e.orderView(data, T1).order.paid, 0);
 });

@@ -130,3 +130,10 @@ test('asks for nothing without a token', () => {
     expect(screen.getByText(/link is not complete/)).toBeInTheDocument();
     expect(callOrders).not.toHaveBeenCalled();
 });
+
+test('asks only for what is left after a part payment', async () => {
+    order = { ...ORDER, paid: 100 };
+    open();
+    expect(await screen.findByRole('heading', { name: 'Send $150.00 by e-transfer' })).toBeInTheDocument();
+    expect(screen.getByText('We have received $100.00')).toBeInTheDocument();
+});

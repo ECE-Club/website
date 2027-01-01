@@ -10,6 +10,8 @@ import { PAY_EMAIL } from '../config';
 
 const TITLE = 'Your order';
 const EVERY = 30000;
+// What is still owed, after any part payments
+const owed = (order) => order.total - (order.paid || 0);
 const mono = { fontFamily: "'JetBrains Mono', monospace" };
 
 function CopyRow({ number, title, name, shown, copied = shown, note, font }) {
@@ -56,7 +58,10 @@ function HowToPay({ order, onSent }) {
   return (
     <>
       <Steps current={2} kind={order.kind} />
-      <H1>Send {money(order.total)} by e-transfer</H1>
+      <H1>Send {money(owed(order))} by e-transfer</H1>
+      {order.paid > 0 && (
+        <Notice kind="info" title={`We have received ${money(order.paid)}`}>Send the remaining {money(owed(order))}.</Notice>
+      )}
       <Notice kind="stop" title="Not paid yet. Send your e-transfer now.">
         Unpaid orders are cancelled and what they hold goes to someone else.
       </Notice>
@@ -66,7 +71,7 @@ function HowToPay({ order, onSent }) {
           <Box component="ol" sx={{ listStyle: 'none', m: 0, p: 0, borderBottom: `1.5px solid ${LINE}` }}>
             <CopyRow number={1} title="Send the e-transfer to" name="address" shown={PAY_EMAIL}
               note="Check the address before you send. It deposits automatically, so there is no security question." />
-            <CopyRow number={2} title="Send exactly this amount" name="amount" shown={money(order.total)} copied={order.total.toFixed(2)}
+            <CopyRow number={2} title="Send exactly this amount" name="amount" shown={money(owed(order))} copied={owed(order).toFixed(2)}
               note="One e-transfer for the whole order. Do not round it or split it." />
             <CopyRow number={3} title="Put this in the message box" name="message" shown={message} font={mono}
               note="Include the code and the name. Without them, we cannot tell the payment is yours." />
@@ -97,7 +102,7 @@ function Looking({ order, stale, onBack }) {
       </Notice>
       <Panel>
         <Row label="Order code" value={<strong>{order.code}</strong>} />
-        <Row label="Amount" value={<strong>{money(order.total)}</strong>} />
+        <Row label="Amount" value={<strong>{money(owed(order))}</strong>} />
         <Row label="Last checked" value={<strong>{stale ? 'could not check, trying again' : 'just now'}</strong>} />
       </Panel>
       <Text>Some banks are slower than others. You can close this page and come back to it.</Text>

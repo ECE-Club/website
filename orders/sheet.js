@@ -6,6 +6,10 @@ const PAGE_TABS = ['Sales', 'Orders', 'Lines'];
 const SALE_TABS = [...PAGE_TABS, 'Items'];
 const CHANGE_TABS = [...SALE_TABS, 'Discounts'];
 const MINUTE_TABS = [...SALE_TABS, 'Payments'];
+// The order page also shows what has been paid so far.
+const VIEW_TABS = [...PAGE_TABS, 'Payments'];
+// The column a row is only real once it has.
+const KEYS = { Lines: 'Order', Orders: 'Code', Payments: 'Reference' };
 
 // A leading apostrophe stores a string as text: a name like =IMPORTXML() cannot run.
 const asText = (value) => (typeof value === 'string' && value !== '' ? `'${value}` : value);
@@ -69,7 +73,7 @@ function readTabs(tabs) {
   return Object.fromEntries(tabs.map((tab) => [tab, toRows(readTab(tab))]));
 }
 
-// Adds rows to Orders or Lines. The first try uses the cells already read. The rows are checked just before
+// Adds rows to Orders, Lines or Payments. The first try uses the cells already read. The rows are checked just before
 // writing, and if they are not empty the tab is read again.
 function append(tab, rows) {
   const sheet = sheetOf(tab);
@@ -79,7 +83,7 @@ function append(tab, rows) {
     const headings = values[0];
     // The formula columns are last and are never written.
     const width = formulas.length ? headings.indexOf(formulas[0]) : headings.length;
-    const start = freeRow(values, tab === 'Lines' ? 'Order' : 'Code', rows.length, formulas) + 1;
+    const start = freeRow(values, KEYS[tab], rows.length, formulas) + 1;
     const spare = start + rows.length - 1 - sheet.getMaxRows();
     if (spare > 0) sheet.insertRowsAfter(sheet.getMaxRows(), spare + 100);
     const range = sheet.getRange(start, 1, rows.length, width);
@@ -115,7 +119,7 @@ function update(tab, where, set) {
 function write(changes) {
   // So the checks before writing see the Sheet as it is now, not as it was read.
   if (changes.length) SpreadsheetApp.flush();
-  ['Lines', 'Orders'].forEach((tab) => {
+  ['Lines', 'Orders', 'Payments'].forEach((tab) => {
     const rows = changes.filter((c) => c.row && c.tab === tab).map((c) => c.row);
     if (!rows.length) return;
     append(tab, rows);

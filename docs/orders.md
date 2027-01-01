@@ -5,7 +5,11 @@ The "Orders" Google Sheet is the database and the admin page. The website and a 
 ## Everyday jobs
 
 - **New sale:** Add one row to Sales and one row to Items for each item. Give the sale a short Slug such as `dinner-dance-2027`; its page is `/buy/<Slug>`. Price is the card price. Set Status to `open` when the sale should be visible. For a new kind of event, first add its name to Types, then run `setup` again from the script editor so its rows get a colour.
-- **E-transfer arrived:** Add a row to Payments with the reference, amount, sender name and message from the notice, then tick Ready. The Result column fills in within a minute or two.
+- **E-transfer arrived:** The script reads the Interac notice and adds the Payments row itself, usually within 2 minutes. To add one by hand (cash, or a notice it could not read), fill in the reference, amount, sender name and message, then tick Ready.
+- **Part payment:** Result says `partial`. The order stays unpaid with the same deadline until the total arrives; the buyer's reminder states the balance. If it is cancelled, the row changes to `flagged: void, refund due`: send the money back by hand.
+- **Overpaid:** The order is paid and the row says how much to send back.
+- **Refused or unreadable:** `flagged: refused` means Google could not confirm the mail came from Interac. `flagged: unreadable` means it did but the layout was not understood, so enter the payment by hand. In both, the Reference is the Gmail message ID.
+- **Overdue orders** are cancelled by the script 2 hours after the deadline, once it has read the inbox past that time.
 - **Flagged, unmatched or duplicate:** Check the notice. To accept the payment, put the order's code in Approved Order, write the reason in Note and clear Result. A duplicate means the money must be sent back.
 - **Cash or sponsor:** Place the order on the website, then add a Payments row with a new reference such as `CASH-1` (never reuse a number) and put the order's code in Approved Order. For a free ticket, use a 100% discount code.
 - **Discount code:** Add a row to Discounts and give the code out yourself. Sale is required. Off is a number of dollars or a percentage such as `100%`. Limit is the number of orders that may use it.
@@ -29,6 +33,12 @@ The Sheet alone is enough to sell, confirm and admit people.
 
 The Door tab shows the numbers paid, admitted and still to come for the sale picked in cell B1. Do not tick anything there, because its rows move.
 
+## Daily check, backups and restoring
+
+Each morning the script emails the club address a list of payments that need someone, and the number of seats held and not paid. **No email means the script has stopped:** open its Executions page. It also copies the Sheet into a "backups" folder beside it and keeps 14.
+
+To restore: pause the sales, open the copy you want, and paste each tab's rows back into the live Sheet, keeping the same Sheet so its ID does not change. Check Payments against the bank statement for anything after the copy was made.
+
 ## Setting it up
 
 Do every step in the club Google account. There are two copies of the script and Sheet, **test** and **live**, and you do these steps once for each. Try every change on test first.
@@ -38,6 +48,7 @@ Do every step in the club Google account. There are two copies of the script and
 3. **Script Properties.** In the script's Project Settings add `SHEET_ID` (from the Sheet's address), `DOOR_CODE` (20 random characters, changed for each event) and `CAPTCHA_SECRET`. Never put these in the repository. If the door code or the secret is missing, the script refuses instead of letting people through.
 4. **Setup and trigger.** In the editor choose the function `setup` and press Run, then allow the permissions it asks for. It builds the tabs, dropdowns, checkboxes, the Door tab and the every-minute trigger, and it is safe to run again. Check under Triggers that `everyMinute` is listed once.
 5. **Deploy.** Choose Deploy, then New deployment, then Web app, run as the club account, access "Anyone". Put the web address in `ORDERS_URL` in `src/config.js`. For later releases, push and then edit the same deployment and pick a new version, which keeps the address.
+6. **Payments reading and daily jobs.** Run `authorize` once and allow every permission, then run `startJobs`. Script Property `READ_UP_TO` then holds how far the inbox has been read.
 
 **Filter views (by hand, once per event).** On the Lines tab choose Data, then Create filter view. Name it after the event, show only that Sale and the Status `paid`, sort by Person, and save it. This is where people tick Admitted.
 
