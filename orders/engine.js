@@ -231,6 +231,12 @@ function newCode(existing, random) {
 const partPaid = (db, order) => sum((db.Payments || [])
   .filter((p) => str(p.Result) === 'partial' && low(p['Order Code']) === low(order.Code)).map((p) => cents(p.Amount))) / 100;
 
+// A payment for this order that a person has to look at. One with a Note has been dealt with.
+const beingChecked = (db, order) => {
+  const bare = (code) => low(code).replace(/\s/g, '');
+  return (db.Payments || []).some((p) => low(p.Result).startsWith('flagged') && !str(p.Note) && bare(p['Order Code']) === bare(order.Code));
+};
+
 function orderView(db, token) {
   const order = findOrder(db, token);
   if (!order) return notFound();
@@ -244,6 +250,8 @@ function orderView(db, token) {
       name: str(order.Name), email: str(order.Email),
       // a card payment charged the card price
       total: num(str(order['Paid Reference']).startsWith('pi_') ? order['Card Total'] : order.Total), cardTotal: num(order['Card Total']), paid: partPaid(db, order),
+      // only that there is one: nothing about the payment itself leaves the Sheet
+      checking: (low(order.Status) || 'waiting') === 'waiting' && beingChecked(db, order),
       collectedAt: iso(order['Collected At']),
       lines: linesOf(db, order).map((l) => ({
         token: paid ? str(l.Token) : '', item: str(l.Item), option: str(l.Option), price: num(l.Price), person: str(l.Person),

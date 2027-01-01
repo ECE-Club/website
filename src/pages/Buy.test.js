@@ -382,3 +382,66 @@ test('asks for a first and a last name', async () => {
     press('Continue to payment');
     expect(screen.getByLabelText('Full name')).toHaveAccessibleDescription(/Enter a first and last name/);
 });
+
+test('closed merch is not called ticket sales', async () => {
+    sale = { ...HOODIE, state: 'closed' };
+    open();
+    expect(await screen.findByRole('heading', { name: 'Sales are closed' })).toBeInTheDocument();
+});
+
+test('catches here what the script would refuse without saying where', async () => {
+    open();
+    await toDetails();
+    fillBuyer();
+    type('Phone', '416-555-0142 ext 5');
+    type(/^(U of T )?[Ee]mail$/, 'john,doe@mail.utoronto.ca');
+    press('Continue to payment');
+    expect(screen.getByLabelText('Phone')).toBeInvalid();
+    expect(screen.getByLabelText('Email')).toBeInvalid();
+});
+
+test('shows both prices when a card can be used', async () => {
+    open();
+    expect(await screen.findByText('Save $5 a ticket by e-transfer')).toBeInTheDocument();
+    expect(screen.getByText('Standard ticket: $130, or $125 by e-transfer.')).toBeInTheDocument();
+});
+
+test('shows only the e-transfer price when the sale takes no card', async () => {
+    sale = { ...DANCE, card: false };
+    open();
+    await toDetails();
+    press('Back');
+    expect(screen.getByText('1 × Standard ticket').parentElement).toHaveTextContent('$125.00');
+    expect(screen.getByText('$125')).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/\$130|Save \$|discount|by card/i);
+});
+
+test('says what to do when the security check is blocked', async () => {
+    config.CAPTCHA_SITE_KEY = 'site-key';
+    delete window.turnstile;
+    open();
+    await toPayment();
+    act(() => { document.querySelector('script[src*="turnstile"]').dispatchEvent(new Event('error')); });
+    expect(screen.getByRole('alert')).toHaveTextContent(/did not load.*Reload.*blocker.*ece@skule\.ca/);
+    expect(screen.queryByRole('button', { name: PLACE })).not.toBeInTheDocument();
+    expect(button('Reload the page')).toBeEnabled();
+    expect(document.querySelector('script[src*="turnstile"]')).toBeNull();
+});
+
+test('says why when everything picked sells out while ordering', async () => {
+    const early = item('Early bird', '', 120, 3);
+    sale = { ...DANCE, items: [DANCE.items[0], early] };
+    sendOrder.mockImplementation(() => {
+        sale = { ...DANCE, items: [{ ...DANCE.items[0], left: 0 }, early] };
+        return Promise.resolve({ ok: false, reason: 'sold_out', message: 'Sorry, this is sold out.' });
+    });
+    open();
+    await toPayment();
+    agree();
+    press(PLACE);
+    expect(await screen.findByRole('heading', { name: 'Get your tickets' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Sorry, this is sold out.');
+    press('More Early bird');
+    expect(screen.getByRole('heading', { name: 'Get your tickets' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});

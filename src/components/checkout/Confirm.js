@@ -3,7 +3,7 @@ import { Box } from '@mui/material';
 import Captcha from './Captcha';
 import Placing from './Placing';
 import { filledLines, itemLabel, money, totals } from '../../lib/checkout';
-import { CAPTCHA_SITE_KEY } from '../../config';
+import { CAPTCHA_SITE_KEY, PAY_EMAIL } from '../../config';
 import { BLUE, Button, Field, H1, H2, Notice, Panel, RadioCard, Text } from './ui';
 
 // `onPlace(captcha)` sends the order. `problem` is why the last try failed.
@@ -11,6 +11,7 @@ function Confirm({ sale, form, update, sending, problem, onPlace, onBack }) {
   const [captcha, setCaptcha] = useState('');
   const [boxNumber, setBoxNumber] = useState(0);
   const [unticked, setUnticked] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const lines = filledLines(sale, form);
   const { discount, total } = totals(sale, lines);
   const free = total === 0;
@@ -48,7 +49,7 @@ function Confirm({ sale, form, update, sending, problem, onPlace, onBack }) {
         <>
           <H2>How do you want to pay?</H2>
           <RadioCard name="pay" title="E-transfer" aside={money(total)} checked onChange={() => {}}>
-            {discount > 0 && `You save ${money(discount)}. `}Send it from your own banking app.
+            {sale.card && discount > 0 && `You save ${money(discount)}. `}Send it from your own banking app.
           </RadioCard>
           <Notice kind="warn" title={`Your ${sale.kind === 'ticket' ? 'tickets are' : 'order is'} not final until you pay`}>
             Unpaid orders are cancelled and what they hold goes to someone else. Send your e-transfer right after you order.
@@ -61,13 +62,23 @@ function Confirm({ sale, form, update, sending, problem, onPlace, onBack }) {
         </>
       )}
 
-      {CAPTCHA_SITE_KEY && <Captcha key={boxNumber} onAnswer={setCaptcha} />}
-      {unticked && <Notice kind="stop" title="Complete the security check first." />}
+      {CAPTCHA_SITE_KEY && <Captcha key={boxNumber} onAnswer={setCaptcha} onFail={setBlocked} />}
+      {unticked && !blocked && <Notice kind="stop" title="Complete the security check first." />}
       {problem && <Notice kind="stop" title={problem} />}
       {sending && <Placing />}
-      <Button disabled={sending || (!free && !form.agreed)} onClick={place}>
-        {free ? 'Place order' : 'Place order and see how to pay'}
-      </Button>
+      {blocked ? (
+        <>
+          <Notice kind="stop" title="The security check did not load, so you cannot order yet">
+            Reload the page. If that does not help, turn off your ad or script blocker for this site, or email {PAY_EMAIL}.
+            What you typed is kept.
+          </Notice>
+          <Button onClick={() => window.location.reload()}>Reload the page</Button>
+        </>
+      ) : (
+        <Button disabled={sending || (!free && !form.agreed)} onClick={place}>
+          {free ? 'Place order' : 'Place order and see how to pay'}
+        </Button>
+      )}
       <Button ghost disabled={sending} onClick={onBack}>Back</Button>
     </>
   );

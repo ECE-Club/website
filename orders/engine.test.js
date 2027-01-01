@@ -535,3 +535,15 @@ test('a part payment with the wrong name does not count, and money with no amoun
   assert.equal(part(data, { Reference: 'B', Amount: '' }), 'flagged: amount');
   assert.equal(e.orderView(data, T1).order.paid, 0);
 });
+
+test('orderView says a flagged payment is being checked, and nothing else about it', () => {
+  const view = (rows, status = 'waiting') => e.orderView(db({ Orders: [order({ Status: status })], Lines: [seat()], Payments: rows }), T1).order;
+  const row = { Reference: 'A', Amount: 99, Sender: 'Someone', Result: 'flagged: name', 'Order Code': ' 4k7 d2r ', Note: '' };
+  assert.equal(view([]).checking, false);
+  assert.equal(view([row]).checking, true);
+  assert.deepEqual(view([row]), Object.assign(view([]), { checking: true }));
+  assert.equal(view([Object.assign({}, row, { Note: 'sent back' })]).checking, false);
+  assert.equal(view([Object.assign({}, row, { Result: 'partial' })]).checking, false);
+  assert.equal(view([Object.assign({}, row, { 'Order Code': '' })]).checking, false);
+  assert.equal(view([row], 'paid').checking, false);
+});

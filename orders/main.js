@@ -23,12 +23,19 @@ function handle(text) {
   const read = readRequest(text);
   if (!read.ok) return read;
   const request = read.request;
-  if (request.action === 'sale') return saleView(readTabs(SALE_TABS), request.slug, new Date());
+  if (request.action === 'sale') return sale(request.slug);
   if (request.action === 'view') return view(request.token);
   if (request.action === 'card') return startCard(request.token);
   if (request.action === 'ticket') return ticketView(readTabs(PAGE_TABS), request.token);
   if (request.action === 'order') return order(request);
   return doorRefusal(request.door, setting('DOOR_CODE')) || checkin(request);
+}
+
+// No card price is shown before Stripe is set up.
+function sale(slug) {
+  const answer = saleView(readTabs(SALE_TABS), slug, new Date());
+  if (answer.ok && !setting('STRIPE_KEY')) answer.sale.card = false;
+  return answer;
 }
 
 // A success already saved, so a retry gets the same answer. A refusal is forgotten, to be tried again.

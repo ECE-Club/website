@@ -59,7 +59,7 @@ Everything is fixed in the Sheet; the script picks it up within a minute or two.
 
 ## Card payments (off until set up)
 
-The button **Pay by card** shows when Script Properties holds `STRIPE_KEY` and the sale's **Card** cell says `yes`. The key is a restricted key that can only use Checkout Sessions; paste it in yourself and nowhere else. There is no webhook: every minute the script asks Stripe about open sessions (Orders **Card Session**, `cs_...`; `done:` once over). A paid one appears in Payments as method `card`. An order is not cancelled while its card session is open. Refund in Stripe's dashboard, then set the order's Status to `refunded`. **Switch off:** delete `STRIPE_KEY`, and clear any `cs_` cell still waiting.
+The button **Pay by card** shows when Script Properties holds `STRIPE_KEY` and the sale's **Card** cell says `yes`. The key is a restricted key that can only use Checkout Sessions; paste it in yourself and nowhere else. There is no webhook: every minute the script asks Stripe about open sessions (Orders **Card Session**, `cs_...`; `done:` once over). A paid one appears in Payments as method `card`. An order is not cancelled while its card session is open. Refund in Stripe's dashboard, then set the order's Status to `refunded`. Write `yes` only once the key is in, because the order email goes by the cell. **Switch off:** clear **Card**, delete `STRIPE_KEY`, and clear any `cs_` cell still waiting.
 
 ## Daily check, backups and restoring
 

@@ -44,7 +44,9 @@ export function filledLines(sale, form) {
   });
 }
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
+// The same shapes the script accepts. Anything else it refuses without saying which box is wrong.
+const EMAIL = /^[^\s@<>(),;:"\\]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
+const PHONE = /^\+?[\d ().-]{7,20}$/;
 const UOFT = /[@.]utoronto\.ca$/i;
 
 function emailError(value, uoft) {
@@ -73,7 +75,9 @@ export function detailErrors(sale, form) {
   fullName('name', 'name', form.name);
   check('email', 'email', emailError(form.email, form.buyerType === 'staff'));
   const digits = form.phone.replace(/\D/g, '').length;
-  check('phone', 'phone', digits >= 10 && digits <= 15 ? '' : 'Enter all 10 digits');
+  const phone = form.phone.trim();
+  check('phone', 'phone', (digits < 10 || digits > 15 ? 'Enter all 10 digits'
+    : !PHONE.test(phone) && 'Use only digits, spaces and ( ) . -, such as 416-555-0142') || '');
 
   filledLines(sale, form).forEach((line, index) => {
     if (sale.kind === 'ticket') {

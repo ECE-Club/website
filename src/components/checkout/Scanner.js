@@ -58,12 +58,16 @@ export default function Scanner({ skip, onToken, onStop }) {
       };
       look();
     };
-    start().catch(() => live && setProblem(true));
+    const release = () => { if (stream) stream.getTracks().forEach((track) => track.stop()); };
+    start().catch(() => {
+      release(); // the video may fail after the camera is already on
+      if (live) setProblem(true);
+    });
 
     return () => {
       live = false;
       clearTimeout(timer);
-      if (stream) stream.getTracks().forEach((track) => track.stop());
+      release();
     };
   }, []);
 

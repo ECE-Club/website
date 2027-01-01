@@ -36,7 +36,8 @@ function useSavedForm(slug) {
 function closedHeading(sale) {
   if (sale.state === 'sold_out') return `${sale.name} is sold out`;
   if (sale.state === 'early') return `${sale.name} is not on sale yet`;
-  return sale.state === 'paused' ? 'Sales are paused' : 'Ticket sales are closed';
+  if (sale.state === 'paused') return 'Sales are paused';
+  return sale.kind === 'merch' ? 'Sales are closed' : 'Ticket sales are closed';
 }
 
 function NotOnSale({ sale, onCheck }) {
@@ -102,7 +103,12 @@ function Checkout({ sale, form, update, reload }) {
   return (
     <>
       <Steps current={step} kind={sale.kind} />
-      {step === 0 && <Choose sale={sale} counts={form.counts} onCount={(counts) => update({ counts })} onNext={() => update({ step: 1 })} />}
+      {step === 0 && problem && <Notice kind="stop" title={problem} />}
+      {step === 0 && (
+        // the step is reset too, or picking again after a sell-out would jump straight back to paying
+        <Choose sale={sale} counts={form.counts} onCount={(counts) => { setProblem(''); update({ counts, step: 0 }); }}
+          onNext={() => { setProblem(''); update({ step: 1 }); }} />
+      )}
       {step === 1 && <Details sale={sale} form={form} update={update} onBack={() => update({ step: 0 })} onNext={() => update({ step: 2 })} />}
       {step === 2 && (
         <Confirm sale={sale} form={form} update={update} sending={sending} problem={problem} onPlace={place}

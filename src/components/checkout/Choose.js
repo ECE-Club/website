@@ -23,11 +23,32 @@ function Stepper({ label, count, max, onChange }) {
   );
 }
 
+// With no card to pay by, the only price is the e-transfer one. A discount taken once an order can only be
+// taken off a unit price when an order holds one.
+const takenOffEach = (sale) => !sale.card && (sale.discountPer === 'item' || sale.maxPerOrder === 1);
+const byEtransfer = (sale, item) => item.price - Math.min(item.price, sale.etransferDiscount || 0);
+const shownPrice = (sale, item) => (takenOffEach(sale) ? byEtransfer(sale, item) : item.price);
+
+function PriceNotice({ sale }) {
+  if (!sale.card || !(sale.etransferDiscount > 0)) return null;
+  const merch = sale.kind === 'merch';
+  const each = sale.discountPer === 'item';
+  const items = sale.items.filter((item) => item.left !== 0 && item.price > 0);
+  // sizes of one product cost the same, so they share a line
+  const lines = [...new Set(items.map((item) => `${item.name}: ${price(item.price)}, or ${price(byEtransfer(sale, item))} by e-transfer.`))];
+  if (!lines.length) return null;
+  return (
+    <Notice kind="info" title={`Save ${price(sale.etransferDiscount)} ${each ? (merch ? 'an item' : 'a ticket') : 'an order'} by e-transfer`}>
+      {lines.map((line) => <Box key={line} component="span" sx={{ display: 'block' }}>{line}</Box>)}
+    </Notice>
+  );
+}
+
 function TicketItem({ sale, counts, item, onCount }) {
   const label = itemLabel(item);
   return (
     <Panel>
-      <Row label={<Box component="h3" sx={{ m: 0, fontSize: 18 }}>{label}</Box>} value={price(item.price)}
+      <Row label={<Box component="h3" sx={{ m: 0, fontSize: 18 }}>{label}</Box>} value={price(shownPrice(sale, item))}
         sx={{ fontSize: 20, fontWeight: 700 }} />
       {item.left === 0 ? soldOut : (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: '12px', color: MUTE, fontSize: 15 }}>
@@ -50,7 +71,7 @@ function Product({ sale, counts, name, items, onCount }) {
   return (
     <Column sx={{ gap: '12px' }}>
       {name !== sale.name && <H2>{name}</H2>}
-      <Row label="Price" value={price((picked || items[0]).price)} />
+      <Row label="Price" value={price(shownPrice(sale, picked || items[0]))} />
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '10px' }}>
         {items.map((item) => {
           const chosen = item === picked;
@@ -87,9 +108,9 @@ function Summary({ sale, lines }) {
   return (
     <Panel>
       {[...chosen].map(([item, count]) => (
-        <Row key={itemKey(item)} label={`${count} × ${itemLabel(item)}`} value={money(item.price * count)} />
+        <Row key={itemKey(item)} label={`${count} × ${itemLabel(item)}`} value={money(shownPrice(sale, item) * count)} />
       ))}
-      {discount > 0 && <Row label="E-transfer discount" value={`−${money(discount)}`} />}
+      {discount > 0 && !takenOffEach(sale) && <Row label={sale.card ? 'E-transfer discount' : 'Discount'} value={`−${money(discount)}`} />}
       <Row label={total > 0 ? 'By e-transfer' : 'Total'} value={money(total)}
         sx={{ ...totalRow, color: BLUE, borderTop: `1.5px solid ${LINE}`, pt: '10px' }} />
       {full === 0 && <Text>Nothing to pay.</Text>}
@@ -119,6 +140,7 @@ function Choose({ sale, counts, onCount, onNext }) {
             items={sale.items.filter((item) => item.name === name)} />
         ))
         : sale.items.map((item) => <TicketItem key={itemKey(item)} sale={sale} counts={counts} item={item} onCount={onCount} />)}
+      <PriceNotice sale={sale} />
       {lines.length > 0 && <Summary sale={sale} lines={lines} />}
       {merch && (
         <>

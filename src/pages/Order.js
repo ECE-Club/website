@@ -58,6 +58,12 @@ function YourOrder({ order }) {
 export function PayByCard({ order, go = (url) => window.location.assign(url) }) {
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState('');
+  // Back from Stripe can restore this page as it was left, with the button still "Opening..."
+  useEffect(() => {
+    const restored = (event) => { if (event.persisted) setSending(false); };
+    window.addEventListener('pageshow', restored);
+    return () => window.removeEventListener('pageshow', restored);
+  }, []);
   const pay = async () => {
     setSending(true);
     const answer = await callWithRetry('card', { token: order.token });
@@ -139,6 +145,31 @@ function Looking({ order, stale, onBack }) {
   );
 }
 
+// The script got money it could not match to this order by itself.
+function BeingChecked({ order }) {
+  return (
+    <>
+      <Steps current={2} kind={order.kind} />
+      <H1>We need to check your payment</H1>
+      <Notice kind="stop" title="Do not send more money yet">
+        A payment arrived that we could not match to this order without checking it.
+      </Notice>
+      <Panel>
+        <H2>What happens now</H2>
+        <Box component="ol" sx={{ m: 0, pl: '22px', lineHeight: 1.6 }}>
+          <li>{order.kind === 'merch' ? 'Your order is' : 'Your tickets are'} held for you.</li>
+          <li>A club member will check the payment.</li>
+          <li>We will then email you what to do next.</li>
+        </Box>
+      </Panel>
+      <Panel>
+        <Row label="Order code" value={<strong>{order.code}</strong>} />
+        <Row label="You ordered" value={<strong>{money(order.total)}</strong>} />
+      </Panel>
+    </>
+  );
+}
+
 function CheckingCard({ order }) {
   return (
     <>
@@ -213,9 +244,17 @@ function OrderView({ token }) {
   const { answer, stale, load } = useAnswer('view', 'token', token);
   // Back from Stripe: the payment takes a minute to show, and must not be paid twice.
   const byCard = new URLSearchParams(useLocation().search).get('card') === 'done';
-  const [sent, setSent] = useState(byCard);
+  // "I have sent it" survives a reload, so nobody is asked to pay twice. It is kept with what had arrived
+  // by then, so a part payment brings back the amount still owed.
+  const sentKey = `sent:${token}`;
+  const [sentAt, setSentAt] = useState(() => localStorage.getItem(sentKey));
   const order = answer?.ok ? answer.order : null;
   const waiting = order?.status === 'waiting';
+  const arrived = String(order?.paid || 0);
+  const sent = byCard || sentAt === arrived;
+  const checking = waiting && order.checking;
+  const onSent = () => { localStorage.setItem(sentKey, arrived); setSentAt(arrived); };
+  const onBack = () => { localStorage.removeItem(sentKey); setSentAt(null); };
 
   useEffect(() => {
     if (!waiting) return undefined;
@@ -227,10 +266,11 @@ function OrderView({ token }) {
 
   if (!order) return <Waiting title={TITLE} answer={answer} onRetry={load} />;
   return (
-    <Screen title={TITLE} aside={order.saleName} wide={waiting && !sent}>
-      {waiting && !sent && <HowToPay order={order} onSent={() => setSent(true)} />}
-      {waiting && sent && !byCard && <Looking order={order} stale={stale} onBack={() => setSent(false)} />}
-      {waiting && sent && byCard && <CheckingCard order={order} />}
+    <Screen title={TITLE} aside={order.saleName} wide={waiting && !sent && !checking}>
+      {checking && <BeingChecked order={order} />}
+      {waiting && !checking && !sent && <HowToPay order={order} onSent={onSent} />}
+      {waiting && !checking && sent && !byCard && <Looking order={order} stale={stale} onBack={onBack} />}
+      {waiting && !checking && sent && byCard && <CheckingCard order={order} />}
       {order.status === 'paid' && <Paid order={order} />}
       {(order.status === 'void' || order.status === 'refunded') && <Cancelled order={order} />}
     </Screen>

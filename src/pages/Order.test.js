@@ -21,6 +21,7 @@ let order;
 
 beforeEach(() => {
     order = ORDER;
+    localStorage.clear();
     window.scrollTo = jest.fn();
     Object.defineProperty(navigator, 'clipboard', {
         configurable: true, value: { writeText: jest.fn().mockResolvedValue() },
@@ -163,4 +164,47 @@ test('back from Stripe it says not to pay again', async () => {
     render(<MemoryRouter initialEntries={['/order?card=done#order-token']}><Order /></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: 'Confirming your card payment' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /by e-transfer/ })).not.toBeInTheDocument();
+});
+
+test('still says not to send again after a reload', async () => {
+    const first = open();
+    fireEvent.click(await screen.findByRole('button', { name: 'I have sent it' }));
+    first.unmount();
+    open();
+    expect(await screen.findByRole('heading', { name: 'Looking for your payment' })).toBeInTheDocument();
+});
+
+test('shows what is still owed when only part of it arrives', async () => {
+    jest.useFakeTimers();
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'I have sent it' }));
+    order = { ...ORDER, paid: 100 };
+    await act(async () => { jest.advanceTimersByTime(30000); });
+    expect(screen.getByRole('heading', { name: 'Send $150.00 by e-transfer' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'I have sent it' }));
+    expect(screen.getByRole('heading', { name: 'Looking for your payment' })).toBeInTheDocument();
+});
+
+test('the card button works again after Back from Stripe', async () => {
+    callOrders.mockResolvedValue({ ok: true, url: 'https://checkout.stripe.com/c/1' });
+    render(<PayByCard order={ORDER} go={() => {}} />);
+    await act(async () => { fireEvent.click(screen.getByText('Pay $260.00 by card')); });
+    expect(screen.getByRole('button', { name: 'Opening...' })).toBeDisabled();
+    const restored = new Event('pageshow');
+    Object.defineProperty(restored, 'persisted', { value: true });
+    act(() => { window.dispatchEvent(restored); });
+    expect(screen.getByRole('button', { name: 'Pay $260.00 by card' })).toBeEnabled();
+});
+
+test('says a payment is being checked, and moves on once the order is paid', async () => {
+    jest.useFakeTimers();
+    order = { ...ORDER, checking: true, card: true };
+    open();
+    expect(await screen.findByRole('heading', { name: 'We need to check your payment' })).toBeInTheDocument();
+    expect(screen.getByText('Do not send more money yet')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/by hand|\d+ (hours?|days?)/i);
+    order = PAID;
+    await act(async () => { jest.advanceTimersByTime(30000); });
+    expect(screen.getByRole('heading', { name: 'Your 2 tickets' })).toBeInTheDocument();
 });

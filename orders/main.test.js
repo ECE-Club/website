@@ -227,10 +227,12 @@ test('nothing is sent until emails are switched on', () => {
 test('a card payment goes through Stripe to paid, and nothing is offered without a key', () => {
   const off = google({ card: 'yes' });
   off.post(ORDER);
+  assert.equal(off.post({ action: 'sale', slug: 'dance' }).sale.card, false);
   assert.equal(off.post({ action: 'view', token: TOKEN }).order.card, false);
   assert.equal(off.post({ action: 'card', token: TOKEN }).ok, false);
 
   const g = google({ card: 'yes', props: { STRIPE_KEY: 'test-value' } });
+  assert.equal(g.post({ action: 'sale', slug: 'dance' }).sale.card, true);
   const { order } = g.post(ORDER);
   assert.equal(g.post({ action: 'view', token: TOKEN }).order.card, true);
   assert.equal(g.post({ action: 'card', token: TOKEN }).url, 'https://checkout.stripe.com/c/1');

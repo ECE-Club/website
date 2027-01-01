@@ -65,6 +65,13 @@ test('explains when the camera is refused', async () => {
     expect(await screen.findByText('The camera did not start')).toBeInTheDocument();
 });
 
+test('turns the camera off when the picture cannot be shown', async () => {
+    window.HTMLMediaElement.prototype.play.mockRejectedValue(new Error('NotSupportedError'));
+    render(<Scanner onToken={() => {}} onStop={() => {}} />);
+    expect(await screen.findByText('The camera did not start')).toBeInTheDocument();
+    expect(stop).toHaveBeenCalled();
+});
+
 test('on a door phone, scanning opens the check-in and comes back for the next ticket', async () => {
     localStorage.setItem('doorCode', 'door-code');
     callOrders.mockResolvedValue({
