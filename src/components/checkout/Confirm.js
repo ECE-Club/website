@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Box } from '@mui/material';
 import Captcha from './Captcha';
+import Placing from './Placing';
 import { filledLines, itemLabel, money, totals } from '../../lib/checkout';
 import { CAPTCHA_SITE_KEY } from '../../config';
 import { BLUE, Button, Field, H1, H2, Notice, Panel, RadioCard, Text } from './ui';
@@ -63,9 +64,7 @@ function Confirm({ sale, form, update, sending, problem, onPlace, onBack }) {
       {CAPTCHA_SITE_KEY && <Captcha key={boxNumber} onAnswer={setCaptcha} />}
       {unticked && <Notice kind="stop" title="Complete the security check first." />}
       {problem && <Notice kind="stop" title={problem} />}
-      {sending && (
-        <Box role="status"><Notice kind="info" title="Placing your order, please keep this page open" /></Box>
-      )}
+      {sending && <Placing />}
       <Button disabled={sending || (!free && !form.agreed)} onClick={place}>
         {free ? 'Place order' : 'Place order and see how to pay'}
       </Button>
