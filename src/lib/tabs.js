@@ -10,6 +10,8 @@ export const TABS = {
   Events: ['Title', 'Start', 'End', 'Location', 'Description', 'Link', 'Link Label', 'Image', 'Photos', 'Type', 'Show'],
   'Dinner Dance': ['Name', 'Value'],
   'Dinner Dance Tickets': ['Name', 'Price', 'Includes', 'Show'],
+  'Iron Ring': ['Name', 'Value'],
+  'Iron Ring Tickets': ['Name', 'Price', 'Includes', 'Show'],
   Merch: ['Name', 'Price', 'Sizes', 'Images', 'Size Guide', 'Details', 'Link', 'Available'],
   Careers: ['Group', 'Title', 'Description', 'Link', 'Last Checked', 'Show'],
   Articles: ['Title', 'Description', 'Link', 'Image', 'Show'],

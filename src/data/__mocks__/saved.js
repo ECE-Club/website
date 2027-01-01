@@ -14,6 +14,8 @@ const saved = {
   ],
   'Dinner Dance': [{ Name: 'Status', Value: 'tba' }, { Name: 'Date', Value: '2027-02-12' }],
   'Dinner Dance Tickets': [],
+  'Iron Ring': [{ Name: 'Status', Value: 'tba' }],
+  'Iron Ring Tickets': [],
 };
 
 export default saved;

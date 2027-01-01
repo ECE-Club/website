@@ -5,6 +5,8 @@ import CalendarIcon from '@mui/icons-material/CalendarMonth';
 import ClockIcon from '@mui/icons-material/Schedule';
 import PlaceIcon from '@mui/icons-material/Place';
 import TicketIcon from '@mui/icons-material/ConfirmationNumber';
+import PeopleIcon from '@mui/icons-material/Groups';
+import RingIcon from '@mui/icons-material/RadioButtonUnchecked';
 import ViewIcon from '@mui/icons-material/LocationCity';
 import MusicIcon from '@mui/icons-material/MusicNote';
 import DrinkIcon from '@mui/icons-material/LocalBar';
@@ -16,14 +18,14 @@ import { HEADER_HEIGHT } from '../components/Navbar';
 import Photos from '../components/Photos';
 import { AMBER, CYAN, INK, LINE, MUTED, NAVY, TEXT, body, display, itemTitle, paragraph, primaryBtn, sectionTitle } from '../theme';
 import useContent from '../hooks/useContent';
-import useDinnerDance from '../hooks/useDinnerDance';
 import useEvents from '../hooks/useEvents';
 import usePageInfo from '../hooks/usePageInfo';
+import useParty from '../hooks/useParty';
 import { useLinks } from '../hooks/useSiteContent';
 import { demand } from '../lib/checkout';
 import { pictures, safeLink } from '../lib/drive';
 import { splitEvents } from '../lib/events';
-import { className, formatDate } from '../lib/dinnerDance';
+import { className, formatDate, yearOf } from '../lib/party';
 
 function Instagram() {
   const link = safeLink(useLinks().instagram);
@@ -40,12 +42,7 @@ const MESSAGES = {
   over: "That's a wrap. Thanks for coming!",
 };
 
-const EXPECT = [
-  [ViewIcon, 'Great views', 'Dress up and see the night from somewhere special.'],
-  [MusicIcon, 'Dancing', 'A full dance floor until midnight.'],
-  [DrinkIcon, 'Drinks', 'For ages 19 and over, with a drink ticket.'],
-  [CameraIcon, 'Memories', 'One more night with your ECE friends.'],
-];
+const ICONS = { view: ViewIcon, music: MusicIcon, drink: DrinkIcon, camera: CameraIcon, ring: RingIcon, people: PeopleIcon };
 
 // Everything that moves stops for people who ask their device for less motion.
 const still = { '@media (prefers-reduced-motion: reduce)': { animation: 'none' } };
@@ -127,21 +124,20 @@ function Fact({ icon: FactIcon, title, children }) {
   );
 }
 
-function Facts({ settings }) {
+function Facts({ party, settings }) {
   return (
     <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 2.5 }}>
-      <Fact icon={CalendarIcon} title={formatDate(settings.date) || 'Date to be announced'} />
+      <Fact icon={CalendarIcon} title={formatDate(settings.date) || 'Date to be announced'}>{!settings.date && `Usually in ${party.month}.`}</Fact>
       <Fact icon={ClockIcon} title={settings.times || 'Times to be announced'} />
       <Fact icon={PlaceIcon} title={settings.venue || 'Venue to be announced'}>{settings.address}</Fact>
-      <Fact icon={TicketIcon} title="Limited tickets available">Each ticket is for one person, in their own name.</Fact>
+      <Fact icon={TicketIcon} title={party.tickets}>{party.ticketNote}</Fact>
     </Box>
   );
 }
 
-const NO_TICKETS = [{ Name: 'Dinner Dance ticket', Price: 'Price to be announced' }];
 const greyedOut = { '&.Mui-disabled': { bgcolor: LINE, borderColor: LINE, color: MUTED } };
 
-function TicketBox({ status, settings, tickets }) {
+function TicketBox({ party, status, settings, tickets }) {
   const wanted = buyLink(status, settings);
   const { answer } = useAnswer('sale', 'slug', ownSlug(wanted));
   const soldOut = answer?.ok && answer.sale.state === 'sold_out';
@@ -156,7 +152,7 @@ function TicketBox({ status, settings, tickets }) {
     }}>
       <Typography component="h2" sx={sectionTitle}>Get your tickets</Typography>
       <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 2, display: 'grid', gap: 1.5 }}>
-        {(tickets.length ? tickets : NO_TICKETS).map((ticket) => (
+        {(tickets.length ? tickets : [{ Name: `${party.short} ticket`, Price: 'Price to be announced' }]).map((ticket) => (
           <Box component="li" key={ticket.Name} sx={{
             p: 2, border: `1px solid ${LINE}`, borderRadius: '12px', bgcolor: NAVY, overflowWrap: 'anywhere',
             transition: 'border-color 200ms', '&:hover': { borderColor: AMBER },
@@ -180,43 +176,40 @@ function TicketBox({ status, settings, tickets }) {
   );
 }
 
-const isDance = (event) => event.type?.toLowerCase() === 'dinner dance';
-
 // Every picture of one year, which open large on this page
-function PastDance({ dance: { startDay, location, photos } }) {
-  const name = className(startDay);
+function PastParty({ party, event: { startDay, location, photos } }) {
+  const name = className(yearOf(startDay));
   return (
     <Box sx={{ ...reveal, mt: 5 }}>
       <Typography component="h3" sx={{ ...display, color: AMBER, fontWeight: 700, fontSize: 32, lineHeight: 1.2 }}>{name}</Typography>
       <Typography sx={paragraph}>{[formatDate(startDay), location].filter(Boolean).join(' · ')}</Typography>
-      <Photos title={`Dinner Dance ${name}`} cell={photos} size={220} />
+      <Photos title={`${party.short} ${name}`} cell={photos} size={220} />
     </Box>
   );
 }
 
-const PastDances = ({ events }) => events.filter(isDance).map((dance) => <PastDance key={dance.startDay} dance={dance} />);
+const ofParty = (party, events) => events.filter((event) => event.type?.toLowerCase() === party.type);
+const PastParties = ({ party, events }) => ofParty(party, events).map((event) => <PastParty key={event.startDay} party={party} event={event} />);
 
-function OlderDances({ sheetId, now }) {
+function OlderParties({ party, sheetId, now }) {
   const { rows } = useContent(sheetId, 'Events');
-  return <PastDances events={splitEvents(rows, now).past} />;
+  return <PastParties party={party} events={splitEvents(rows, now).past} />;
 }
 
-export default function DinnerDancePage() {
+export default function PartyPage({ party }) {
   const now = new Date();
   const { past, olderYears } = useEvents(now);
-  const { status, settings, tickets } = useDinnerDance(now);
-  const dances = past.filter(isDance);
+  const { status, settings, tickets, year } = useParty(party, now);
+  const parties = ofParty(party, past);
   const ready = !['loading', 'failed'].includes(status);
   const coming = ready && status !== 'over';
-  const title = ['ECE Dinner Dance', className(settings.date)].filter(Boolean).join(' ');
-  usePageInfo({
-    title, description: "The ECE Club's yearly dinner dance at the University of Toronto: date, venue, tickets and photos from past years.",
-  });
+  const title = [party.name, className(year)].filter(Boolean).join(' ');
+  usePageInfo({ title, description: party.about });
 
   return (
     <Box sx={{ bgcolor: INK, backgroundImage: `linear-gradient(${INK}, ${NAVY} 1400px)` }}>
       <Box sx={{ position: 'relative', display: 'flex', alignItems: 'flex-end', minHeight: { xs: 540, md: 600 } }}>
-        <Backdrop photos={dances.slice(0, 3).flatMap(({ image }) => pictures(image).slice(0, 1))} />
+        <Backdrop photos={parties.slice(0, 3).flatMap(({ image }) => pictures(image).slice(0, 1))} />
         <Container maxWidth="lg" sx={{ position: 'relative', py: { xs: 5, md: 8 } }}>
           {ready && formatDate(settings.date) && (
             <Typography sx={{ ...body, ...rise(0), color: AMBER, fontWeight: 600, fontSize: { xs: 16, md: 20 } }}>{formatDate(settings.date)}</Typography>
@@ -241,17 +234,17 @@ export default function DinnerDancePage() {
           display: 'grid', columnGap: 7, rowGap: 5, alignItems: 'start',
           gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: coming ? 'minmax(0, 7fr) minmax(0, 5fr)' : 'minmax(0, 1fr)' },
         }}>
-          {coming && <Facts settings={settings} />}
-          {coming && <Box sx={{ gridColumn: { md: 2 }, gridRow: { md: '1 / span 2' }, height: '100%' }}><TicketBox status={status} settings={settings} tickets={tickets} /></Box>}
+          {coming && <Facts party={party} settings={settings} />}
+          {coming && <Box sx={{ gridColumn: { md: 2 }, gridRow: { md: '1 / span 2' }, height: '100%' }}><TicketBox party={party} status={status} settings={settings} tickets={tickets} /></Box>}
           <section>
             <Typography component="h2" sx={sectionTitle}>What to expect</Typography>
             <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 2.5, display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
-              {EXPECT.map(([ExpectIcon, name, text]) => (
+              {party.expect.map(([icon, name, text]) => (
                 <Box component="li" key={name} sx={{
                   ...reveal, p: 2.5, borderRadius: '16px', border: `1px solid ${LINE}`, bgcolor: `${NAVY}cc`,
                   transition: 'border-color 200ms', '&:hover': { borderColor: AMBER },
                 }}>
-                  <ExpectIcon sx={{ color: AMBER, fontSize: 32 }} />
+                  <Box component={ICONS[icon]} sx={{ color: AMBER, fontSize: 32 }} />
                   <Typography component="h3" sx={{ ...itemTitle, mt: 1 }}>{name}</Typography>
                   <Typography sx={paragraph}>{text}</Typography>
                 </Box>
@@ -260,11 +253,11 @@ export default function DinnerDancePage() {
           </section>
         </Box>
 
-        {(dances.length > 0 || olderYears.length > 0) && (
+        {(parties.length > 0 || olderYears.length > 0) && (
           <Box component="section" sx={{ mt: { xs: 7, md: 10 } }}>
             <Typography component="h2" sx={{ ...sectionTitle, fontSize: { xs: 32, md: 44 } }}>Past years</Typography>
-            <PastDances events={dances} />
-            {olderYears.map((older) => <OlderDances key={older.Year} sheetId={older['Sheet ID']} now={now} />)}
+            <PastParties party={party} events={parties} />
+            {olderYears.map((older) => <OlderParties party={party} key={older.Year} sheetId={older['Sheet ID']} now={now} />)}
           </Box>
         )}
       </Container>

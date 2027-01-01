@@ -56,6 +56,7 @@ To take an event down, add `Show: 'no',`.
 | Articles page | Articles |
 | Coding puzzle | No tab: the list in `src/data/codingProblems.js` |
 | Dinner Dance page | Dinner Dance, Dinner Dance Tickets |
+| Iron Ring page | Iron Ring, Iron Ring Tickets |
 | Meet the Team | The team's own Google Sheet, see "Change the team page" above |
 
 These tables are in `src/data/saved.js`. Change a row there and open a pull request: see "How a change goes live" in the [README](../README.md). The tests check that dates can be read, links are valid and pictures exist.
@@ -84,11 +85,11 @@ JavaScript runs in the visitor's browser. The other languages run on two free pu
 
 - **Dates:** `2027-02-12` or `2027-02-12 18:00`, Toronto time, 24-hour clock.
 - **Show:** `yes` to show the row. Anything else hides it from the page, but the code is public, so people can still read it.
-- **Type** (Events): `Announcement` for a notice at the top of the page, which needs no date. `Dinner Dance` adds the event to that page's past years. Otherwise leave it empty.
+- **Type** (Events): `Announcement` for a notice at the top of the page, which needs no date. `Dinner Dance` or `Iron Ring` adds the event to that page's past years. Otherwise leave it empty.
 - **Images:** put the picture in `public/imgs` and write its path, such as `/imgs/event_icons/PingPong.webp`. Shrink them first: about 480 px wide for an event picture, 1600 px for a photo, and always under 300 KB. The club's originals are in Event Photos on the shared drive.
 - **Photos** (Events): pictures of what happened, shown under the summary. Separate several with commas.
 - **Available** (Merch): `yes` shows the Buy button.
-- **Dinner Dance status:** `tba`, `announced`, `on-sale`, `sold-out` or `closed`. The ticket button is grey until the status is `on-sale` and `ticket link` starts with `https:`. Put the start time in `date` (`2027-02-12 20:00`). The homepage banner counts down to that time and goes away after it. After the date, the page thanks people for coming by itself.
+- **Dinner Dance and Iron Ring status:** `tba`, `announced`, `on-sale`, `sold-out` or `closed`. The ticket button is grey until the status is `on-sale` and `ticket link` starts with `https:`. Put the start time in `date` (`2027-02-12 20:00`). The homepage banner counts down to that time and goes away after it. After the date, the page thanks people for coming by itself. On May 1 both pages move to next year by themselves (2T7 becomes 2T8) and stop showing the old date, place, prices and ticket link. They say the date is to be announced until you fill in the new one.
 
 Only post photos of people who agreed to it.
 

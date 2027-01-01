@@ -14,6 +14,9 @@ const groups = [
   { label: 'Dinner Dance', links: [
     { label: 'Dinner Dance', to: '/dinnerdance' },
   ] },
+  { label: 'Iron Ring', links: [
+    { label: 'Iron Ring', to: '/ironring' },
+  ] },
   { label: 'Puzzles', links: [
     { label: 'Puzzles', to: '/puzzles' },
   ] },

@@ -130,6 +130,26 @@ function heldLines(db, slug) {
 
 const torontoDate = (value) => new Date(time(value)).toLocaleDateString('en-CA', { timeZone: 'America/Toronto' });
 
+// A question is a label, with its choices after a colon if it has any: School year: 2T7, 2T8, Guest
+function readQuestion(text) {
+  const [label, choices = ''] = text.split(':');
+  return { label: str(label), choices: choices.split(',').map(str).filter(Boolean) };
+}
+
+// What is wrong with one person's answers, or ''. The site checks the same and says it beside the box.
+function answerProblem(asked, person) {
+  for (const { label, choices, answer } of asked) {
+    if (!answer) return 'Please answer every question.';
+    if (choices.length && !choices.includes(answer)) return `Please choose an answer for ${label}.`;
+    if (choices.includes('Guest') && answer !== 'Guest' && !isUofT(person.email)) return 'Everyone at U of T must use their U of T email.';
+    if (/^age\b/i.test(label)) {
+      if (!/^\d{1,2}$/.test(answer)) return 'Please give each age as a number.';
+      if (/19\+/.test(person.item) && Number(answer) < 19) return 'That ticket is for ages 19 and over.';
+    }
+  }
+  return '';
+}
+
 // How many tickets or items are paid for, in all and today. An order of four counts as four.
 function soldCounts(db, slug, now) {
   const paid = db.Orders.filter((o) => str(o.Sale) === slug && low(o.Status) === 'paid');
@@ -295,11 +315,12 @@ function placeOrder(db, request, now, random) {
   for (const wanted of request.lines) {
     const item = itemsOf(db, info.slug).find((i) => str(i.Name) === wanted.item && str(i.Option) === wanted.option);
     if (!item) return invalid('One of the items is no longer for sale. Please reload the page.');
-    const answers = info.questions.map((q) => [q, str(wanted.answers[q])]);
-    if (answers.some(([, a]) => !a)) return invalid('Please answer every question.');
+    const answers = info.questions.map((q) => ({ ...readQuestion(q), answer: str(wanted.answers[q]) }));
+    const problem = answerProblem(answers, wanted);
+    if (problem) return invalid(problem);
     lines.push({
       Item: str(item.Name), Option: str(item.Option), Price: num(item.Price), Person: wanted.person,
-      Email: wanted.email, Answers: answers.map(([q, a]) => `${q}: ${a}`).join('; '),
+      Email: wanted.email, Answers: answers.map(({ label, answer }) => `${label}: ${answer}`).join('; '),
     });
   }
   if (!hasRoom(db, sale, lines)) return refuse('sold_out', 'Sorry, there are not enough left.');

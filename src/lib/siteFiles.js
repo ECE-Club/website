@@ -1,5 +1,5 @@
 import { isShown, safeLink, settings } from './drive';
-import { formatDate } from './dinnerDance';
+import { formatDate } from './party';
 import { findAnnouncements, formatWhen, splitEvents } from './events';
 
 const slug = (title) => title.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

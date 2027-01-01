@@ -12,7 +12,7 @@ import ContactUs from './pages/ContactUs'
 import Resources from './pages/Resources'
 import Footer from './components/Footer';
 import Events from './pages/Events';
-import DinnerDancePage from './pages/DinnerDancePage';
+import PartyPage from './pages/PartyPage';
 import Articles from './pages/Articles';
 import Merch from './pages/Merch';
 import Puzzles from './pages/Puzzles';
@@ -20,6 +20,7 @@ import TerminalPage from './pages/TerminalPage';
 import Buy from './pages/Buy';
 import Order from './pages/Order';
 import Ticket from './pages/Ticket';
+import { DANCE, IRON_RING } from './lib/parties';
 
 // The header, footer and circuit background of every page except the checkout ones
 function SiteLayout() {
@@ -56,7 +57,8 @@ function Main() {
       <Route path="resources" element={<Resources />} />
       <Route path="eventsandmentorship" element={<Navigate to="/events" replace />} />
       <Route path="events" element={<Events />} />
-      <Route path="dinnerdance" element={<DinnerDancePage />} />
+      <Route path="dinnerdance" element={<PartyPage key="dance" party={DANCE} />} />
+      <Route path="ironring" element={<PartyPage key="ring" party={IRON_RING} />} />
       <Route path="dinnerdance2t3" element={<Navigate to="/dinnerdance" replace />} />
       <Route path="articles" element={<Articles />} />
       <Route path="merch" element={<Merch />} />

@@ -1,15 +1,16 @@
 import '@testing-library/jest-dom';
 import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import DinnerDanceBanner from './DinnerDanceBanner';
+import PartyBanner from './PartyBanner';
 import { useYearContent } from '../hooks/useSiteContent';
 
 jest.mock('../hooks/useSiteContent', () => ({ useYearContent: jest.fn() }));
 
-function renderWith(settings, status = 'ready') {
-  const rows = Object.entries(settings).map(([Name, Value]) => ({ Name, Value }));
-  useYearContent.mockImplementation((tab) => ({ rows: tab === 'Dinner Dance' ? rows : [], status }));
-  return render(<DinnerDanceBanner />, { wrapper: MemoryRouter });
+const toRows = (settings) => Object.entries(settings).map(([Name, Value]) => ({ Name, Value }));
+function renderWith(settings, status = 'ready', ring = {}) {
+  const tabs = { 'Dinner Dance': toRows(settings), 'Iron Ring': toRows(ring) };
+  useYearContent.mockImplementation((tab) => ({ rows: tabs[tab] || [], status }));
+  return render(<PartyBanner />, { wrapper: MemoryRouter });
 }
 
 beforeEach(() => jest.useFakeTimers().setSystemTime(new Date('2027-02-10T23:59:58-05:00')));
@@ -47,4 +48,10 @@ test.each([
 ])('is hidden when %s', (_, settings, status) => {
   const { container } = renderWith(settings, status);
   expect(container).toBeEmptyDOMElement();
+});
+
+test('counts down to the Iron Ring once the dance is over', () => {
+  renderWith({ status: 'on-sale', date: '2027-02-09' }, 'ready', { status: 'tba', date: '2027-03-13' });
+  expect(screen.getByRole('heading')).toHaveTextContent('until ECE Iron Ring After Party 2T7');
+  expect(screen.getByRole('link', { name: 'See tickets' })).toHaveAttribute('href', '/ironring');
 });

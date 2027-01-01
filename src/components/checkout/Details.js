@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Box } from '@mui/material';
-import { detailErrors, filledLines, itemLabel } from '../../lib/checkout';
+import { detailErrors, filledLines, itemLabel, readQuestion, wantsUofT } from '../../lib/checkout';
 import { Button, Column, Field, H1, H2, Notice, Panel, RadioCard, Text } from './ui';
 
 const BUYERS = [
@@ -93,14 +93,17 @@ function Details({ sale, form, update, onBack, onNext }) {
                   hint={index === 0
                     ? 'We filled in the buyer’s name. Change it if this ticket is for someone else.'
                     : 'First and last name, as on their TCard or photo ID.'} />
-                <Field id={`${line.id}-email`} label="Ticket holder’s email" type="email" maxLength={120} value={line.email}
+                <Field id={`${line.id}-email`} label={wantsUofT(sale) ? 'Ticket holder’s U of T email' : 'Ticket holder’s email'}
+                  hint={wantsUofT(sale) ? 'It ends in utoronto.ca. Guests can use any email. We send the ticket here.' : undefined} type="email" maxLength={120} value={line.email}
                   error={errors[`${line.id}-email`]?.message} onChange={(value) => person(line, { email: value })} />
               </>
             )}
-            {sale.questions.map((question, q) => (
-              <Field key={question} id={`${line.id}-answer${q}`} label={question} maxLength={300}
-                value={line.answers[question] || ''} error={errors[`${line.id}-answer${q}`]?.message}
-                onChange={(value) => person(line, { answers: { ...line.answers, [question]: value } })} />
+            {sale.questions.map(readQuestion).map(({ text, label, choices, isAge }, q) => (
+              <Field key={text} id={`${line.id}-answer${q}`} label={label} maxLength={isAge ? 2 : 300}
+                options={choices.length ? choices : undefined} inputMode={isAge ? 'numeric' : undefined}
+                hint={choices.length || isAge ? undefined : 'Write None if you have none.'}
+                value={line.answers[text] || ''} error={errors[`${line.id}-answer${q}`]?.message}
+                onChange={(value) => person(line, { answers: { ...line.answers, [text]: value } })} />
             ))}
           </Panel>
         </React.Fragment>
