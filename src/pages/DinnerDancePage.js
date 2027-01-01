@@ -35,7 +35,7 @@ const greyedOut = { '&.Mui-disabled': { bgcolor: LINE, borderColor: LINE, color:
 
 const TBA = 'To be announced';
 
-const EXPECT = ['Great views', 'Drinks', 'Dancing all night', 'Memories with your ECE friends'];
+const EXPECT = ['Great views', 'Dancing all night', 'Drinks for ages 19+, with a drink ticket', 'Memories with your ECE friends'];
 
 function Section({ title, children }) {
   return (
