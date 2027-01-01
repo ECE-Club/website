@@ -133,7 +133,7 @@ function Facts({ settings }) {
       <Fact icon={CalendarIcon} title={formatDate(settings.date) || 'Date to be announced'} />
       <Fact icon={ClockIcon} title={settings.times || 'Times to be announced'} />
       <Fact icon={PlaceIcon} title={settings.venue || 'Venue to be announced'}>{settings.address}</Fact>
-      <Fact icon={TicketIcon} title="Limited tickets available">Each ticket is for one person, in their own name.</Fact>
+      <Fact icon={TicketIcon} title="Limited tickets available">Each ticket is for one person, in their own name. Guests are welcome and need a ticket too.</Fact>
     </Box>
   );
 }
