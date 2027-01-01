@@ -94,3 +94,17 @@ test('emailText: the key information is bold and large, and only in the HTML', (
   assert.doesNotMatch(`${placed.body}${placed.subject}`, /[\u0001\u0002<]/);
   assert.doesNotMatch(text('paid', { Status: 'paid' }).html, /AMOUNT TO SEND|[\u0001\u0002]/);
 });
+
+test('emailText: ticket and paid-order emails carry the calendar entry, others do not', () => {
+  const sale = { 'Event Starts': new Date('2027-02-13T01:00:00Z') };
+  const order = { Token: 't', Code: '4K7D2R', Kind: 'ticket', Name: 'John Doe', Email: 'john@example.com', Total: 130 };
+  const line = { Token: 'l', Person: 'Pat Roe', Item: 'Ticket' };
+  const mail = (kind, over) => m.emailText({ kind, order, line, sale, saleName: 'Dance', paid: 0, ...over }, 'https://ece.skule.ca', 'ece@skule.ca');
+  const ticket = mail('ticket');
+  assert.match(ticket.ics, /BEGIN:VEVENT/);
+  assert.match(ticket.ics.replace(/\r\n /g, ''), /Ticket for Pat Roe/);
+  assert.match(ticket.html, /Add to Google Calendar/);
+  assert.match(mail('paid').ics, /UID:t@/);
+  assert.equal(mail('placed').ics, '');
+  assert.equal(mail('ticket', { sale: {} }).ics, '');
+});

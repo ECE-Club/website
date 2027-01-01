@@ -36,9 +36,10 @@ function sendEmails(db, now) {
       const left = MailApp.getRemainingDailyQuota();
       if (Date.now() > stop || left < 1) break;
       if (email.kind === 'placed' && left <= KEPT_BACK) continue;
-      const { to, subject, body, html } = emailText(email, properties().getProperty('SITE_URL') || SITE, CLUB_EMAIL);
+      const { to, subject, body, html, ics } = emailText(email, properties().getProperty('SITE_URL') || SITE, CLUB_EMAIL);
       try {
-        MailApp.sendEmail({ to, subject, body, htmlBody: html, name: 'ECE Club' });
+        const attachments = ics ? [Utilities.newBlob(ics, 'text/calendar', 'event.ics')] : [];
+        MailApp.sendEmail({ to, subject, body, htmlBody: html, name: 'ECE Club', attachments });
       } catch (error) {
         // One bad address must not stop the rest.
         console.error(error.stack || error);

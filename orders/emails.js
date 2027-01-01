@@ -4,6 +4,8 @@
 // Tickets and receipts go first, so a flood of new orders cannot use up the day's quota before them.
 if (typeof require !== 'undefined' && typeof LAYOUT === 'undefined') globalThis.LAYOUT = require('./layout.js').LAYOUT;
 
+if (typeof require !== 'undefined' && typeof eventEntry === 'undefined') Object.assign(globalThis, require('./calendar.js'));
+
 const ORDER_OF = ['ticket', 'paid', 'void', 'refunded', 'reminder', 'balance', 'placed'];
 
 const dollarsOf = (value) => `$${Number(value).toFixed(2)}`;
@@ -118,6 +120,17 @@ const dateTile = (starts) => (starts ? `<div style="display:inline-block;text-al
 <div style="font-size:42px;font-weight:bold;line-height:1.1">${inToronto(starts, { day: 'numeric' })}</div>
 <div style="font-size:13px;font-weight:bold;letter-spacing:3px">${inToronto(starts, { month: 'long' }).toUpperCase()}</div></div>` : '');
 
+// For a ticket, or a paid ticket order: the event, with that person's ticket or order in it.
+function calendarFor({ kind, order, line, sale, saleName }, link) {
+  const mine = kind === 'ticket';
+  if (!mine && !(kind === 'paid' && String(order.Kind).toLowerCase() !== 'merch')) return null;
+  return eventEntry({
+    sale, saleName, link, uid: mine ? line.Token : order.Token,
+    title: mine ? `Ticket for ${line.Person}: ${line.Item}${line.Option ? `, ${line.Option}` : ''}` : `Order for ${order.Name}`,
+    lines: [`Order code ${order.Code}`, 'Bring your TCard or photo ID. Open the link for your QR code:'],
+  });
+}
+
 // `body` is the plain text, `html` the same words set in the club's card (layout.js).
 function emailText(email, site, payTo) {
   const [subject, title, paragraphs, button, link] = WORDS[email.kind](Object.assign({ site, payTo }, email));
@@ -131,9 +144,12 @@ function emailText(email, site, payTo) {
     date: dateTile(email.sale && email.sale['Event Starts']),
     rows: rows.map(([name, value]) => `<tr><td style="color:#4a5b7c;width:30%;border-bottom:1px solid #eaf2ff">${name}</td><td style="border-bottom:1px solid #eaf2ff;font-weight:bold${['Date', 'Time', 'Total'].includes(name) ? ';font-size:16px' : ''}">${escapeHtml(value)}</td></tr>`).join(''),
   };
+  const entry = calendarFor(email, link);
+  values.calendar = entry ? `<a href="${escapeHtml(googleLink(entry))}" style="color:#0b4fd6;font-weight:bold">Add to Google Calendar</a><br /><span style="font-size:13px;color:#4a5b7c">Apple or Outlook: open the attached event file.</span>` : '';
   const html = LAYOUT.replace(/\{\{(\w+)\}\}/g, (all, key) => values[key]);
   const details = rows.map((row) => row.join(': ')).join('\n');
-  return { to, subject, html, body: `${title}\n\n${unmarked(paragraphs.join('\n\n'))}\n\n${details}\n\n${button}: ${link}\n\n${help}\n` };
+  const added = entry ? `Add to Google Calendar: ${googleLink(entry)}\n\n` : '';
+  return { to, subject, html, ics: entry ? icsFile(entry, new Date()) : '', body: `${title}\n\n${unmarked(paragraphs.join('\n\n'))}\n\n${details}\n\n${button}: ${link}\n\n${added}${help}\n` };
 }
 
 if (typeof module !== 'undefined') module.exports = { emailsOwed, emailText };

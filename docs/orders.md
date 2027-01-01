@@ -39,6 +39,24 @@ The script emails the buyer when an order is placed, halfway to the deadline if 
 
 The emails show the event date, time and venue from the Sales columns **Event Starts**, **Event Ends** and **Venue**; an empty one is left out. The design is `orders/email/card.mjml` ([MJML](https://mjml.io)); after changing it run `node orders/email/build.js`, then push.
 
+Ticket emails, and the payment email for ticket orders, have an **Add to Google Calendar** link and an `event.ics` file for Apple and Outlook. The entry holds the guest's name, ticket type, order code and ticket link.
+
+## When something goes wrong
+
+Everything is fixed in the Sheet; the script picks it up within a minute or two.
+
+| Case | What to do |
+|---|---|
+| Email not received | Check the address, then clear the line's **Emailed At** (tickets) or the order's **Emails Sent** (everything else). It is sent again |
+| Wrong name or email on a ticket | Edit **Person** or **Email** on the line, then clear **Emailed At** |
+| Ticket link shared or posted | Clear the line's **Token** and **Emailed At**. A new ticket is sent and the old link stops working |
+| Event time or venue changed | Edit **Event Starts**, **Event Ends** or **Venue**, then clear **Emailed At** on that sale's lines. Opening the new event file updates the calendar entry; a Google link adds a second one, so say which to delete |
+| Paid by cash, or the notice was not read | Add a Payments row and tick Ready |
+| Paid with the wrong message or amount | Put the order code in the payment's **Approved Order** |
+| Let someone in again | Clear both **Admitted** and **Used At** |
+| Phone or signal fails at the door | Find the name in the Lines filter view, check ID, tick **Admitted** |
+| Script stopped | Sell, confirm and admit from the Sheet; it catches up when it is back |
+
 ## Daily check, backups and restoring
 
 Each morning the script emails the club address a list of payments that need someone, and the number of seats held and not paid. **No email means the script has stopped:** open its Executions page. It also copies the Sheet into a "backups" folder beside it and keeps 14.

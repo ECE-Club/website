@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const CODE = ['engine.js', 'notices.js', 'layout.js', 'emails.js', 'setup.js', 'sheet.js', 'main.js', 'inbox.js', 'send.js'].map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
+const CODE = ['engine.js', 'notices.js', 'layout.js', 'calendar.js', 'emails.js', 'setup.js', 'sheet.js', 'main.js', 'inbox.js', 'send.js'].map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
 const TOKEN = '11111111-1111-4111-8111-111111111111';
 const ORDER = {
   action: 'order', token: TOKEN, slug: 'dance', buyerType: 'student', name: 'John Doe', email: 'john@example.com', captcha: 'x',
@@ -61,7 +61,7 @@ function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500 } = {}
       },
     } } },
     UrlFetchApp: { fetch: () => ({ getContentText: () => '{"success":true}' }) },
-    Utilities: { getUuid: () => crypto.randomUUID(), newBlob: (bytes) => ({ getDataAsString: () => Buffer.from(bytes).toString() }) },
+    Utilities: { getUuid: () => crypto.randomUUID(), newBlob: (bytes, type, name) => ({ name, getDataAsString: () => Buffer.from(bytes).toString() }) },
     ContentService: { MimeType: {}, createTextOutput: (text) => ({ setMimeType: () => JSON.parse(text) }) },
   };
   // Each run starts with fresh globals, as on Google.
