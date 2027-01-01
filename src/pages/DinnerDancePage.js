@@ -1,17 +1,20 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Box, Button, Typography } from '@mui/material';
+import Card from '../components/Card';
+import Countdown from '../components/Countdown';
 import Page from '../components/Page';
 import ExternalLink from '../components/ExternalLink';
 import Terminal, { Facts } from '../components/Terminal';
 import { TraceItem } from '../components/Trace';
-import { AMBER, CYAN, MUTED, TEXT, itemTitle, mono, paragraph, primaryBtn, sectionTitle, textLink } from '../theme';
+import { AMBER, CYAN, LINE, MUTED, TEXT, itemTitle, mono, paragraph, primaryBtn, sectionTitle, textLink } from '../theme';
 import useContent from '../hooks/useContent';
+import useDinnerDance from '../hooks/useDinnerDance';
 import useEvents from '../hooks/useEvents';
-import { useLinks, useYearContent } from '../hooks/useSiteContent';
-import { isShown, pictures, safeLink, settings as toSettings } from '../lib/drive';
+import { useLinks } from '../hooks/useSiteContent';
+import { pictures, safeLink } from '../lib/drive';
 import { splitEvents } from '../lib/events';
-import { className, dinnerDanceStatus, formatDate } from '../lib/dinnerDance';
+import { className, formatDate } from '../lib/dinnerDance';
 
 function Instagram() {
   const link = safeLink(useLinks().instagram);
@@ -28,15 +31,11 @@ const MESSAGES = {
   over: "That's a wrap. Thanks for coming!",
 };
 
+const greyedOut = { '&.Mui-disabled': { bgcolor: LINE, borderColor: LINE, color: MUTED } };
+
 const TBA = 'To be announced';
 
 const EXPECT = ['A three-course meal', 'Dancing', 'A night out with ECE'];
-
-function useDinnerDance() {
-  const details = useYearContent('Dinner Dance');
-  const prices = useYearContent('Dinner Dance Tickets');
-  return { status: details.status, settings: toSettings(details.rows), tickets: prices.rows };
-}
 
 function Section({ title, children }) {
   return (
@@ -50,7 +49,7 @@ function Section({ title, children }) {
 function Details({ settings }) {
   const date = formatDate(settings.date);
   return (
-    <Terminal path="~/dinner-dance.txt" sx={{ maxWidth: 640, mb: 3 }}>
+    <Terminal path="~/dinner-dance.txt" sx={{ minWidth: 0 }}>
       <Facts rows={[
         ['Date', date ? <Box component="span" sx={{ color: AMBER }}>{date}</Box> : TBA],
         ['Venue', settings.venue || TBA],
@@ -61,15 +60,43 @@ function Details({ settings }) {
   );
 }
 
-function TicketStatus({ status, link }) {
-  if (status === 'on-sale' && link?.startsWith('https:')) {
-    return (
-      <Button href={link} target="_blank" rel="noopener noreferrer" sx={primaryBtn}>
-        Get tickets
-      </Button>
-    );
-  }
-  return <Typography component="div" sx={paragraph}>{MESSAGES[status === 'on-sale' ? 'announced' : status]}</Typography>;
+const NO_TICKETS = [{ Name: 'Dinner Dance ticket', Price: 'Price to be announced' }];
+
+// The button stays grey until the status is on-sale and there is a link to buy from.
+function TicketBox({ status, link, date, tickets }) {
+  const canBuy = status === 'on-sale' && link.startsWith('https:');
+  const shown = status === 'on-sale' && !canBuy ? 'announced' : status;
+  return (
+    <Card component="section" aria-label="Tickets" sx={{ p: { xs: 2.5, md: 3 } }}>
+      <Typography component="h2" sx={sectionTitle}>Get your tickets</Typography>
+      {!['sold-out', 'closed'].includes(shown) && <Typography sx={{ ...paragraph, color: AMBER }}>Limited tickets</Typography>}
+      <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, my: 2, borderTop: `1px solid ${LINE}` }}>
+        {(tickets.length ? tickets : NO_TICKETS).map((ticket) => (
+          <Box component="li" key={ticket.Name} sx={{ py: 1.5, borderBottom: `1px solid ${LINE}`, overflowWrap: 'anywhere' }}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 2 }}>
+              <Typography component="h3" sx={itemTitle}>{ticket.Name}</Typography>
+              <Typography sx={{ ...mono, color: TEXT, fontSize: 16 }}>{ticket.Price}</Typography>
+            </Box>
+            {ticket.Includes && <Typography sx={paragraph}>{ticket.Includes}</Typography>}
+          </Box>
+        ))}
+      </Box>
+      {formatDate(date) && (
+        <>
+          <Typography sx={{ ...paragraph, mb: 0.5 }}>Countdown to the dance</Typography>
+          <Countdown date={date} />
+        </>
+      )}
+      {canBuy
+        ? <Button fullWidth href={link} target="_blank" rel="noopener noreferrer" sx={{ ...primaryBtn, mt: 2 }}>Buy tickets</Button>
+        : (
+          <>
+            <Button fullWidth disabled aria-describedby="ticket-status" sx={{ ...primaryBtn, ...greyedOut, mt: 2 }}>Buy tickets</Button>
+            <Typography component="div" id="ticket-status" sx={{ ...paragraph, mt: 1.5 }}>{MESSAGES[shown]}</Typography>
+          </>
+        )}
+    </Card>
+  );
 }
 
 const danceCards = (events) => events
@@ -106,31 +133,21 @@ export default function DinnerDancePage() {
   const now = new Date();
   const { past, olderYears } = useEvents(now);
   const pastDances = danceCards(past);
-  const { status, settings, tickets } = useDinnerDance();
-  const shownTickets = tickets.filter(isShown);
-  const danceStatus = status === 'ready' ? dinnerDanceStatus(settings, now) : status;
+  const { status, settings, tickets } = useDinnerDance(now);
+  const ready = !['loading', 'failed'].includes(status);
+  const coming = ready && status !== 'over';
   const title = ['ECE Dinner Dance', className(settings.date)].filter(Boolean).join(' ');
 
   return (
     <Page title={title} description="The ECE Club's yearly dinner dance at the University of Toronto: date, venue, tickets and past years.">
-      <TraceItem next={status === 'ready' && danceStatus !== 'over'}>
-        {status === 'ready' && <Details settings={settings} />}
-        <TicketStatus status={danceStatus} link={safeLink(settings['ticket link'])} />
+      <TraceItem next={coming} wide>
+        <Box sx={{ display: 'grid', gap: 3, alignItems: 'start', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' } }}>
+          {ready && <Details settings={settings} />}
+          {coming
+            ? <TicketBox status={status} link={safeLink(settings['ticket link'])} date={settings.date} tickets={tickets} />
+            : <Typography component="div" sx={paragraph}>{MESSAGES[status]}</Typography>}
+        </Box>
       </TraceItem>
-
-      {shownTickets.length > 0 && (
-        <Section title="Tickets">
-          <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 2, display: 'grid', gap: 2 }}>
-            {shownTickets.map((ticket) => (
-              <Box component="li" key={ticket.Name} sx={{ overflowWrap: 'anywhere' }}>
-                <Typography component="h3" sx={itemTitle}>{ticket.Name}</Typography>
-                <Typography sx={{ ...mono, color: TEXT, fontSize: 16 }}>{ticket.Price}</Typography>
-                <Typography sx={paragraph}>{ticket.Includes}</Typography>
-              </Box>
-            ))}
-          </Box>
-        </Section>
-      )}
 
       <Section title="What to expect">
         <Box component="ul" sx={{ ...paragraph, pl: 2.5, m: 0, mt: 1.5, mb: 2 }}>

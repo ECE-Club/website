@@ -23,7 +23,8 @@ function renderWith(settings, tickets = []) {
   render(<DinnerDancePage />, { wrapper: MemoryRouter });
 }
 
-const getTickets = () => screen.queryByRole('link', { name: /get tickets/i });
+const getTickets = () => screen.queryByRole('link', { name: 'Buy tickets' });
+const greyButton = () => screen.queryByRole('button', { name: 'Buy tickets' });
 
 beforeEach(() => {
   jest.useFakeTimers().setSystemTime(new Date('2027-01-15T12:00:00-05:00'));
@@ -58,10 +59,16 @@ test.each([
   ['announced', NOT_ON_SALE],
   ['sold-out', 'Tickets are sold out.'],
   ['closed', 'Ticket sales are closed.'],
-])('shows the %s message without a button', (Status, message) => {
+])('shows the %s message beside a greyed-out button', (Status, message) => {
   renderWith({ Status, Date: '2027-02-12', 'Ticket Link': LINK });
   expect(document.body).toHaveTextContent(message);
   expect(getTickets()).not.toBeInTheDocument();
+  expect(greyButton()).toBeDisabled();
+});
+
+test('says the price is not known yet', () => {
+  renderWith({ Status: 'tba', Date: '2027-02-12' });
+  expect(screen.getByText('Price to be announced')).toBeInTheDocument();
 });
 
 test('links to the tickets when on sale', () => {
@@ -69,7 +76,7 @@ test('links to the tickets when on sale', () => {
   expect(getTickets()).toHaveAttribute('href', LINK);
 });
 
-test.each(['http://example.com/tickets', 'mailto:a@example.com'])('shows no button for the link %s', (link) => {
+test.each(['http://example.com/tickets', 'mailto:a@example.com'])('keeps the button grey for the link %s', (link) => {
   renderWith({ Status: 'on-sale', Date: '2027-02-12', 'Ticket Link': link });
   expect(getTickets()).not.toBeInTheDocument();
   expect(screen.getByText(NOT_ON_SALE)).toBeInTheDocument();
@@ -78,6 +85,7 @@ test.each(['http://example.com/tickets', 'mailto:a@example.com'])('shows no butt
 test('says goodbye once the event is over', () => {
   renderWith({ Status: 'on-sale', Date: '2027-01-14', 'Ticket Link': LINK });
   expect(screen.getByText("That's a wrap. Thanks for coming!")).toBeInTheDocument();
+  expect(greyButton()).not.toBeInTheDocument();
   expect(getTickets()).not.toBeInTheDocument();
 });
 
@@ -86,6 +94,7 @@ test('lists only the ticket types marked to show', () => {
     { Name: 'Shown ticket', Price: 'Shown price', Includes: 'Shown extras', Show: 'Yes' },
     { Name: 'Hidden ticket', Price: '', Includes: '', Show: 'no' },
   ]);
+  expect(screen.queryByText('Price to be announced')).not.toBeInTheDocument();
   expect(screen.getByText('Shown ticket')).toBeInTheDocument();
   expect(screen.getByText('Shown price')).toBeInTheDocument();
   expect(screen.getByText('Shown extras')).toBeInTheDocument();

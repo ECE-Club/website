@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Box, Button, Container, Typography } from '@mui/material';
 import ExternalLink from '../components/ExternalLink';
+import DinnerDanceBanner from '../components/DinnerDanceBanner';
 import NextEvent from '../components/NextEvent';
 import Shell from '../components/Shell';
 import { Facts } from '../components/Terminal';
@@ -38,6 +39,7 @@ function Home() {
 
   return (
     <>
+      <DinnerDanceBanner />
       <Container maxWidth="lg" sx={{
         pt: { xs: 5, md: 9 }, display: 'grid', columnGap: 6, rowGap: 4, alignItems: 'stretch',
         gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 7fr) minmax(0, 6fr)' },
