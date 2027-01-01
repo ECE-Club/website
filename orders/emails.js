@@ -111,7 +111,8 @@ const payBox = ({ kind, order, paid }, payTo) => (['placed', 'reminder', 'balanc
 <div style="font-size:12px;letter-spacing:2px;color:#4a5b7c">AMOUNT TO SEND</div>
 <div style="font-size:36px;font-weight:bold;line-height:1.3">${dollarsOf(order.Total - (paid || 0))}</div>
 <div style="font-size:15px">To <strong style="font-size:18px">${escapeHtml(payTo)}</strong></div>
-<div style="font-size:15px">Message <strong style="font-size:18px">${escapeHtml(`${order.Code} ${order.Name}`)}</strong></div></div>` : '');
+<div style="font-size:15px">Message <strong style="font-size:18px">${escapeHtml(`${order.Code} ${order.Name}`)}</strong></div>
+<div style="font-size:13px;color:#4a5b7c;margin-top:6px">Please send it in one e-transfer.</div></div>` : '');
 
 const dateTile = (starts) => (starts ? `<div style="display:inline-block;text-align:center;border:1px solid #c5d3ea;border-top:5px solid #c39a35;border-radius:10px;padding:8px 24px;margin:6px 0">
 <div style="font-size:42px;font-weight:bold;line-height:1.1">${inToronto(starts, { day: 'numeric' })}</div>
@@ -125,7 +126,8 @@ function emailText(email, site, payTo) {
   const rows = detailRows(email);
   const values = {
     site: escapeHtml(site), title: escapeHtml(title), link: escapeHtml(link), button, payTo: escapeHtml(payTo), code: escapeHtml(email.order.Code),
-    intro: paragraphs.map((p) => `<p style="margin:0 0 10px">${marked(escapeHtml(p))}</p>`).join('') + payBox(email, payTo),
+    // The box says where to send what, so the sentence with the message is left to the plain text.
+    intro: paragraphs.filter((p) => !(payBox(email, payTo) && p.includes(key(`${email.order.Code} ${email.order.Name}`)))).map((p) => `<p style="margin:0 0 10px">${marked(escapeHtml(p))}</p>`).join('') + payBox(email, payTo),
     date: dateTile(email.sale && email.sale['Event Starts']),
     rows: rows.map(([name, value]) => `<tr><td style="color:#4a5b7c;width:30%;border-bottom:1px solid #eaf2ff">${name}</td><td style="border-bottom:1px solid #eaf2ff;font-weight:bold${['Date', 'Time', 'Total'].includes(name) ? ';font-size:16px' : ''}">${escapeHtml(value)}</td></tr>`).join(''),
   };

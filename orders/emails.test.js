@@ -88,7 +88,8 @@ test('emailText: a filled card with the event date and time in Toronto', () => {
 
 test('emailText: the key information is bold and large, and only in the HTML', () => {
   const placed = text('placed');
-  assert.match(placed.html, /<strong style="font-size:17px">\$125\.00<\/strong>/);
+  assert.match(placed.html, /font-size:36px;font-weight:bold;line-height:1.3">\$125\.00</);
+  assert.match(text('paid', { Status: 'paid' }).html, /<strong style="font-size:18px">|font-size:16px">\$125\.00</);
   assert.match(placed.html, /AMOUNT TO SEND/);
   assert.doesNotMatch(`${placed.body}${placed.subject}`, /[\u0001\u0002<]/);
   assert.doesNotMatch(text('paid', { Status: 'paid' }).html, /AMOUNT TO SEND|[\u0001\u0002]/);
