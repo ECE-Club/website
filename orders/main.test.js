@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const CODE = ['engine.js', 'notices.js', 'setup.js', 'sheet.js', 'main.js', 'inbox.js'].map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
+const CODE = ['engine.js', 'notices.js', 'emails.js', 'setup.js', 'sheet.js', 'main.js', 'inbox.js', 'send.js'].map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
 const TOKEN = '11111111-1111-4111-8111-111111111111';
 const ORDER = {
   action: 'order', token: TOKEN, slug: 'dance', buyerType: 'student', name: 'John Doe', email: 'john@example.com', captcha: 'x',
@@ -186,4 +186,29 @@ test('an overdue order is voided once the inbox has been read', () => {
   g.add('Orders', { Code: 'M-001', Name: 'By Hand', Sale: 'dance', Status: 'waiting', Deadline: new Date(Date.now() - 3 * 3600 * 1000), Token: TOKEN.replace(/1/g, '3') });
   g.minute();
   assert.deepEqual(g.rows('Orders').map((o) => o.Status), ['waiting', 'void']);
+});
+
+test('each email goes once, and new-order emails keep back a reserve', () => {
+  const inbox = [];
+  const g = google({ inbox, props: { READ_UP_TO: '1', EMAILS: 'on' } });
+  const { order } = g.post(ORDER);
+  g.minute();
+  assert.deepEqual(g.sent.map((m) => m.to), ['john@example.com']);
+  inbox.push(notice(order.code, order.total, 'REF1'));
+  g.minute();
+  assert.match(g.sent[1].subject, /Your ticket/);
+  assert.match(g.sent[2].subject, /^Paid/);
+  g.minute();
+  assert.equal(g.sent.length, 3);
+  const low = google({ props: { EMAILS: 'on' }, quota: 500 });
+  low.post(ORDER);
+  low.minute();
+  assert.equal(low.sent.length, 0);
+});
+
+test('nothing is sent until emails are switched on', () => {
+  const g = google();
+  g.post(ORDER);
+  g.minute();
+  assert.equal(g.sent.length, 0);
 });

@@ -84,7 +84,7 @@ function HowToPay({ order, onSent }) {
         <Column sx={{ flex: { md: 1 } }}>
           <Box sx={{ display: { xs: 'none', md: 'block' } }}><YourOrder order={order} /></Box>
           <Notice kind="info" title="Save this page">
-            Bookmark it so you can come back to your order. No email is sent yet, so this page is how you get back.
+            Bookmark it so you can come back to your order. We also email you the link to this page.
           </Notice>
         </Column>
       </Box>
@@ -134,7 +134,7 @@ function Paid({ order }) {
         <>
           <H1>{count === 1 ? 'Your ticket' : `Your ${count} tickets`}</H1>
           <Notice kind="warn" title="Each person needs their own ticket at the door">
-            No email is sent yet. Open each ticket, save its picture and give it to the person it is for. Everyone also
+            We email each ticket to its holder. You can also open each one here, save its picture and give it to the person it is for. Everyone also
             needs a TCard or photo ID that matches the name on their ticket.
           </Notice>
           {order.lines.map((line) => (

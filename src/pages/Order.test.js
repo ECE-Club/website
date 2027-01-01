@@ -63,11 +63,11 @@ test('after "I have sent it" says it is looking, and can go back', async () => {
     expect(screen.getByRole('heading', { name: 'Send $250.00 by e-transfer' })).toBeInTheDocument();
 });
 
-test.each(['waiting', 'paid', 'void', 'refunded'])('shows no deadline and promises no email when %s', async (status) => {
+test.each(['waiting', 'paid', 'void', 'refunded'])('shows no deadline when %s', async (status) => {
     order = status === 'paid' ? PAID : { ...ORDER, status };
     open();
     await screen.findByRole('heading', { level: 1 });
-    expect(document.body).not.toHaveTextContent(/\d+ (hours?|days?|minutes?)|deadline|emailed|we will (also )?email|g\.skule/i);
+    expect(document.body).not.toHaveTextContent(/\d+ (hours?|days?|minutes?)|deadline|g\.skule/i);
 });
 
 test('links to each ticket once paid', async () => {
