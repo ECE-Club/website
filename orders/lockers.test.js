@@ -35,9 +35,9 @@ test('the year and the semesters follow the Toronto calendar', () => {
 test('nothing is rented between the two semesters, and it opens again by itself', () => {
   const data = db(lockers(''));
   const view = (day) => e.saleView(data, 'lockers', new Date(`${day}T12:00:00-04:00`)).sale;
-  assert.deepEqual([view('2028-06-15').state, view('2028-06-15').opens], ['early', '2028-09-01T04:00:00.000Z']);
+  assert.deepEqual([view('2028-06-15').state, view('2028-06-15').opens], ['early', '2028-09-03T04:00:00.000Z']);
   assert.equal(rent(data, 1, 'Fall 2028', new Date('2028-06-15T12:00:00-04:00')), 'not_open');
-  assert.deepEqual([view('2028-09-01').state, view('2028-09-01').items[0].option], ['open', 'Fall 2028']);
+  assert.deepEqual([view('2028-09-03').state, view('2028-09-03').items[0].option], ['open', 'Fall 2028']);
 });
 
 test('each semester is rented once, and single semesters share a locker', () => {
@@ -57,7 +57,7 @@ test('a cancelled order gives its locker back, and last year holds nothing', () 
   assert.equal(rent(data, 2, 'Fall 2027'), 'sold_out');
   data.Orders[0].Status = 'void';
   assert.equal(rent(data, 2, YEAR), 'Locker 1');
-  assert.equal(rent(data, 3, 'Fall 2028 and Winter 2029', new Date('2028-09-02T12:00:00-04:00')), 'Locker 1');
+  assert.equal(rent(data, 3, 'Fall 2028 and Winter 2029', new Date('2028-09-04T12:00:00-04:00')), 'Locker 1');
 });
 
 test('fall cannot be rented once January starts', () => {

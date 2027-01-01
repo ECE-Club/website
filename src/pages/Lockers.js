@@ -12,7 +12,7 @@ import { AMBER, CYAN, INK, LINE, MUTED, NAVY, TEXT, body, itemTitle, pageTitle, 
 const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSenDPAjGCOOPy8TbTpx9dK07GfpVOmm2aXSMt0S8NNXw6TiFQ/viewform';
 
 const STEPS = [
-  ['Choose your semesters', 'Fall, Winter or both. Once January starts, only Winter is left. Nothing is rented in summer.'],
+  ['Choose your semesters', 'Fall, Winter or both. Once January starts, only Winter is left. The two semesters run from September 3 to April 28.'],
   ['Pay online', 'Order with your U of T email, UTORid and student number, and pay by e-transfer.'],
   ['Get your locker number', 'We give you a free locker and email its number once your payment arrives.'],
   ['Put your lock on it', 'Bring your own lock. We do not keep the combination or a key.'],
@@ -24,7 +24,7 @@ const RULES = [
   'The club is not responsible for lost or stolen items.',
   'Empty the locker and take your lock off when your rental ends.',
 ];
-const CLOSED = { sold_out: 'Every locker is taken right now. Unpaid orders go back on sale, so check again.', early: 'Lockers are rented for Fall and Winter only. Rentals open again on September 1.' };
+const CLOSED = { sold_out: 'Every locker is taken right now. Unpaid orders go back on sale, so check again.', early: 'Lockers are rented for Fall and Winter only. Rentals open again on September 3.' };
 const big = { ...primaryBtn, fontSize: 18, py: 1.5, mt: 2.5, borderRadius: '10px' };
 
 function Rent() {

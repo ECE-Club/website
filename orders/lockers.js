@@ -12,7 +12,7 @@ function lockerPeriods(now) {
 }
 
 const semestersOf = (option) => String(option).split(' and ');
-const firstDay = (semester) => `${semester.slice(-4)}-${semester.startsWith('Fall') ? '09' : '01'}-01`;
+const firstDay = (semester) => `${semester.slice(-4)}-${semester.startsWith('Fall') ? '09-03' : '01-01'}`;
 // The other semester of the same school year
 const otherSemester = (semester) => (semester.startsWith('Fall') ? `Winter ${Number(semester.slice(-4)) + 1}` : `Fall ${Number(semester.slice(-4)) - 1}`);
 

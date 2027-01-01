@@ -40,7 +40,7 @@ test('points to the form until the sale is set up, and says so when it cannot as
   expect(await screen.findByText(/could not check the lockers/)).toBeInTheDocument();
 });
 
-test.each([['sold_out', /Every locker is taken/], ['paused', /Rentals are paused/], ['early', /open again on September 1/]])('cannot be rented when %s', async (state, words) => {
+test.each([['sold_out', /Every locker is taken/], ['paused', /Rentals are paused/], ['early', /open again on September 3/]])('cannot be rented when %s', async (state, words) => {
   callOrders.mockResolvedValue({ ok: true, sale: { ...SALE, state } });
   open();
   expect(await screen.findByText(words)).toBeInTheDocument();

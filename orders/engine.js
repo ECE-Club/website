@@ -185,14 +185,14 @@ function hasRoom(db, sale, lines) {
 const etransferOff = (sale) => num(sale['E-transfer Discount']) || 0;
 const perOrder = (sale) => low(sale['Discount Per']) === 'order' || (str(sale['Discount Per']) === '' && low(sale.Kind) === 'merch');
 
-// Nothing is sold from April 24 to August 31, unless the sale's own Opens is inside that break.
+// The two semesters run from September 3 to April 28. Nothing is sold between them, unless the sale's own Opens is inside that break.
 // Returns when sales start again, or null outside the break.
 function summerBreak(sale, now) {
   const today = torontoDate(now);
   const year = today.slice(0, 4);
-  const inside = (day) => day >= `${year}-04-24` && day <= `${year}-08-31`;
+  const inside = (day) => day >= `${year}-04-29` && day <= `${year}-09-02`;
   if (!inside(today) || (iso(sale.Opens) && inside(torontoDate(sale.Opens)))) return null;
-  return new Date(`${year}-09-01T04:00:00Z`);
+  return new Date(`${year}-09-03T04:00:00Z`);
 }
 
 function describeSale(db, sale, now) {
