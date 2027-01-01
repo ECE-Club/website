@@ -1,4 +1,4 @@
-import { demand } from './checkout';
+import { demand, detailErrors } from './checkout';
 
 const NOW = new Date('2027-01-20T12:00:00-05:00');
 const sale = (left, over) => ({ kind: 'ticket', state: 'open', opens: '2027-01-17T12:00:00-05:00', capacity: 200, left, sold: 0, soldToday: 0, ...over });
@@ -28,4 +28,22 @@ test('says nothing for merch, a closed sale, or a script that does not count yet
   expect(demand(sale(10, { kind: 'merch' }), NOW)).toEqual([]);
   expect(demand(sale(10, { state: 'closed' }), NOW)).toEqual([]);
   expect(demand({ kind: 'ticket', state: 'open', opens: '', left: 5 }, NOW)).toEqual([]);
+});
+
+test('asks each ticket holder for a year, a U of T email unless a guest, and an age that fits the ticket', () => {
+  const YEAR = 'School year: 2T7, PEY, Guest';
+  const AGE = 'Age on the day';
+  const party = { kind: 'ticket', maxPerOrder: 5, left: null, questions: [YEAR, AGE, 'Dietary restrictions'], items: [{ name: 'Drink (19+)', option: '', price: 1, left: null }] };
+  const errors = (answers, email = 'a.b@mail.utoronto.ca', typed = {}) => detailErrors(party, {
+    buyerType: 'student', name: 'John Doe', email, phone: '4165550142', counts: { 'Drink (19+)|': 1 }, people: { 'Drink (19+)|#0': { answers, ...typed } },
+  });
+  const messages = (...given) => Object.values(errors(...given)).map(({ message }) => message);
+  const good = { [YEAR]: '2T7', [AGE]: '19', 'Dietary restrictions': 'None' };
+  expect(errors(good)).toEqual({});
+  expect(messages({})).toEqual(['Choose one', 'Enter an age', 'Answer this, or write None']);
+  expect(messages({ ...good, [AGE]: '18' })).toEqual([expect.stringContaining('ages 19 and over')]);
+  expect(messages(good, 'a@example.com')).toEqual(['Use your U of T email. It ends in utoronto.ca']);
+  expect(errors({ ...good, [YEAR]: 'Guest' }, 'a@example.com')).toEqual({});
+  expect(errors({ ...good, [YEAR]: 'Guest' }, 'a@example.com', { email: '' })).toEqual({});
+  expect(Object.keys(errors(good, 'a.b@mail.utoronto.ca', { email: '' }))).toEqual(['Drink (19+)|#0-email']);
 });

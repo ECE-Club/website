@@ -162,46 +162,63 @@ test('a ticket takes the buyer name until it is changed', async () => {
     expect(names[1]).toHaveValue('');
 });
 
-test('a guest gives a host and can buy a ticket in the host name', async () => {
+const toMerchDetails = async () => {
+    sale = { ...HOODIE, guests: true };
     open();
-    await toDetails(2);
+    await screen.findByRole('heading', { name: 'Test Hoodie' });
+    press('M');
+    press('Continue to details');
+};
+
+test('a guest buying merch gives a host', async () => {
+    await toMerchDetails();
     expect(screen.queryByLabelText('Host’s full name')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: /^Guest/ }));
-    expect(screen.getByText('You can pay for your host too')).toBeInTheDocument();
     type('Host’s full name', 'Jane Host');
     type('Host’s U of T email', 'jane.host@mail.utoronto.ca');
     type('Full name', 'Maya Chen');
     type('Email', 'maya@example.com');
     type('Phone', '416-555-0196');
-    typeNth('Ticket holder’s full name', 1, 'Jane Host');
-    typeNth('Ticket holder’s email', 1, 'jane.host@mail.utoronto.ca');
-    typeNth('Food allergies', 0, 'None');
-    typeNth('Food allergies', 1, 'Vegetarian');
     press('Continue to payment');
     agree();
     press(PLACE);
     await screen.findByText(/order-token/);
     expect(sent()).toEqual({
-        token: 'uuid-1', slug: 'dance', buyerType: 'guest', name: 'Maya Chen', email: 'maya@example.com',
+        token: 'uuid-1', slug: 'hoodie', buyerType: 'guest', name: 'Maya Chen', email: 'maya@example.com',
         phone: '416-555-0196', hostName: 'Jane Host', hostEmail: 'jane.host@mail.utoronto.ca', discountCode: '', captcha: '',
-        lines: [
-            { item: 'Standard ticket', option: '', person: 'Maya Chen', email: 'maya@example.com', answers: { 'Food allergies': 'None' } },
-            { item: 'Standard ticket', option: '', person: 'Jane Host', email: 'jane.host@mail.utoronto.ca', answers: { 'Food allergies': 'Vegetarian' } },
-        ],
+        lines: [{ item: 'Hoodie', option: 'M', person: 'Maya Chen', email: 'maya@example.com', answers: {} }],
     });
 });
 
-test('staff must give a U of T email', async () => {
-    open();
-    await toDetails();
+test('staff buying merch must give a U of T email', async () => {
+    await toMerchDetails();
     fireEvent.click(screen.getByRole('radio', { name: /^U of T staff/ }));
     type('Full name', 'Priya Nair');
     type('U of T email', 'priya@example.com');
     type('Phone', '416-555-0178');
-    type('Food allergies', 'None');
     press('Continue to payment');
-    expect(screen.getByRole('heading', { name: 'Your details' })).toBeInTheDocument();
-    expect(screen.getAllByText('Use your U of T email. It ends in utoronto.ca').length).toBeGreaterThan(0);
+    expect(screen.getByText('Use your U of T email. It ends in utoronto.ca')).toBeInTheDocument();
+});
+
+test('tickets do not ask who is buying, and a guest can leave the email empty', async () => {
+    const YEAR = 'School year: 2T7, Guest';
+    sale = { ...DANCE, questions: [YEAR] };
+    open();
+    await toDetails(2);
+    expect(screen.queryByText('Who is buying?')).not.toBeInTheDocument();
+    type('Full name', 'John Doe');
+    type('Email', 'john.doe@mail.utoronto.ca');
+    type('Phone', '416-555-0142');
+    typeNth('School year', 0, '2T7');
+    typeNth('School year', 1, 'Guest');
+    expect(screen.getByLabelText('U of T email')).toHaveValue('john.doe@mail.utoronto.ca');
+    expect(screen.getByLabelText('Email (optional)')).toHaveValue('');
+    typeNth('Ticket holder’s full name', 1, 'Maya Chen');
+    press('Continue to payment');
+    agree();
+    press(PLACE);
+    await screen.findByText(/order-token/);
+    expect(sent()).toMatchObject({ buyerType: '', lines: [{ email: 'john.doe@mail.utoronto.ca', answers: { [YEAR]: '2T7' } }, { person: 'Maya Chen', email: '', answers: { [YEAR]: 'Guest' } }] });
 });
 
 test('marks mistakes and keeps what was typed', async () => {

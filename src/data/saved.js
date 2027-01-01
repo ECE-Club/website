@@ -82,6 +82,7 @@ const saved = {
       Description: 'Our graduating ECEs celebrated getting their Iron Rings with food, drinks and their class.',
       Image: '/imgs/events/2026-iron-ring-1.webp',
       Photos: '/imgs/events/2026-iron-ring-1.webp, /imgs/events/2026-iron-ring-2.webp, /imgs/events/2026-iron-ring-3.webp',
+      Type: 'Iron Ring',
     },
     {
       Title: 'ECE Dinner Dance 2T6',
@@ -100,6 +101,7 @@ const saved = {
       Description: 'Our graduating ECEs celebrated getting their Iron Rings with food, drinks and their class.',
       Image: '/imgs/events/2025-iron-ring-1.webp',
       Photos: '/imgs/events/2025-iron-ring-1.webp',
+      Type: 'Iron Ring',
     },
     {
       Title: 'Ping Pong Tournament',
@@ -143,6 +145,7 @@ const saved = {
       Link: 'https://www.instagram.com/p/C30pD-xPWIG/',
       Image: '/imgs/events/2024-iron-ring-1.webp',
       Photos: '/imgs/events/2024-iron-ring-1.webp, /imgs/events/2024-iron-ring-2.webp, /imgs/events/2024-iron-ring-3.webp',
+      Type: 'Iron Ring',
     },
     {
       Title: 'ECE Department Feedback Session',
@@ -202,6 +205,15 @@ const saved = {
     { Name: 'Regular ticket', Price: '$135 (estimate)', Includes: 'Entry to the dance.' },
     { Name: 'Drink ticket', Price: '$145 (estimate)', Includes: 'Entry to the dance, with drinks. Ages 19+ only: bring government photo ID.' },
   ),
+  'Iron Ring': rows('Iron Ring',
+    { Name: 'status', Value: 'tba' },
+    { Name: 'date' },
+    { Name: 'times' },
+    { Name: 'venue' },
+    { Name: 'address' },
+    { Name: 'ticket link' },
+  ),
+  'Iron Ring Tickets': rows('Iron Ring Tickets'),
   Merch: rows('Merch', {
     Name: 'ECE Hoodie',
     Price: '$55.00 CAD',

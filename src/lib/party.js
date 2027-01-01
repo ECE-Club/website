@@ -3,7 +3,13 @@ import { parseDay, torontoDay, torontoTime } from './toronto';
 
 const STATUSES = ['tba', 'announced', 'on-sale', 'sold-out', 'closed'];
 
-export function dinnerDanceStatus(settings, now) {
+// The year of the next party. The parties are in winter, so from May on the site is about next year's.
+export function partyYear(now) {
+  const [year, month] = torontoDay(now).split('-').map(Number);
+  return month >= 5 ? year + 1 : year;
+}
+
+export function partyStatus(settings, now) {
   const date = parseDay(settings.date);
   if (date && torontoDay(now) > date.toISOString().slice(0, 10)) return 'over';
   const status = settings.status?.trim().toLowerCase();
@@ -18,7 +24,7 @@ export function formatDate(value) {
   });
 }
 
-// What is left until the dance starts, or null once it has. Without a time, it starts when the day does in Toronto.
+// What is left until the party starts, or null once it has. Without a time, it starts when the day does in Toronto.
 export function timeLeft(value, now) {
   const date = parseDay(value);
   const start = parseWhen(value)?.at ?? (date && torontoTime(date, 0, 0));
@@ -29,7 +35,9 @@ export function timeLeft(value, now) {
   };
 }
 
-export function className(value) {
-  const year = parseDay(value)?.getUTCFullYear();
+export const yearOf = (value) => parseDay(value)?.getUTCFullYear();
+
+// 2T7 for 2027
+export function className(year) {
   return year ? `${Math.floor((year % 100) / 10)}T${year % 10}` : '';
 }

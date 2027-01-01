@@ -1,8 +1,9 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import DinnerDancePage from './DinnerDancePage';
+import PartyPage from './PartyPage';
 import * as config from '../config';
+import { DANCE, IRON_RING } from '../lib/parties';
 import { callOrders } from '../lib/orders';
 import useContent, { useCurrentYear } from '../hooks/useContent';
 
@@ -22,7 +23,7 @@ function renderWith(settings, tickets = []) {
   const rows = Object.entries(settings).map(([Name, Value]) => ({ Name, Value }));
   useContent.mockImplementation((sheetId, tab) =>
     ({ rows: tab === 'Dinner Dance' ? rows : tickets, status: 'ready' }));
-  render(<DinnerDancePage />, { wrapper: MemoryRouter });
+  render(<PartyPage party={DANCE} />, { wrapper: MemoryRouter });
 }
 
 const getTickets = () => screen.queryByRole('link', { name: 'Buy tickets' });
@@ -39,7 +40,7 @@ afterEach(() => jest.useRealTimers());
 
 test('shows the placeholders when there is no sheet', () => {
   useContent.mockReturnValue({ rows: [], status: 'failed' });
-  render(<DinnerDancePage />, { wrapper: MemoryRouter });
+  render(<PartyPage party={DANCE} />, { wrapper: MemoryRouter });
   expect(screen.getByText('ECE Dinner Dance 2T7')).toBeInTheDocument();
   expect(screen.getAllByText('Friday, February 12, 2027')).toHaveLength(2);
   expect(screen.getByText('Venue to be announced')).toBeInTheDocument();
@@ -53,7 +54,7 @@ test('shows the placeholders when there is no sheet', () => {
 
 test('does not mix placeholders into Drive values', () => {
   renderWith({ Status: 'announced', Venue: 'Test Hall' });
-  expect(screen.getByText('ECE Dinner Dance')).toBeInTheDocument();
+  expect(screen.getByText('ECE Dinner Dance 2T7')).toBeInTheDocument();
   expect(screen.getByText('Test Hall')).toBeInTheDocument();
   expect(screen.queryByText('Friday, February 12, 2027')).not.toBeInTheDocument();
 });
@@ -111,7 +112,7 @@ test.each([
 ])('shows no placeholder facts while the sheet is %s', (status, message) => {
   config.ALL_YEARS_SHEET_ID = 'all';
   useContent.mockReturnValue({ rows: [], status });
-  render(<DinnerDancePage />, { wrapper: MemoryRouter });
+  render(<PartyPage party={DANCE} />, { wrapper: MemoryRouter });
   expect(document.body).toHaveTextContent(message);
   expect(screen.queryByText(/to be announced/)).not.toBeInTheDocument();
   expect(screen.queryByText('ECE Dinner Dance 2T7')).not.toBeInTheDocument();
@@ -152,7 +153,7 @@ test('shows the photos of past dinner dances from this year and older ones on th
   };
   useContent.mockImplementation((sheetId, tab) =>
     ({ rows: (tab === 'Events' && sheets[sheetId]) || [], status: 'ready' }));
-  render(<DinnerDancePage />, { wrapper: MemoryRouter });
+  render(<PartyPage party={DANCE} />, { wrapper: MemoryRouter });
   expect(screen.getByText(/Winter Hall/)).toBeInTheDocument();
   expect(screen.getByText(/Old Hall/)).toBeInTheDocument();
   expect(screen.getAllByText('2T6')).toHaveLength(2);
@@ -164,4 +165,33 @@ test('shows the photos of past dinner dances from this year and older ones on th
 test('reads setting names in any case', () => {
   renderWith({ status: 'on-sale', date: '2027-02-12', 'ticket link': LINK });
   expect(getTickets()).toHaveAttribute('href', LINK);
+});
+
+test('moves to next year by itself in May, without last year\'s details', () => {
+  const last = { Status: 'on-sale', Date: '2027-02-12', Venue: 'Old Hall', 'Ticket Link': LINK };
+  const prices = [{ Name: 'Regular', Price: '$135', Show: 'yes' }];
+  jest.setSystemTime(new Date('2027-04-30T12:00:00-04:00'));
+  renderWith(last, prices);
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('ECE Dinner Dance 2T7');
+  expect(screen.getByText("That's a wrap. Thanks for coming!")).toBeInTheDocument();
+  cleanup();
+  jest.setSystemTime(new Date('2027-05-01T12:00:00-04:00'));
+  renderWith(last, prices);
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('ECE Dinner Dance 2T8');
+  expect(screen.getByText('Usually in February.')).toBeInTheDocument();
+  expect(screen.getByText('Price to be announced')).toBeInTheDocument();
+  expect(screen.queryByText('Old Hall')).not.toBeInTheDocument();
+  expect(greyButton()).toBeDisabled();
+});
+
+test('the Iron Ring page has its own name, month and past years', () => {
+  config.ALL_YEARS_SHEET_ID = 'all';
+  const event = (Start, Location, Type) => ({ Title: 'Party', Start, Location, Type, Show: 'yes' });
+  const events = [event('2026-02-28', 'Ring Pub', 'Iron Ring'), event('2026-02-13', 'Dance Hall', 'Dinner Dance')];
+  useContent.mockImplementation((_, tab) => ({ rows: tab === 'Events' ? events : [], status: 'ready' }));
+  render(<PartyPage party={IRON_RING} />, { wrapper: MemoryRouter });
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('ECE Iron Ring After Party 2T7');
+  expect(screen.getByText('Usually in March.')).toBeInTheDocument();
+  expect(screen.getByText(/Ring Pub/)).toBeInTheDocument();
+  expect(screen.queryByText(/Dance Hall/)).not.toBeInTheDocument();
 });

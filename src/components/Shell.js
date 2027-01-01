@@ -12,7 +12,7 @@ import { siteFiles } from '../lib/siteFiles';
 import { CYAN, MUTED, TEXT, mono } from '../theme';
 
 const PAGES = {
-  home: '/', events: '/events', dinnerdance: '/dinnerdance', puzzles: '/puzzles', resources: '/resources',
+  home: '/', events: '/events', dinnerdance: '/dinnerdance', ironring: '/ironring', puzzles: '/puzzles', resources: '/resources',
   team: '/meettheteam', articles: '/articles', merch: '/merch', contact: '/contactus', terminal: '/terminal',
 };
 

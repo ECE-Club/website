@@ -41,8 +41,32 @@ export function demand({ kind, state, opens, capacity, left, sold = 0, soldToday
 // Where a sale is advertised, to go back to when the time to order runs out
 export const salePage = (sale) => {
   if (sale.type === 'Dinner Dance') return '/dinnerdance';
+  if (sale.type === 'Iron Ring') return '/ironring';
   return sale.kind === 'merch' ? '/merch' : '/events';
 };
+
+// A question is a label, with its choices after a colon if it has any: School year: 2T7, 2T8, Guest
+export function readQuestion(text) {
+  const [label, choices = ''] = text.split(':').map((part) => part.trim());
+  return { text, label, isAge: /^age\b/i.test(label), choices: choices.split(',').map((choice) => choice.trim()).filter(Boolean) };
+}
+// A choice called Guest means everyone else is at U of T, and gives that email.
+export const asksGuest = ({ choices }) => choices.includes('Guest');
+// 'uoft' for a student, 'optional' for a guest, or 'any' when the sale does not ask which they are
+export function emailRule(sale, answers) {
+  const asked = sale.questions.map(readQuestion).find(asksGuest);
+  if (!asked) return 'any';
+  return answers[asked.text] === 'Guest' ? 'optional' : 'uoft';
+}
+
+// Only merch asks who is buying. Each ticket holder says it for themselves.
+export const buyerTypeOf = (sale, form) => (sale.kind === 'merch' ? form.buyerType : '');
+
+function answerError({ choices, isAge }, answer, item) {
+  if (!answer) return choices.length ? 'Choose one' : isAge ? 'Enter an age' : 'Answer this, or write None';
+  if (isAge && !/^\d{1,2}$/.test(answer)) return 'Enter the age as a number';
+  return isAge && /19\+/.test(item.name) && Number(answer) < 19 ? 'This ticket is for ages 19 and over. Go back to choose another' : '';
+}
 
 // What an e-transfer pays, before any discount code
 export function totals(sale, lines) {
@@ -84,41 +108,45 @@ function emailError(value, uoft) {
 export function detailErrors(sale, form) {
   const errors = {};
   const check = (id, name, message) => { if (message) errors[id] = { name, message }; };
-  const required = (id, name, value, message) => check(id, name, value?.trim() ? '' : message);
 
   // first and last, with any middle names between; the script checks the same
   const fullName = (id, name, value = '') => check(id, name,
     value.split(/\s+/).filter((word) => /\p{L}/u.test(word)).length >= 2 ? '' : 'Enter a first and last name');
 
-  if (form.buyerType === 'guest') {
+  const buyerType = buyerTypeOf(sale, form);
+  if (buyerType === 'guest') {
     fullName('hostName', 'host’s name', form.hostName);
     check('hostEmail', 'host’s email', emailError(form.hostEmail, true));
   }
   fullName('name', 'name', form.name);
-  check('email', 'email', emailError(form.email, form.buyerType === 'staff'));
+  check('email', 'email', emailError(form.email, buyerType === 'staff'));
   const digits = form.phone.replace(/\D/g, '').length;
   const phone = form.phone.trim();
   check('phone', 'phone', (digits < 10 || digits > 15 ? 'Enter all 10 digits'
     : !PHONE.test(phone) && 'Use only digits, spaces and ( ) . -, such as 416-555-0142') || '');
 
-  filledLines(sale, form).forEach((line, index) => {
+  const questions = sale.questions.map(readQuestion);
+  filledLines(sale, form).forEach((line) => {
+    const answerTo = ({ text }) => (line.answers[text] || '').trim();
     if (sale.kind === 'ticket') {
       fullName(`${line.id}-person`, 'ticket holder’s name', line.person);
-      check(`${line.id}-email`, 'ticket holder’s email', emailError(line.email));
+      const rule = emailRule(sale, line.answers);
+      if (rule !== 'optional' || line.email.trim()) check(`${line.id}-email`, 'ticket holder’s email', emailError(line.email, rule === 'uoft'));
     }
-    sale.questions.forEach((question, q) => {
-      required(`${line.id}-answer${q}`, question.toLowerCase(), line.answers[question], 'Answer this, or write None');
+    questions.forEach((question, q) => {
+      check(`${line.id}-answer${q}`, question.label.toLowerCase(), answerError(question, answerTo(question), line.item));
     });
   });
   return errors;
 }
 
 export function orderRequest(sale, form, captcha) {
-  const guest = form.buyerType === 'guest';
+  const buyerType = buyerTypeOf(sale, form);
+  const guest = buyerType === 'guest';
   return {
     token: form.token,
     slug: sale.slug,
-    buyerType: form.buyerType,
+    buyerType,
     name: form.name.trim(),
     email: form.email.trim(),
     phone: form.phone.trim(),

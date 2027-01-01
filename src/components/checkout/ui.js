@@ -78,18 +78,21 @@ export const Button = ({ ghost, children, ...props }) => (
 );
 export const ButtonLink = ({ ghost, to, children }) => <Box component={Link} to={to} sx={button(ghost)}>{children}</Box>;
 
-export function Field({ id, label, hint, error, value, onChange, ...props }) {
+// With `options` it is a list to choose from
+export function Field({ id, label, hint, error, value, onChange, options, ...props }) {
   const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined;
   return (
     <Column sx={{ gap: '6px' }}>
       <Box component="label" htmlFor={id} sx={{ fontWeight: 600 }}>{label}</Box>
       {hint && <Box component="span" id={`${id}-hint`} sx={{ fontSize: 15, color: MUTE, lineHeight: 1.4 }}>{hint}</Box>}
-      <Box component="input" id={id} value={value} onChange={(event) => onChange(event.target.value)}
+      <Box component={options ? 'select' : 'input'} id={id} value={value} onChange={(event) => onChange(event.target.value)}
         aria-invalid={error ? true : undefined} aria-describedby={described} {...props}
         sx={{
           font: '400 17px Inter, sans-serif', color: INK, bgcolor: WHITE, height: 50, width: '100%', boxSizing: 'border-box',
           px: '14px', borderRadius: '8px', border: error ? `3px solid ${RED}` : '1.5px solid #6b7c9e',
-        }} />
+        }}>
+        {options && ['', ...options].map((option) => <option key={option} value={option}>{option || 'Choose one'}</option>)}
+      </Box>
       {error && (
         <Box component="span" id={`${id}-error`} sx={{ display: 'flex', gap: '6px', alignItems: 'center', color: RED, fontWeight: 600 }}>
           <Icon kind="stop" color={RED} size={20} />{error}

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Box } from '@mui/material';
 import { AMBER, MUTED, mono } from '../theme';
-import { timeLeft } from '../lib/dinnerDance';
+import { timeLeft } from '../lib/party';
 
 // Counts down to the start of the day, on a Toronto clock.
 export default function Countdown({ date, size = 28 }) {
