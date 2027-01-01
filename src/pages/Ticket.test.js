@@ -12,7 +12,7 @@ jest.mock('qrcode.react', () => ({
 }));
 
 const TICKET = {
-    token: 'line-1', kind: 'ticket', saleName: 'Test Dance', status: 'paid', person: 'Sam Lee',
+    token: 'line-1', kind: 'ticket', saleSlug: 'dance', saleName: 'Test Dance', status: 'paid', person: 'Sam Lee',
     item: 'Standard ticket', option: '', usedAt: '', items: [],
 };
 
@@ -33,7 +33,10 @@ beforeEach(() => {
 });
 
 const open = (hash = '#line-1') => render(<MemoryRouter initialEntries={[`/ticket${hash}`]}><Ticket /></MemoryRouter>);
-const doorPhone = () => localStorage.setItem('doorCode', 'door-code');
+const doorPhone = (event = { slug: 'dance', name: 'Test Dance' }) => {
+    localStorage.setItem('doorCode', 'door-code');
+    if (event) localStorage.setItem('doorEvent', JSON.stringify(event));
+};
 const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
 const LET_IN = 'Name matches: let them in';
 
@@ -102,7 +105,7 @@ test('lets them in when the name matches', async () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: LET_IN }));
     expect(await screen.findByRole('heading', { name: 'Checked in. Let them in.' })).toBeInTheDocument();
-    expect(checkin).toHaveBeenCalledWith({ token: 'line-1', door: 'door-code', scan: expect.any(String) });
+    expect(checkin).toHaveBeenCalledWith({ token: 'line-1', door: 'door-code', scan: expect.any(String), sale: 'dance' });
 });
 
 test('stops when the name does not match, without checking in', async () => {
@@ -165,4 +168,37 @@ test('trying a check-in again sends the same scan', async () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     await screen.findByRole('heading', { name: 'Checked in. Let them in.' });
     expect(checkin.mock.calls[1][0].scan).toBe(checkin.mock.calls[0][0].scan);
+});
+
+test('the first ticket asks staff to confirm the event', async () => {
+    doorPhone(null);
+    open('#line-1');
+    expect(await screen.findByRole('heading', { name: 'Test Dance' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /let them in/ })).not.toBeInTheDocument();
+    press('Yes, check in this event');
+    expect(JSON.parse(localStorage.getItem('doorEvent'))).toEqual({ slug: 'dance', name: 'Test Dance' });
+    press('Name matches: let them in');
+    await screen.findByRole('heading', { name: 'Checked in. Let them in.' });
+    expect(checkin.mock.calls[0][0].sale).toBe('dance');
+});
+
+test('stops a ticket for another event until this phone is switched', async () => {
+    doorPhone({ slug: 'formal', name: 'Winter Formal' });
+    open('#line-1');
+    expect(await screen.findByRole('heading', { name: 'Stop. Wrong event.' })).toBeInTheDocument();
+    expect(screen.getByText('This ticket is for Test Dance.')).toBeInTheDocument();
+    expect(screen.getByText('Winter Formal')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /let them in/ })).not.toBeInTheDocument();
+    press('Switch this phone to Test Dance');
+    expect(screen.getByRole('button', { name: /let them in/ })).toBeInTheDocument();
+    expect(checkin).not.toHaveBeenCalled();
+});
+
+test('stops when the script says the ticket is for another event', async () => {
+    doorPhone();
+    checkin.mockResolvedValue({ ok: false, reason: 'other_sale', message: 'This ticket is for Iron Ring.' });
+    open('#line-1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Name matches: let them in' }));
+    expect(await screen.findByRole('heading', { name: 'Stop. Wrong event.' })).toBeInTheDocument();
+    expect(screen.getByText('This ticket is for Iron Ring.')).toBeInTheDocument();
 });

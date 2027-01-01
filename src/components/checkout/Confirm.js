@@ -7,7 +7,8 @@ import { CAPTCHA_SITE_KEY, PAY_EMAIL } from '../../config';
 import { BLUE, Button, Field, H1, H2, Notice, Panel, RadioCard, Text } from './ui';
 
 // `onPlace(captcha)` sends the order. `problem` is why the last try failed.
-function Confirm({ sale, form, update, sending, problem, onPlace, onBack }) {
+// `onOpenFirst` is given when an earlier try was saved after all, without the latest changes.
+function Confirm({ sale, form, update, sending, problem, onPlace, onBack, onOpenFirst }) {
   const [captcha, setCaptcha] = useState('');
   const [boxNumber, setBoxNumber] = useState(0);
   const [unticked, setUnticked] = useState(false);
@@ -66,6 +67,14 @@ function Confirm({ sale, form, update, sending, problem, onPlace, onBack }) {
       {unticked && !blocked && <Notice kind="stop" title="Complete the security check first." />}
       {problem && <Notice kind="stop" title={problem} />}
       {sending && <Placing />}
+      {onOpenFirst && (
+        <>
+          <Notice kind="stop" title="Your first order was saved">
+            It does not have the changes you made since. Open it, or order again with the changes. Pay for only one of them.
+          </Notice>
+          <Button disabled={sending} onClick={onOpenFirst}>Open the first order</Button>
+        </>
+      )}
       {blocked ? (
         <>
           <Notice kind="stop" title="The security check did not load, so you cannot order yet">
@@ -75,8 +84,8 @@ function Confirm({ sale, form, update, sending, problem, onPlace, onBack }) {
           <Button onClick={() => window.location.reload()}>Reload the page</Button>
         </>
       ) : (
-        <Button disabled={sending || (!free && !form.agreed)} onClick={place}>
-          {free ? 'Place order' : 'Place order and see how to pay'}
+        <Button ghost={Boolean(onOpenFirst)} disabled={sending || (!free && !form.agreed)} onClick={place}>
+          {onOpenFirst ? 'Place the changed one as a new order' : free ? 'Place order' : 'Place order and see how to pay'}
         </Button>
       )}
       <Button ghost disabled={sending} onClick={onBack}>Back</Button>

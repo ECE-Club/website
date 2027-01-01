@@ -87,4 +87,4 @@ Also turn on two-step sign-in for the club account, keep the number of people wh
 
 ## Scanning at the door
 
-On each door phone open `ece.skule.ca/ticket#door`, enter the door code once, and tap **Scan tickets**. Allow the camera. After each person tap **Scan next ticket**. Nothing is installed and no server is involved, but the phone needs signal to check a ticket. If the camera will not start, the phone's own camera app opens the same check-in. With no signal, use the Sheet (Door tab and the Lines filter view).
+On each door phone open `ece.skule.ca/ticket#door`, enter the door code once, and tap **Scan tickets**. Allow the camera. The first ticket asks whether its event is the one you are checking in; after that the phone stops tickets for any other event. After each person tap **Scan next ticket**. Nothing is installed and no server is involved, but the phone needs signal to check a ticket. If the camera will not start, the phone's own camera app opens the same check-in. With no signal, use the Sheet (Door tab and the Lines filter view).

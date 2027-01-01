@@ -113,3 +113,6 @@ export function orderRequest(sale, form, captcha) {
     })),
   };
 }
+
+// The script refuses anything over 8192 bytes without saying why
+export const tooLong = (request) => new Blob([JSON.stringify({ ...request, action: 'order' })]).size > 8000;

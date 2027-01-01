@@ -287,6 +287,7 @@ test('after 6 retries it says so and keeps the token', async () => {
     agree();
     jest.useFakeTimers();
     sendOrder.mockResolvedValue({ ok: false, reason: 'busy', message: 'We could not reach the ticket system.' });
+    view.mockResolvedValue({ ok: false, reason: 'not_found' });
     await act(async () => { press(PLACE); });
     for (let i = 0; i < 6; i += 1) await act(async () => { jest.advanceTimersByTime(4000); }); // eslint-disable-line no-await-in-loop
     expect(sendOrder).toHaveBeenCalledTimes(7);
@@ -319,6 +320,7 @@ test('two taps make one order', async () => {
 
 test('a refresh keeps the token and the typed details', async () => {
     sendOrder.mockReturnValue(new Promise(() => {}));
+    view.mockResolvedValue({ ok: false, reason: 'not_found' }); // the first try never arrived
     const first = open();
     await toPayment();
     agree();
@@ -444,4 +446,78 @@ test('says why when everything picked sells out while ordering', async () => {
     press('More Early bird');
     expect(screen.getByRole('heading', { name: 'Get your tickets' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+const LOST = { ok: false, reason: 'busy', message: 'We could not reach the ticket system.' };
+const SAVED = { ok: true, order: ORDER };
+const NONE = { ok: false, reason: 'not_found', message: 'We could not find that.' };
+
+// Runs through every retry's pause
+const settle = async () => {
+    for (let i = 0; i < 20; i += 1) await act(async () => { jest.advanceTimersByTime(4000); }); // eslint-disable-line no-await-in-loop
+};
+
+async function placeAndLose() {
+    open();
+    await toPayment();
+    agree();
+    jest.useFakeTimers();
+    press(PLACE);
+    await settle();
+}
+
+test('opens the order that was saved when only the reply was lost', async () => {
+    sendOrder.mockResolvedValue(LOST);
+    await placeAndLose();
+    expect(where()).toBe('/order#order-token');
+});
+
+test('looks for the order before sending it again', async () => {
+    sendOrder.mockResolvedValue(LOST);
+    view.mockResolvedValue(LOST);
+    await placeAndLose();
+    const tries = sendOrder.mock.calls.length;
+    press(PLACE);
+    await settle();
+    expect(sendOrder).toHaveBeenCalledTimes(tries);
+    view.mockResolvedValue(SAVED);
+    press(PLACE);
+    await settle();
+    expect(sendOrder).toHaveBeenCalledTimes(tries);
+    expect(where()).toBe('/order#order-token');
+});
+
+test('says the first order was saved when it was changed since, and can place a new one', async () => {
+    sendOrder.mockResolvedValue(LOST);
+    view.mockResolvedValue(NONE);
+    await placeAndLose();
+    view.mockResolvedValue(SAVED);
+    sendOrder.mockResolvedValue({ ok: true, order: { ...ORDER, token: 'second' } });
+    press('Change details');
+    type('Phone', '416-555-0000');
+    press('Continue to payment');
+    const tries = sendOrder.mock.calls.length;
+    press(PLACE);
+    await settle();
+    expect(screen.getByText('Your first order was saved')).toBeInTheDocument();
+    expect(button('Open the first order')).toBeEnabled();
+    expect(sendOrder).toHaveBeenCalledTimes(tries);
+    press('Place the changed one as a new order');
+    await settle();
+    expect(sent(tries).token).not.toBe(sent(0).token);
+    expect(sent(tries).phone).toBe('416-555-0000');
+    expect(where()).toBe('/order#second');
+});
+
+test('asks for shorter answers instead of sending too much', async () => {
+    sale = { ...DANCE, questions: Array.from({ length: 30 }, (_, n) => `Question ${n}`) };
+    open();
+    await toDetails();
+    fillBuyer();
+    sale.questions.forEach((question) => type(question, 'é'.repeat(150)));
+    press('Continue to payment');
+    agree();
+    press(PLACE);
+    expect(await screen.findByText(/too long to send/)).toBeInTheDocument();
+    expect(sendOrder).not.toHaveBeenCalled();
 });

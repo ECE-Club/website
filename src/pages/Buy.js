@@ -5,7 +5,7 @@ import Details from '../components/checkout/Details';
 import Confirm from '../components/checkout/Confirm';
 import useAnswer, { keepAnswer } from '../components/checkout/useAnswer';
 import { Button, ButtonLink, H1, Notice, Screen, Steps, Text, Waiting } from '../components/checkout/ui';
-import { chosenLines, orderRequest } from '../lib/checkout';
+import { chosenLines, orderRequest, tooLong } from '../lib/checkout';
 import callWithRetry from '../lib/retry';
 
 const TITLE = 'Tickets and merch';
@@ -14,7 +14,7 @@ const storageKey = (slug) => `checkout:${slug}`;
 // The token is made when checkout opens. With the typed details it survives a refresh,
 // so sending again gets the same order back.
 const fresh = () => ({
-  token: window.crypto.randomUUID(), placed: '', step: 0, counts: {}, buyerType: 'student', name: '', email: '', phone: '',
+  token: window.crypto.randomUUID(), placed: '', sent: '', step: 0, counts: {}, buyerType: 'student', name: '', email: '', phone: '',
   hostName: '', hostEmail: '', discountCode: '', agreed: false, people: {},
 });
 
@@ -32,6 +32,11 @@ function useSavedForm(slug) {
   const startOver = useCallback(() => replace(fresh()), [replace]);
   return [form, update, startOver];
 }
+
+// What was sent, to tell later whether the order the script holds is still the one on screen
+const sentAs = (request) => JSON.stringify({ ...request, captcha: '' });
+// The order may or may not have been saved
+const unclear = (answer) => !answer.ok && ['busy', 'error'].includes(answer.reason);
 
 function closedHeading(sale) {
   if (sale.state === 'sold_out') return `${sale.name} is sold out`;
@@ -70,6 +75,7 @@ function Checkout({ sale, form, update, reload }) {
   const navigate = useNavigate();
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState('');
+  const [first, setFirst] = useState(null);
   const busy = useRef(false);
   const alive = useRef(true);
   // nothing chosen, perhaps because it has since sold out: back to the start
@@ -81,21 +87,55 @@ function Checkout({ sale, form, update, reload }) {
   }, []);
   useEffect(() => { window.scrollTo(0, 0); }, [step]);
 
+  const open = (answer) => {
+    update({ placed: answer.order.token, sent: '' });
+    keepAnswer('view', answer.order.token, answer);
+    navigate(`/order#${answer.order.token}`);
+  };
+
+  // After a lost reply the order is looked up before anything is sent again
+  const send = async (request, earlier) => {
+    const look = () => callWithRetry('view', { token: request.token });
+    if (earlier) {
+      const found = await look();
+      if (found.ok) return earlier === sentAs(request) ? found : { ...found, changed: true };
+      if (found.reason !== 'not_found') return found;
+    }
+    update({ sent: sentAs(request) });
+    const answer = await callWithRetry('order', request);
+    if (!unclear(answer)) return answer;
+    const found = await look();
+    return found.ok ? found : answer;
+  };
+
   const place = async (captcha) => {
     if (busy.current) return; // a second tap before the button greys out
+    // `first` is an order already saved: what is on screen now goes as a second one
+    const request = orderRequest(sale, first ? { ...form, token: window.crypto.randomUUID() } : form, captcha);
+    if (tooLong(request)) {
+      setProblem('Your answers are too long to send. Make them shorter and try again.');
+      return;
+    }
     busy.current = true;
     setSending(true);
     setProblem('');
-    const answer = await callWithRetry('order', orderRequest(sale, form, captcha));
+    if (first) {
+      update({ token: request.token, sent: '' });
+      setFirst(null);
+    }
+    const answer = await send(request, first ? '' : form.sent);
     busy.current = false;
     if (!alive.current) return;
     setSending(false);
-    if (answer.ok) {
-      update({ placed: answer.order.token });
-      keepAnswer('view', answer.order.token, answer);
-      navigate(`/order#${answer.order.token}`);
+    if (answer.changed) {
+      setFirst(answer);
       return;
     }
+    if (answer.ok) {
+      open(answer);
+      return;
+    }
+    if (!unclear(answer)) update({ sent: '' });
     setProblem(answer.message || 'Something went wrong. Please try again.');
     if (['sold_out', 'limit', 'not_open'].includes(answer.reason)) reload();
   };
@@ -112,7 +152,7 @@ function Checkout({ sale, form, update, reload }) {
       {step === 1 && <Details sale={sale} form={form} update={update} onBack={() => update({ step: 0 })} onNext={() => update({ step: 2 })} />}
       {step === 2 && (
         <Confirm sale={sale} form={form} update={update} sending={sending} problem={problem} onPlace={place}
-          onBack={() => update({ step: 1 })} />
+          onBack={() => update({ step: 1 })} onOpenFirst={first && (() => open(first))} />
       )}
     </>
   );
