@@ -102,13 +102,13 @@ export function Field({ id, label, hint, error, value, onChange, options, ...pro
   );
 }
 
-export function RadioCard({ name, checked, onChange, title, aside, children }) {
+export function RadioCard({ name, checked, onChange, title, aside, disabled, children }) {
   return (
     <Box component="label" sx={{
       display: 'flex', gap: '12px', p: 2, borderRadius: '10px', cursor: 'pointer',
       border: checked ? `3px solid ${BLUE}` : `1.5px solid ${LINE}`, bgcolor: checked ? PALE : WHITE,
     }}>
-      <Box component="input" type="radio" name={name} checked={checked} onChange={onChange}
+      <Box component="input" type="radio" name={name} checked={checked} disabled={disabled} onChange={onChange}
         sx={{ width: 22, height: 22, m: '2px 0 0', accentColor: BLUE, flex: 'none' }} />
       <Column sx={{ flex: 1, gap: '4px' }}>
         <Row label={title} value={aside} sx={{ fontSize: 18, fontWeight: 700 }} />
@@ -119,7 +119,7 @@ export function RadioCard({ name, checked, onChange, title, aside, children }) {
 }
 
 export function Steps({ current, kind }) {
-  const names = ['Choose', 'Details', 'Pay', kind === 'merch' ? 'Pick up' : 'Tickets'];
+  const names = ['Choose', 'Details', 'Pay', { merch: 'Pick up', locker: 'Locker' }[kind] || 'Tickets'];
   return (
     <Box component="ol" sx={{ display: 'flex', gap: '6px', m: 0, p: 0, listStyle: 'none' }}>
       {names.map((name, index) => (

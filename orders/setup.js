@@ -7,8 +7,9 @@ const HEADINGS = {
   Items: 'Sale, Name, Option, Price, Limit, Show',
   Orders: 'Token, Code, Type, Sale, Kind, Buyer Type, Name, Email, Phone, Host Name, Host Email, Discount Code, Total, Card Total, Status, Created, Deadline, Paid At, Paid Reference, Collected At, Card Session, Emails Sent, Note',
   Lines: 'Token, Order, Item, Option, Price, Person, Email, Answers, Admitted, Used At, Emailed At, Sale, Status',
-  Payments: 'Ready, Reference, Method, Amount, Sender, Message, Received, Approved Order, Result, Order Code, Note',
+  Payments: 'Ready, Reference, Method, Amount, Sender, Message, Received, Approved Order, Result, Order Code, Note, Sale',
   Discounts: 'Code, Sale, Item, Off, Limit, Expires',
+  Lockers: 'Number, Blocked Until, Note, Rented By',
 };
 // Plain text, so codes, phone numbers and references keep their zeros and nothing runs as a formula.
 const TEXT_COLUMNS = {
@@ -26,14 +27,15 @@ const DATE_COLUMNS = {
   Lines: ['Used At', 'Emailed At'],
   Payments: ['Received'],
   Discounts: ['Expires'],
+  Lockers: ['Blocked Until'],
 };
 const DROPDOWNS = {
   Sales: {
-    Kind: ['ticket', 'merch'], Status: ['draft', 'open', 'paused'], 'Discount Per': ['item', 'order'],
+    Kind: ['ticket', 'merch', 'locker'], Status: ['draft', 'open', 'paused'], 'Discount Per': ['item', 'order'],
     Card: ['yes'], Guests: ['yes'],
   },
   Items: { Show: ['yes', 'no'] },
-  Orders: { Kind: ['ticket', 'merch'], 'Buyer Type': ['student', 'staff', 'guest'], Status: ['waiting', 'paid', 'void', 'refunded'] },
+  Orders: { Kind: ['ticket', 'merch', 'locker'], 'Buyer Type': ['student', 'staff', 'guest'], Status: ['waiting', 'paid', 'void', 'refunded'] },
   Payments: { Method: ['e-transfer', 'cash', 'sponsor', 'card'] },
 };
 const CHECKBOXES = { Lines: 'Admitted', Payments: 'Ready' };
@@ -47,14 +49,20 @@ function setup() {
   const book = openBook();
   book.setSpreadsheetTimeZone('America/Toronto');
   Object.keys(HEADINGS).forEach((tab) => setupTab(book, tab));
+  console.log('Tabs are ready. Writing formulas and colours.');
   const sheet = (tab) => book.getSheetByName(tab);
   // Column letters come from the headings as they are now, in case someone moved a column.
   const letter = (tab, heading) => String.fromCharCode(64 + columnOf(sheet(tab), heading));
 
   const types = SpreadsheetApp.newDataValidation().requireValueInRange(sheet('Types').getRange('A2:A'), true);
   below(sheet('Sales'), 'Type').setDataValidation(types.build());
-  lookupFormulas(sheet('Lines'), letter);
-  protectLookups(sheet('Lines'));
+  lookupFormulas(sheet('Lines'), 'Order', ['Sale', 'Status'], letter);
+  lookupFormulas(sheet('Payments'), 'Order Code', ['Sale'], letter);
+  lockerNames(sheet('Lockers'), letter);
+  summaryTab(book, letter);
+  protectLookups(sheet('Lines'), ['Sale', 'Status']);
+  protectLookups(sheet('Payments'), ['Sale']);
+  protectLookups(sheet('Lockers'), ['Rented By']);
   redRows(sheet('Orders'), `=AND($${letter('Orders', 'Status')}2="waiting",$${letter('Orders', 'Deadline')}2<>"",$${letter('Orders', 'Deadline')}2<NOW())`);
   redRows(sheet('Payments'), `=LEFT($${letter('Payments', 'Result')}2,7)="flagged"`);
   redRows(sheet('Lines'), `=AND($${letter('Lines', 'Admitted')}2=FALSE,$${letter('Lines', 'Used At')}2<>"")`);
@@ -70,11 +78,10 @@ function setupTab(book, tab) {
   const sheet = book.getSheetByName(tab) || book.insertSheet(tab);
   const headings = HEADINGS[tab].split(', ');
   if (sheet.getLastRow() === 0) sheet.getRange(1, 1, 1, headings.length).setValues([headings]).setFontWeight('bold');
-  headings.forEach((heading) => {
-    // Lines is left to fail: its formula columns must stay last.
-    if (tab !== 'Lines') addHeading(sheet, heading);
-    columnOf(sheet, heading);
-  });
+  // Lines is left to fail: its formula columns must stay last.
+  if (tab !== 'Lines') headings.forEach((heading) => addHeading(sheet, heading));
+  delete headingsOf[tab];
+  headings.forEach((heading) => columnOf(sheet, heading));
   sheet.setFrozenRows(1);
   const spare = ROWS - sheet.getMaxRows();
   if (spare > 0) sheet.insertRowsAfter(sheet.getMaxRows(), spare);
@@ -99,31 +106,70 @@ function addHeading(sheet, heading) {
   sheet.getRange(1, last + 1).setValue(heading).setFontWeight('bold');
 }
 
+// Each tab's headings, read once in a run: a read after a write waits for every formula to be worked out again.
+const headingsOf = {};
+
 function columnOf(sheet, heading) {
-  const column = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].indexOf(heading) + 1;
-  if (!column) throw new Error(`Tab ${sheet.getName()} has no column ${heading}`);
+  const tab = sheet.getName();
+  headingsOf[tab] = headingsOf[tab] || sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const column = headingsOf[tab].indexOf(heading) + 1;
+  if (!column) throw new Error(`Tab ${tab} has no column ${heading}`);
   return column;
 }
 
 // A column without its heading.
 const below = (sheet, heading) => sheet.getRange(2, columnOf(sheet, heading), sheet.getMaxRows() - 1, 1);
 
-// Lines shows each order's sale and status, so people can filter. The script never writes these.
-function lookupFormulas(lines, letter) {
-  const order = `${letter('Lines', 'Order')}2:${letter('Lines', 'Order')}`;
+// Lines and Payments show each order's sale, so people can filter. The script never writes these.
+function lookupFormulas(page, key, headings, letter) {
+  const order = `${letter(page.getName(), key)}2:${letter(page.getName(), key)}`;
   const orders = (heading) => `Orders!${letter('Orders', heading)}2:${letter('Orders', heading)}`;
-  ['Sale', 'Status'].forEach((heading) => {
-    lines.getRange(1, columnOf(lines, heading)).setFormula(
+  headings.forEach((heading) => {
+    page.getRange(1, columnOf(page, heading)).setFormula(
       `={"${heading}";ARRAYFORMULA(IF(${order}="","",IFERROR(VLOOKUP(${order},{${orders('Code')},${orders(heading)}},2,FALSE),"")))}`,
     );
   });
 }
 
+// Who has each locker, and for when. Waiting orders are marked.
+function lockerNames(lockers, letter) {
+  const lines = (heading) => `Lines!${letter('Lines', heading)}$2:${letter('Lines', heading)}`;
+  const who = `${lines('Person')}&" ("&${lines('Option')}&IF(${lines('Status')}="waiting",", not paid","")&")"`;
+  const theirs = `FILTER(${who},${lines('Item')}="Locker "&n,(${lines('Status')}="paid")+(${lines('Status')}="waiting"))`;
+  const number = letter('Lockers', 'Number');
+  lockers.getRange(1, columnOf(lockers, 'Rented By'))
+    .setFormula(`={"Rented By";MAP(${number}2:${number},LAMBDA(n,IF(n="","",IFERROR(TEXTJOIN("; ",TRUE,${theirs}),""))))}`);
+}
+
+// One row for each sale of any kind: tickets, merch and lockers. Formulas only.
+function summaryTab(book, letter) {
+  const page = book.getSheetByName('Summary') || book.insertSheet('Summary');
+  const all = (tab, heading) => `${tab}!${letter(tab, heading)}$2:${letter(tab, heading)}`;
+  const count = (status) => `COUNTIFS(${all('Lines', 'Sale')},s,${all('Lines', 'Status')},"${status}")`;
+  const money = (total, card) => `SUMIFS(${all('Orders', total)},${all('Orders', 'Sale')},s,${all('Orders', 'Status')},"paid",${all('Orders', 'Paid Reference')},"${card}pi_*")`;
+  const capacity = `INDEX(${all('Sales', 'Capacity')},MATCH(s,${all('Sales', 'Slug')},0))`;
+  const kind = `INDEX(${all('Sales', 'Kind')},MATCH(s,${all('Sales', 'Slug')},0))`;
+  const columns = {
+    Paid: count('paid'),
+    'Held, not paid': count('waiting'),
+    Money: `${money('Total', '<>')}+${money('Card Total', '')}`,
+    'To collect': `IF(${kind}="merch",COUNTIFS(${all('Orders', 'Sale')},s,${all('Orders', 'Status')},"paid",${all('Orders', 'Collected At')},""),"")`,
+    Left: `IF(${kind}="locker","see Lockers",IF(${capacity}="","no limit",${capacity}-${count('paid')}-${count('waiting')}))`,
+  };
+  const sales = ['Slug', 'Type', 'Kind', 'Status'];
+  page.getRange('A1').setFormula(`={"Sale","Type","Kind","Status";FILTER({${sales.map((h) => all('Sales', h)).join(',')}},${all('Sales', 'Slug')}<>"")}`);
+  Object.entries(columns).forEach(([heading, formula], i) => {
+    page.getRange(1, sales.length + 1 + i).setFormula(`={"${heading}";MAP($A$2:$A,LAMBDA(s,IF(s="","",${formula})))}`);
+  });
+  page.getRange('1:1').setFontWeight('bold');
+  page.setFrozenRows(1);
+}
+
 // Typing in a formula column breaks it for every row, so Sheets asks first. Replaces only our own protection.
-function protectLookups(lines) {
+function protectLookups(lines, headings) {
   const ours = 'Filled by a formula';
   lines.getProtections(SpreadsheetApp.ProtectionType.RANGE).filter((p) => p.getDescription() === ours).forEach((p) => p.remove());
-  ['Sale', 'Status'].forEach((heading) => {
+  headings.forEach((heading) => {
     const column = String.fromCharCode(64 + columnOf(lines, heading));
     lines.getRange(`${column}:${column}`).protect().setDescription(ours).setWarningOnly(true);
   });
@@ -154,11 +200,14 @@ function colourRows(sheet, letter) {
   const names = sheet('Types').getRange('A2:A').getValues();
   // A rule cannot name another tab directly, so Lines looks its sale's type up through INDIRECT.
   const column = (heading) => `INDIRECT("Sales!${letter('Sales', heading)}:${letter('Sales', heading)}")`;
+  const bySale = (tab) => `IFERROR(INDEX(${column('Type')},MATCH($${letter(tab, 'Sale')}2,${column('Slug')},0)),"")`;
   const cells = {
     Types: '$A2',
     Sales: `$${letter('Sales', 'Type')}2`,
     Orders: `$${letter('Orders', 'Type')}2`,
-    Lines: `IFERROR(INDEX(${column('Type')},MATCH($${letter('Lines', 'Sale')}2,${column('Slug')},0)),"")`,
+    Lines: bySale('Lines'),
+    Payments: bySale('Payments'),
+    Summary: '$B2',
   };
   Object.entries(cells).forEach(([tab, cell]) => {
     const page = sheet(tab);

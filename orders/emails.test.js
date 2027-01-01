@@ -105,7 +105,7 @@ test('emailText: a ticket goes to its holder, or to the buyer without an email, 
 });
 
 test('emailText: a filled card with the event date and time in Toronto', () => {
-  const email = { kind: 'paid', order: { Token: 't', Code: '4K7D2R', Kind: 'ticket', Name: 'John Doe', Email: 'john@example.com', Total: 130 }, saleName: 'Dinner Dance',
+  const email = { kind: 'paid', lines: [], order: { Token: 't', Code: '4K7D2R', Kind: 'ticket', Name: 'John Doe', Email: 'john@example.com', Total: 130 }, saleName: 'Dinner Dance',
     sale: { 'Event Starts': new Date('2027-02-13T01:00:00Z'), 'Event Ends': new Date('2027-02-13T05:00:00Z'), Venue: '' } };
   const { html, body } = m.emailText(email, 'https://ece.skule.ca', 'ece@skule.ca');
   assert.doesNotMatch(html, /\{\{/);
@@ -127,7 +127,7 @@ test('emailText: ticket and paid-order emails carry the calendar entry, others d
   const sale = { 'Event Starts': new Date('2027-02-13T01:00:00Z') };
   const order = { Token: 't', Code: '4K7D2R', Kind: 'ticket', Name: 'John Doe', Email: 'john@example.com', Total: 130 };
   const line = { Token: 'l', Person: 'Pat Roe', Item: 'Ticket' };
-  const mail = (kind, over) => m.emailText({ kind, order, line, sale, saleName: 'Dance', paid: 0, ...over }, 'https://ece.skule.ca', 'ece@skule.ca');
+  const mail = (kind, over) => m.emailText({ kind, order, line, lines: [line], sale, saleName: 'Dance', paid: 0, ...over }, 'https://ece.skule.ca', 'ece@skule.ca');
   const ticket = mail('ticket');
   assert.match(ticket.ics, /BEGIN:VEVENT/);
   assert.match(ticket.ics.replace(/\r\n /g, ''), /Ticket for Pat Roe/);
@@ -135,4 +135,20 @@ test('emailText: ticket and paid-order emails carry the calendar entry, others d
   assert.match(mail('paid').ics, /UID:t@/);
   assert.equal(mail('placed').ics, '');
   assert.equal(mail('ticket', { sale: {} }).ics, '');
+});
+
+test('emailText: each kind of order says what was bought, in its own words', () => {
+  const mail = (kind, Kind, Status, lines) => m.emailText({
+    kind, lines, paid: 0, sale: {}, saleName: 'Sale',
+    order: { Token: 't', Code: '4K7D2R', Kind, Status, Name: 'John Doe', Email: 'john@example.com', Total: 40, Deadline: new Date('2027-02-13T01:00:00Z') },
+  }, 'https://ece.skule.ca', 'ece@skule.ca').body;
+  const tickets = [{ Item: 'Regular ticket' }, { Item: 'Regular ticket' }, { Item: 'Drink ticket (19+)' }];
+  assert.match(mail('placed', 'ticket', 'waiting', tickets), /holding your tickets[^]*Tickets: 2 × Regular ticket; 1 × Drink ticket \(19\+\)/);
+  assert.match(mail('paid', 'merch', 'paid', [{ Item: 'Hoodie', Option: 'M' }]), /pickup code[^]*Items: 1 × Hoodie, M/);
+  assert.match(mail('void', 'merch', 'void', []), /your items went back on sale/);
+  const locker = [{ Item: 'Locker 16', Option: 'Winter 2027' }];
+  assert.match(mail('reminder', 'locker', 'waiting', locker), /get your locker number as soon as/);
+  for (const kind of ['placed', 'reminder', 'void']) assert.doesNotMatch(mail(kind, 'locker', 'waiting', locker), /Locker 16|ticket/i);
+  assert.match(mail('paid', 'locker', 'paid', locker), /Locker: Locker 16, ECE Common Room \(BA1120\)\nFor: Winter 2027/);
+  assert.match(mail('refunded', 'locker', 'refunded', locker), /your locker is no longer yours\. Please empty it/);
 });

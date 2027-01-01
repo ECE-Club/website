@@ -47,7 +47,7 @@ function closedHeading(sale) {
   if (sale.state === 'sold_out') return `${sale.name} is sold out`;
   if (sale.state === 'early') return `${sale.name} is not on sale yet`;
   if (sale.state === 'paused') return 'Sales are paused';
-  return sale.kind === 'merch' ? 'Sales are closed' : 'Ticket sales are closed';
+  return sale.kind === 'ticket' ? 'Ticket sales are closed' : 'Sales are closed';
 }
 
 function NotOnSale({ sale, onCheck }) {

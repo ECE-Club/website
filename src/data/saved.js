@@ -4,7 +4,6 @@ import { TABS } from '../lib/tabs';
 const blank = (tab) => Object.fromEntries(TABS[tab].map((column) => [column, column === 'Show' ? 'yes' : '']));
 const rows = (tab, ...filled) => filled.map((cells) => ({ ...blank(tab), ...cells }));
 
-const LOCKER_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSfe2Fi1T1Sx8RWgKLjzIY1PtfE0xe8pYulswRiAArXemYGvdg/viewform';
 
 const saved = {
   Links: rows('Links',
@@ -41,9 +40,9 @@ const saved = {
   Events: rows('Events',
     {
       Title: 'ECE Common Room Locker Rentals',
-      Description: "Need a spot for your stuff? ECE Club is renting lockers in the ECE Common Room (BA1120)! With only 60 lockers available, secure yours ASAP and share it with friends to save money! Just bring your own lock (as we won't be keeping your lock combo)🔒 Hurry before they're all gone! 💥",
-      Link: LOCKER_FORM,
-      'Link Label': 'Sign up today!',
+      Description: "Need a spot for your stuff? Rent a locker in the ECE Common Room (BA1120) for one semester or both. Bring your own lock.",
+      Link: 'https://ece.skule.ca/lockers',
+      'Link Label': 'See lockers',
       Image: '/imgs/event_icons/LockerRental.png',
       Type: 'Announcement',
     },

@@ -119,6 +119,20 @@ test('saleView says why a sale is not open', () => {
   assert.equal(state({ Capacity: 0 }), 'sold_out');
 });
 
+test('nothing is sold from April 29 to September 2, unless the sale opens inside the break', () => {
+  const view = (day, over) => {
+    const s = e.saleView(db({ Sales: [sale({ Closes: '', ...over })] }), 'dance', new Date(`${day}T12:00:00-04:00`)).sale;
+    return [s.state, s.opens.slice(0, 10)];
+  };
+  assert.deepEqual(view('2027-04-28'), ['open', '2027-01-01']);
+  for (const day of ['2027-04-29', '2027-06-15', '2027-09-02']) assert.deepEqual(view(day), ['early', '2027-09-03'], day);
+  assert.equal(view('2027-09-03')[0], 'open');
+  assert.equal(view('2027-06-15', { Kind: 'merch' })[0], 'early');
+  assert.equal(view('2027-06-15', { Opens: '2027-06-01T12:00:00Z' })[0], 'open');
+  assert.equal(view('2028-06-15', { Opens: '2027-06-01T12:00:00Z' })[0], 'early');
+  assert.equal(view('2027-05-10', { Closes: '2027-05-15T00:00:00Z' })[0], 'closed');
+});
+
 test('saleView shows what is left, in the agreed shape, without buyers', () => {
   const data = db({
     Sales: [sale({ Capacity: 10, Questions: 'Meal; Table ' })],

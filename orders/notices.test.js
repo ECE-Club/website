@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const n = require('./notices');
+const { lockerPeriods } = require('./lockers');
 
 const HOUR = 3600 * 1000;
 const NOW = new Date('2027-01-10T12:00:00Z');
@@ -102,7 +103,7 @@ test('refundsDue: part payments of a void or refunded order are to be sent back'
 
 test('dailyNote: codes and ticket links used twice are listed, without the link', () => {
   const db = {
-    Orders: [{ Code: 'M-001' }, { Code: 'm-001 ' }], Payments: [],
+    Sales: [], Orders: [{ Code: 'M-001' }, { Code: 'm-001 ' }], Payments: [],
     Lines: [{ Order: 'M-001', Person: 'Jo', Token: 'secret-link' }, { Order: 'M-002', Person: 'Al', Token: 'secret-link' }, { Order: 'M-003', Token: '' }, { Order: 'M-004', Token: '' }],
   };
   const note = n.dailyNote(db, NOW);
@@ -114,6 +115,7 @@ test('dailyNote: codes and ticket links used twice are listed, without the link'
 test('dailyNote: problems and held seats, and says so when all is well', () => {
   const old = new Date(NOW - 50 * HOUR);
   const db = {
+    Sales: [{ Slug: 'd', Name: 'Dance', Kind: 'ticket', Status: 'open' }],
     Orders: [{ Code: 'A', Status: 'waiting', Sale: 'd' }],
     Lines: [{ Order: 'A' }, { Order: 'A' }],
     Payments: [
@@ -127,25 +129,50 @@ test('dailyNote: problems and held seats, and says so when all is well', () => {
   assert.match(note, /R1: flagged: name/);
   assert.match(note, /R2: unmatched/);
   assert.doesNotMatch(note, /R3|R4/);
-  assert.match(note, /Seats held and not paid: 2/);
-  assert.match(n.dailyNote({ Orders: [], Lines: [], Payments: [] }, NOW), /Nothing needs you/);
+  assert.match(note, /Dance \(tickets, open\): 0 paid \(0 in the last day\), 2 held and not paid/);
+  assert.match(n.dailyNote({ Sales: [], Orders: [], Lines: [], Payments: [] }, NOW), /Nothing needs you/);
 });
 
 test('dailyNote: money to send back for a duplicate is listed until it has a note', () => {
   const dup = { Reference: 'R9', Result: 'duplicate, refund due', Received: NOW };
-  const note = (p) => n.dailyNote({ Orders: [], Lines: [], Payments: [p] }, NOW);
+  const note = (p) => n.dailyNote({ Sales: [], Orders: [], Lines: [], Payments: [p] }, NOW);
   assert.match(note(dup), /R9: duplicate, refund due/);
   assert.doesNotMatch(note({ ...dup, Note: 'sent back' }), /R9/);
 });
 
 test('dailyNote: says first when Interac mail has not been read for over 2 hours', () => {
-  const db = { Orders: [], Lines: [], Payments: [] };
+  const db = { Sales: [], Orders: [], Lines: [], Payments: [] };
   assert.match(n.dailyNote(db, NOW, NOW - 3 * HOUR).split('\n')[0], /Interac mail has not been read since .*4:00.*Toronto/);
   assert.doesNotMatch(n.dailyNote(db, NOW, NOW - HOUR), /Interac/);
   assert.doesNotMatch(n.dailyNote(db, NOW, 0), /Interac/);
 });
 
 test('dailyNote: seats of a hand-typed order count, whatever the capitals and spaces', () => {
-  const db = { Orders: [{ Code: 'M-001', Status: 'waiting' }], Lines: [{ Order: ' m-001 ' }], Payments: [] };
-  assert.match(n.dailyNote(db, NOW), /Seats held and not paid: 1/);
+  const db = { Sales: [{ Slug: 'd', Name: 'Dance', Status: 'open' }], Orders: [{ Code: 'M-001', Status: 'waiting', Sale: 'D ' }], Lines: [{ Order: ' m-001 ' }], Payments: [] };
+  assert.match(n.dailyNote(db, NOW), /1 held and not paid/);
+});
+
+test('dailyNote: one line for each sale, in the words of tickets, merch and lockers', () => {
+  const recent = new Date(NOW - HOUR);
+  const order = (Code, Sale, Status, over) => ({ Code, Sale, Status, Name: 'Jo Lee', 'Paid At': Status === 'paid' ? recent : '', ...over });
+  const winter = Object.values(lockerPeriods(NOW)).filter((option) => option.startsWith('Winter'))[0];
+  const db = {
+    Sales: [
+      { Slug: 'dance', Name: 'Dance', Kind: 'ticket', Status: 'open', Capacity: 10 }, { Slug: 'hoodie', Name: 'Hoodie', Kind: 'merch', Status: 'paused' },
+      { Slug: 'lockers', Name: 'ECE Locker', Kind: 'locker', Status: 'open' }, { Slug: 'old', Name: 'Old', Kind: 'ticket', Status: 'draft' },
+    ],
+    Orders: [order('A', 'dance', 'paid'), order('B', 'dance', 'waiting'), order('C', 'hoodie', 'paid'), order('D', 'hoodie', 'paid', { 'Collected At': recent, 'Paid At': new Date(NOW - 90 * HOUR) }), order('E', 'lockers', 'paid'), order('F', 'lockers', 'paid'), order('G', 'lockers', 'void')],
+    Lines: [{ Order: 'A' }, { Order: 'A' }, { Order: 'B' }, { Order: 'C' }, { Order: 'D' }, { Order: 'E', Item: 'Locker 1', Option: winter }, { Order: 'F', Item: 'Locker 1', Option: winter }, { Order: 'G', Item: 'Locker 9', Option: winter }],
+    Lockers: [{ Number: 1 }, { Number: 2 }, { Number: 3 }],
+    Payments: [{ Reference: 'R1', Result: 'flagged: name', Received: NOW, 'Order Code': 'c' }],
+  };
+  const note = n.dailyNote(db, NOW);
+  assert.match(note, /^Dance \(tickets, open\): 2 paid \(2 in the last day\), 1 held and not paid, 7 left$/m);
+  assert.match(note, /^Hoodie \(merch, paused\): 2 paid \(1 in the last day\), 0 held and not paid, 1 to collect$/m);
+  assert.match(note, new RegExp(`^ECE Locker \\(lockers, open\\): 2 paid .* 2 free for ${winter}$`, 'm'));
+  assert.match(note, /R1: flagged: name \(Hoodie, order C, Jo Lee\)/);
+  assert.match(note, new RegExp(`Locker 1 for ${winter} is given out twice: orders E, F`));
+  assert.doesNotMatch(note, /Old|Locker 9/);
+  db.Lines[6].Item = 'Lokcer 2';
+  assert.match(n.dailyNote(db, NOW), /Order F has "Lokcer 2", which is not in the Lockers tab/);
 });
