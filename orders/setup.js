@@ -3,7 +3,7 @@
 
 const HEADINGS = {
   Types: 'Name',
-  Sales: 'Slug, Name, Type, Kind, Status, Opens, Closes, Capacity, Hours To Pay, Max Per Order, E-transfer Discount, Discount Per, Card, Guests, Questions, Details',
+  Sales: 'Slug, Name, Type, Kind, Status, Opens, Closes, Capacity, Hours To Pay, Max Per Order, E-transfer Discount, Discount Per, Card, Guests, Questions, Details, Event Starts, Event Ends, Venue',
   Items: 'Sale, Name, Option, Price, Limit, Show',
   Orders: 'Token, Code, Type, Sale, Kind, Buyer Type, Name, Email, Phone, Host Name, Host Email, Discount Code, Total, Card Total, Status, Created, Deadline, Paid At, Paid Reference, Collected At, Card Session, Emails Sent, Note',
   Lines: 'Token, Order, Item, Option, Price, Person, Email, Answers, Admitted, Used At, Emailed At, Sale, Status',
@@ -13,7 +13,7 @@ const HEADINGS = {
 // Plain text, so codes, phone numbers and references keep their zeros and nothing runs as a formula.
 const TEXT_COLUMNS = {
   Types: ['Name'],
-  Sales: ['Slug', 'Name', 'Questions', 'Details'],
+  Sales: ['Slug', 'Name', 'Questions', 'Details', 'Venue'],
   Items: ['Sale', 'Name', 'Option'],
   Orders: ['Token', 'Code', 'Sale', 'Name', 'Email', 'Phone', 'Host Name', 'Host Email', 'Discount Code', 'Paid Reference', 'Card Session', 'Note'],
   Lines: ['Token', 'Order', 'Item', 'Option', 'Person', 'Email', 'Answers'],
@@ -21,7 +21,7 @@ const TEXT_COLUMNS = {
   Discounts: ['Code', 'Sale', 'Item', 'Off'],
 };
 const DATE_COLUMNS = {
-  Sales: ['Opens', 'Closes'],
+  Sales: ['Opens', 'Closes', 'Event Starts', 'Event Ends'],
   Orders: ['Created', 'Deadline', 'Paid At', 'Collected At'],
   Lines: ['Used At', 'Emailed At'],
   Payments: ['Received'],

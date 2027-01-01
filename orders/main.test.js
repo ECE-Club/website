@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const CODE = ['engine.js', 'notices.js', 'emails.js', 'setup.js', 'sheet.js', 'main.js', 'inbox.js', 'send.js'].map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
+const CODE = ['engine.js', 'notices.js', 'layout.js', 'emails.js', 'setup.js', 'sheet.js', 'main.js', 'inbox.js', 'send.js'].map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
 const TOKEN = '11111111-1111-4111-8111-111111111111';
 const ORDER = {
   action: 'order', token: TOKEN, slug: 'dance', buyerType: 'student', name: 'John Doe', email: 'john@example.com', captcha: 'x',

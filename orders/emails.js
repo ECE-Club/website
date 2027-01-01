@@ -2,6 +2,8 @@
 // an order's Emails Sent cell and each line's Emailed At. Clearing one sends that email again.
 
 // Tickets and receipts go first, so a flood of new orders cannot use up the day's quota before them.
+if (typeof require !== 'undefined' && typeof LAYOUT === 'undefined') globalThis.LAYOUT = require('./layout.js').LAYOUT;
+
 const ORDER_OF = ['ticket', 'paid', 'void', 'refunded', 'reminder', 'balance', 'placed'];
 
 const dollarsOf = (value) => `$${Number(value).toFixed(2)}`;
@@ -16,7 +18,7 @@ function emailsOwed(db, now) {
     const payments = db.Payments.filter((p) => String(p['Order Code']) === String(order.Code));
     const paid = payments.filter((p) => p.Result === 'partial').reduce((sum, p) => sum + Math.round(Number(p.Amount) * 100), 0) / 100;
     const sale = db.Sales.find((s) => String(s.Slug) === String(order.Sale));
-    const add = (kind, marks, line) => owed.push({ kind, marks, line, order, lines, paid, saleName: String(sale ? sale.Name : order.Sale) });
+    const add = (kind, marks, line) => owed.push({ kind, marks, line, order, lines, paid, sale, saleName: String(sale ? sale.Name : order.Sale) });
     const once = (kind) => { if (!sent.includes(kind)) add(kind, [kind]); };
     if (status === 'waiting') {
       once('placed');
@@ -38,61 +40,87 @@ function emailsOwed(db, now) {
   return owed.sort((a, b) => ORDER_OF.indexOf(a.kind) - ORDER_OF.indexOf(b.kind));
 }
 
-const deadlineText = (value) => new Date(timeOf(value)).toLocaleString('en-US', {
-  weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Toronto',
-});
+// Dates are shown as Toronto time.
+const inToronto = (value, options) => new Date(timeOf(value)).toLocaleString('en-US', { timeZone: 'America/Toronto', ...options }).replace(/\u202f/g, ' ');
+const deadlineText = (value) => inToronto(value, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const clock = (value) => inToronto(value, { hour: 'numeric', minute: '2-digit' });
 
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const firstName = (name) => String(name).trim().split(/\s+/)[0];
 
-// Subject, words and the one link for each kind.
+// Subject, headline, words and the one button for each kind.
 const WORDS = {
-  placed: ({ order, saleName, payTo, site }) => [`Your ${saleName} order ${order.Code}`, [
-    `We have your order. It is not paid yet.`,
-    `Send ${dollarsOf(order.Total)} by e-transfer to ${payTo}, in one transfer, with this message: ${order.Code} ${order.Name}`,
+  placed: ({ order, saleName, payTo, site }) => [`Your ${saleName} order ${order.Code}`, `Almost there, ${firstName(order.Name)}!`, [
+    'Thank you so much for your order. We have saved it for you.',
+    `To confirm it, please send ${dollarsOf(order.Total)} by e-transfer to ${payTo}, in one transfer, with this message: ${order.Code} ${order.Name}`,
   ], 'See your order', `${site}/order#${order.Token}`],
-  reminder: ({ order, saleName, payTo, site, paid }) => [`Reminder: ${saleName} order ${order.Code} is not paid`, [
-    paid ? `We have received ${dollarsOf(paid)}. Send the remaining ${dollarsOf(order.Total - paid)} to ${payTo}.`
-      : `Send ${dollarsOf(order.Total)} by e-transfer to ${payTo}.`,
+  reminder: ({ order, saleName, payTo, site, paid }) => [`A friendly reminder about your ${saleName} order ${order.Code}`, 'A friendly reminder', [
+    `Hi ${firstName(order.Name)}, we would hate for you to miss out.`,
+    paid ? `We have received ${dollarsOf(paid)}, thank you. Please send the remaining ${dollarsOf(order.Total - paid)} to ${payTo}.`
+      : `Please send ${dollarsOf(order.Total)} by e-transfer to ${payTo}.`,
     `Use this message: ${order.Code} ${order.Name}`,
-    `Pay by ${deadlineText(order.Deadline)} (Toronto time), or the order is cancelled.`,
-    ...(paid ? ['If it is cancelled, email us to get back what you sent.'] : []),
+    `Please pay by ${deadlineText(order.Deadline)} (Toronto time), or the order is cancelled.`,
+    ...(paid ? ['If it is cancelled, email us and we will return what you sent.'] : []),
   ], 'See your order', `${site}/order#${order.Token}`],
-  balance: ({ order, saleName, payTo, site, paid }) => [`${saleName} order ${order.Code}: ${dollarsOf(order.Total - paid)} left to pay`, [
-    `We have received ${dollarsOf(paid)}. Send the remaining ${dollarsOf(order.Total - paid)} to ${payTo}.`,
-    `Use this message: ${order.Code} ${order.Name}`,
+  balance: ({ order, saleName, payTo, site, paid }) => [`${saleName} order ${order.Code}: ${dollarsOf(order.Total - paid)} left to pay`, 'Just a little more to go', [
+    `Thank you, ${firstName(order.Name)}. We have received ${dollarsOf(paid)}.`,
+    `Whenever you are ready, please send the remaining ${dollarsOf(order.Total - paid)} to ${payTo} with this message: ${order.Code} ${order.Name}`,
   ], 'See your order', `${site}/order#${order.Token}`],
-  ticket: ({ line, saleName, site }) => [`Your ticket for ${saleName}`, [
-    `${line.Person}, here is your ticket: ${line.Item}${line.Option ? `, ${line.Option}` : ''}.`,
-    'Show its QR code at the door, with your TCard or photo ID.',
+  ticket: ({ line, saleName, site }) => [`Your ticket for ${saleName}`, 'Your ticket is here', [
+    `Hi ${firstName(line.Person)}, we are so happy you are coming!`,
+    'Please have your QR code open at the door, and bring your TCard or photo ID.',
   ], 'Open your ticket', `${site}/ticket#${line.Token}`],
   paid: ({ order, saleName, site }) => {
     const merch = String(order.Kind).toLowerCase() === 'merch';
-    return [`Paid: ${saleName} order ${order.Code}`, [
-      `We have received your payment of ${dollarsOf(order.Total)}.`,
-      merch ? 'Show the pickup code below, with your ID, when you collect your order.' : 'Each ticket is emailed to its holder.',
+    return [`Paid: ${saleName} order ${order.Code}`, merch ? 'Thank you, it is yours!' : 'You are in!', [
+      `Hi ${firstName(order.Name)}, we have received your payment. Thank you!`,
+      merch ? 'Open your pickup code below and bring your ID when you collect your order.' : 'Each ticket is on its way by email to its holder. We cannot wait to see you.',
     ], merch ? 'Open your pickup code' : 'See your order', `${site}/${merch ? 'ticket' : 'order'}#${order.Token}`];
   },
-  void: ({ order, saleName, site }) => [`Cancelled: ${saleName} order ${order.Code}`, [
-    'We did not receive your payment in time, so the order is cancelled.',
-    'If you did send money, email us with your order code and we will sort it out.',
+  void: ({ order, saleName, site }) => [`Cancelled: ${saleName} order ${order.Code}`, 'We are sorry to miss you', [
+    `Hi ${firstName(order.Name)}, we did not receive your payment in time, so the order was cancelled.`,
+    'If you did send money, please do not worry: email us your order code and we will sort it out together.',
   ], 'See your order', `${site}/order#${order.Token}`],
-  refunded: ({ order, saleName, site }) => [`Refunded: ${saleName} order ${order.Code}`, [
-    'This order has been refunded. Its tickets or items are no longer valid.',
+  refunded: ({ order, saleName, site }) => [`Refunded: ${saleName} order ${order.Code}`, 'Your refund', [
+    `Hi ${firstName(order.Name)}, this order has been refunded, so its tickets or items are no longer valid.`,
+    'We hope to see you at another event soon.',
   ], 'See your order', `${site}/order#${order.Token}`],
 };
 
-// `body` is the plain text, `html` the same words with one button.
+// The details table. Event rows appear once the sale has them filled in.
+function detailRows({ kind, order, line, sale, saleName }) {
+  const rows = [[order.Kind === 'merch' ? 'Order' : 'Event', saleName]];
+  const starts = sale && sale['Event Starts'];
+  if (starts) {
+    const ends = sale['Event Ends'];
+    rows.push(['Date', inToronto(starts, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })]);
+    rows.push(['Time', ends ? `${clock(starts)} to ${clock(ends)}` : clock(starts)]);
+  }
+  if (sale && sale.Venue) rows.push(['Venue', sale.Venue]);
+  if (kind === 'ticket') rows.push(['Guest', line.Person], ['Ticket', line.Option ? `${line.Item}, ${line.Option}` : line.Item]);
+  else rows.push(['Name', order.Name], ['Total', dollarsOf(order.Total)]);
+  return rows;
+}
+
+const dateTile = (starts) => (starts ? `<div style="display:inline-block;text-align:center;border:1px solid #c5d3ea;border-top:5px solid #c39a35;border-radius:10px;padding:8px 24px;margin:6px 0">
+<div style="font-size:42px;font-weight:bold;line-height:1.1">${inToronto(starts, { day: 'numeric' })}</div>
+<div style="font-size:13px;font-weight:bold;letter-spacing:3px">${inToronto(starts, { month: 'long' }).toUpperCase()}</div></div>` : '');
+
+// `body` is the plain text, `html` the same words set in the club's card (layout.js).
 function emailText(email, site, payTo) {
-  const [subject, paragraphs, button, link] = WORDS[email.kind](Object.assign({ site, payTo }, email));
+  const [subject, title, paragraphs, button, link] = WORDS[email.kind](Object.assign({ site, payTo }, email));
   const help = `Need help? Email ${payTo} and include your order code.`;
   const to = String((email.kind === 'ticket' && email.line.Email) || email.order.Email);
-  const html = [
-    '<div style="font-family:Arial,sans-serif;color:#152a51;line-height:1.5;max-width:480px">',
-    ...paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`),
-    `<p><a href="${escapeHtml(link)}" style="display:inline-block;background:#0b4fd6;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none">${button}</a></p>`,
-    `<p style="font-size:13px">ECE Club, University of Toronto<br>${escapeHtml(help)}</p></div>`,
-  ].join('');
-  return { to, subject, html, body: `${paragraphs.join('\n\n')}\n\n${button}: ${link}\n\n${help}\n` };
+  const rows = detailRows(email);
+  const values = {
+    site: escapeHtml(site), title: escapeHtml(title), link: escapeHtml(link), button, payTo: escapeHtml(payTo), code: escapeHtml(email.order.Code),
+    intro: paragraphs.map((p) => `<p style="margin:0 0 10px">${escapeHtml(p)}</p>`).join(''),
+    date: dateTile(email.sale && email.sale['Event Starts']),
+    rows: rows.map(([name, value]) => `<tr><td style="color:#4a5b7c;width:30%;border-bottom:1px solid #eaf2ff">${name}</td><td style="border-bottom:1px solid #eaf2ff">${escapeHtml(value)}</td></tr>`).join(''),
+  };
+  const html = LAYOUT.replace(/\{\{(\w+)\}\}/g, (all, key) => values[key]);
+  const details = rows.map((row) => row.join(': ')).join('\n');
+  return { to, subject, html, body: `${title}\n\n${paragraphs.join('\n\n')}\n\n${details}\n\n${button}: ${link}\n\n${help}\n` };
 }
 
 if (typeof module !== 'undefined') module.exports = { emailsOwed, emailText };

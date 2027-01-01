@@ -37,6 +37,8 @@ The Door tab shows the numbers paid, admitted and still to come for the sale pic
 
 The script emails the buyer when an order is placed, halfway to the deadline if it is still unpaid (the only place that states the time limit, and it shows any balance), when it is paid, cancelled or refunded, and emails each ticket to its holder. **Resend:** clear the order's Emails Sent cell, or the line's Emailed At. **Switch off:** run `stopEmails` in the script editor. **Switch on:** run `startEmails`, which first marks everything already due as sent so past buyers are not emailed. Do not switch on the live script until the ordering pages are on ece.skule.ca, because the emails link to them.
 
+The emails show the event date, time and venue from the Sales columns **Event Starts**, **Event Ends** and **Venue**; an empty one is left out. The design is `orders/email/card.mjml` ([MJML](https://mjml.io)); after changing it run `node orders/email/build.js`, then push.
+
 ## Daily check, backups and restoring
 
 Each morning the script emails the club address a list of payments that need someone, and the number of seats held and not paid. **No email means the script has stopped:** open its Executions page. It also copies the Sheet into a "backups" folder beside it and keeps 14.

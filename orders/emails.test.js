@@ -61,7 +61,7 @@ test('emailText: amount, code, link and, only in the reminder, the deadline', ()
   }
   assert.doesNotMatch(placed.body, /January|cancelled/);
   const reminder = text('reminder', { ...half, 'Emails Sent': 'placed' }, {}, { Payments: [partial] });
-  assert.match(reminder.body, /We have received \$100\.00\. Send the remaining \$25\.00/);
+  assert.match(reminder.body, /We have received \$100\.00, thank you\. Please send the remaining \$25\.00/);
   assert.match(reminder.body, /January 11/);
 });
 
@@ -71,7 +71,17 @@ test('emailText: a ticket goes to its holder, or to the buyer without an email, 
   assert.ok(ticket.body.includes('https://site.test/ticket#tok-l'));
   assert.equal(text('ticket', { Status: 'paid' }, { Email: '' }).to, 'john@example.com');
   const nasty = text('ticket', { Status: 'paid' }, { Person: '<img src=x>' });
-  assert.doesNotMatch(nasty.html, /<img/);
+  assert.doesNotMatch(nasty.html, /<img src=x/);
   assert.match(nasty.html, /&#60;img/);
   assert.ok(text('paid', { Status: 'paid', Kind: 'merch' }).body.includes('https://site.test/ticket#tok-o'));
+});
+
+test('emailText: a filled card with the event date and time in Toronto', () => {
+  const email = { kind: 'paid', order: { Token: 't', Code: '4K7D2R', Kind: 'ticket', Name: 'John Doe', Email: 'john@example.com', Total: 130 }, saleName: 'Dinner Dance',
+    sale: { 'Event Starts': new Date('2027-02-13T01:00:00Z'), 'Event Ends': new Date('2027-02-13T05:00:00Z'), Venue: '' } };
+  const { html, body } = m.emailText(email, 'https://ece.skule.ca', 'ece@skule.ca');
+  assert.doesNotMatch(html, /\{\{/);
+  assert.match(body, /Friday, February 12, 2027/);
+  assert.match(body, /8:00 PM to 12:00 AM/);
+  assert.doesNotMatch(body, /Venue/);
 });
