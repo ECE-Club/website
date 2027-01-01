@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Box } from '@mui/material';
-import { detailErrors, filledLines, itemLabel, readQuestion, wantsUofT } from '../../lib/checkout';
+import { asksGuest, buyerTypeOf, detailErrors, emailRule, filledLines, itemLabel, readQuestion } from '../../lib/checkout';
 import { Button, Column, Field, H1, H2, Notice, Panel, RadioCard, Text } from './ui';
 
 const BUYERS = [
@@ -8,6 +8,12 @@ const BUYERS = [
   ['staff', 'U of T staff or faculty', 'Professors, instructors and other U of T employees.'],
   ['guest', 'Guest', 'Not at U of T. A student, staff or faculty member invited you.'],
 ];
+
+const EMAILS = {
+  uoft: ['U of T email', 'It ends in utoronto.ca. We send the ticket here.'],
+  optional: ['Email (optional)', 'We send the ticket here. If you leave it empty, we send it to the buyer.'],
+  any: ['Ticket holder’s email'],
+};
 
 const sentence = (words) => {
   const list = words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}` : words[0];
@@ -20,6 +26,8 @@ function Details({ sale, form, update, onBack, onNext }) {
   const wrong = Object.values(errors);
   const lines = filledLines(sale, form);
   const tickets = sale.kind === 'ticket';
+  const buyerType = buyerTypeOf(sale, form);
+  const questions = sale.questions.map((text, q) => ({ ...readQuestion(text), q }));
   const mixed = new Set(lines.map(({ item }) => item)).size > 1;
   const thing = !tickets ? 'order' : lines.length > 1 ? 'tickets' : 'ticket';
 
@@ -40,15 +48,15 @@ function Details({ sale, form, update, onBack, onNext }) {
         </Notice>
       )}
       <H1>Your details</H1>
-      <Column component="fieldset" sx={{ border: 0, m: 0, p: 0, gap: '10px' }}>
+      {buyerType && <Column component="fieldset" sx={{ border: 0, m: 0, p: 0, gap: '10px' }}>
         <Box component="legend" sx={{ fontWeight: 700, fontSize: 18, p: 0, mb: '10px' }}>Who is buying?</Box>
         {BUYERS.filter(([type]) => type !== 'guest' || sale.guests).map(([type, title, about]) => (
           <RadioCard key={type} name="buyerType" title={title} checked={form.buyerType === type}
             onChange={() => update({ buyerType: type })}>{about}</RadioCard>
         ))}
-      </Column>
+      </Column>}
 
-      {form.buyerType === 'guest' && (
+      {buyerType === 'guest' && (
         <>
           <Notice kind="warn" title="You need a U of T host">
             Your host is the student, staff or faculty member who invited you. Ask your host for these details before
@@ -66,8 +74,8 @@ function Details({ sale, form, update, onBack, onNext }) {
       <Field {...field('name')} label="Full name" maxLength={80} autoComplete="name"
         hint="First and last name. A middle name is optional. Use the letters A to Z, without accents. If you pay by e-transfer, you will put this name in the message." />
       <Field {...field('email')} type="email" maxLength={120} autoComplete="email"
-        label={form.buyerType === 'staff' ? 'U of T email' : 'Email'}
-        hint={form.buyerType === 'staff' ? 'It ends in utoronto.ca' : undefined} />
+        label={buyerType === 'staff' ? 'U of T email' : 'Email'}
+        hint={buyerType === 'staff' ? 'It ends in utoronto.ca' : undefined} />
       <Field {...field('phone')} label="Phone" type="tel" maxLength={30} autoComplete="tel" />
       <Notice kind="warn" title="Check your email address">
         We use it if there is a problem with your {thing}. Check the spelling.
@@ -78,12 +86,17 @@ function Details({ sale, form, update, onBack, onNext }) {
         </Notice>
       )}
 
-      {(tickets || sale.questions.length > 0) && lines.map((line, index) => (
-        <React.Fragment key={line.id}>
-          {index === 1 && form.buyerType === 'guest' && (
-            <Notice kind="info" title="You can pay for your host too">Add a ticket in your host’s name.</Notice>
-          )}
-          <Panel>
+      {(tickets || sale.questions.length > 0) && lines.map((line, index) => {
+        const [emailLabel, emailHint] = EMAILS[emailRule(sale, line.answers)];
+        const answerField = ({ text, label, choices, isAge, q }) => (
+          <Field key={text} id={`${line.id}-answer${q}`} label={label} maxLength={isAge ? 2 : 300}
+            options={choices.length ? choices : undefined} inputMode={isAge ? 'numeric' : undefined}
+            hint={choices.length || isAge ? undefined : 'Write None if you have none.'}
+            value={line.answers[text] || ''} error={errors[`${line.id}-answer${q}`]?.message}
+            onChange={(value) => person(line, { answers: { ...line.answers, [text]: value } })} />
+        );
+        return (
+          <Panel key={line.id}>
             <H2>{tickets ? `Ticket ${index + 1}` : `Item ${index + 1}`}</H2>
             {(mixed || !tickets) && <Text>{itemLabel(line.item)}</Text>}
             {tickets && (
@@ -93,21 +106,15 @@ function Details({ sale, form, update, onBack, onNext }) {
                   hint={index === 0
                     ? 'We filled in the buyer’s name. Change it if this ticket is for someone else.'
                     : 'First and last name, as on their TCard or photo ID.'} />
-                <Field id={`${line.id}-email`} label={wantsUofT(sale) ? 'Ticket holder’s U of T email' : 'Ticket holder’s email'}
-                  hint={wantsUofT(sale) ? 'It ends in utoronto.ca. Guests can use any email. We send the ticket here.' : undefined} type="email" maxLength={120} value={line.email}
+                {questions.filter(asksGuest).map(answerField)}
+                <Field id={`${line.id}-email`} label={emailLabel} hint={emailHint} type="email" maxLength={120} value={line.email}
                   error={errors[`${line.id}-email`]?.message} onChange={(value) => person(line, { email: value })} />
               </>
             )}
-            {sale.questions.map(readQuestion).map(({ text, label, choices, isAge }, q) => (
-              <Field key={text} id={`${line.id}-answer${q}`} label={label} maxLength={isAge ? 2 : 300}
-                options={choices.length ? choices : undefined} inputMode={isAge ? 'numeric' : undefined}
-                hint={choices.length || isAge ? undefined : 'Write None if you have none.'}
-                value={line.answers[text] || ''} error={errors[`${line.id}-answer${q}`]?.message}
-                onChange={(value) => person(line, { answers: { ...line.answers, [text]: value } })} />
-            ))}
+            {questions.filter((question) => !tickets || !asksGuest(question)).map(answerField)}
           </Panel>
-        </React.Fragment>
-      ))}
+        );
+      })}
 
       {wrong.length > 0 && <Text>Nothing you typed was lost.</Text>}
       <Button type="submit">Continue to payment</Button>

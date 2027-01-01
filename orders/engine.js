@@ -51,11 +51,11 @@ const optional = (check) => (v) => v === '' || check(v);
 const required = (check) => (v) => v !== '' && check(v);
 
 const ORDER_FIELDS = {
-  token: isToken, slug: required(isText(80)), buyerType: (v) => ['student', 'staff', 'guest'].includes(v),
+  token: isToken, slug: required(isText(80)), buyerType: optional((v) => ['student', 'staff', 'guest'].includes(v)),
   name: isFullName, email: isEmail, phone: optional(isPhone), hostName: optional(isFullName), hostEmail: optional(isEmail),
   discountCode: isText(40), captcha: isText(4000),
 };
-const LINE_FIELDS = { item: required(isText(80)), option: isText(80), person: isFullName, email: isEmail };
+const LINE_FIELDS = { item: required(isText(80)), option: isText(80), person: isFullName, email: optional(isEmail) };
 const FIELDS = {
   sale: { slug: required(isText(80)) },
   order: ORDER_FIELDS,
@@ -138,6 +138,8 @@ function readQuestion(text) {
 
 // What is wrong with one person's answers, or ''. The site checks the same and says it beside the box.
 function answerProblem(asked, person) {
+  // A guest may leave it out. Their ticket is then emailed to the buyer.
+  if (!person.email && !asked.some(({ choices, answer }) => choices.includes('Guest') && answer === 'Guest')) return 'Please give an email address for every ticket.';
   for (const { label, choices, answer } of asked) {
     if (!answer) return 'Please answer every question.';
     if (choices.length && !choices.includes(answer)) return `Please choose an answer for ${label}.`;

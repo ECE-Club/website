@@ -16,7 +16,7 @@ function Confirm({ sale, form, update, sending, problem, onPlace, onBack, onOpen
   const { discount, total } = totals(sale, lines);
   const free = total === 0;
   const coded = form.discountCode.trim() !== '';
-  const emails = [...new Set([form.email, ...lines.map((line) => line.email)])];
+  const emails = [...new Set([form.email, ...lines.map((line) => line.email)])].filter(Boolean);
 
   const place = async () => {
     if (CAPTCHA_SITE_KEY && !captcha) { setUnticked(true); return; }

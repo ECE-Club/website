@@ -80,7 +80,7 @@ test('readRequest refuses bad values', () => {
     { name: 5 }, { token: 'abc' }, { email: 'john' }, { phone: 'call me' }, { buyerType: 'alumni' },
     { name: 'a'.repeat(81) }, { name: '' }, { name: 'John\u0007Doe' }, { name: 'visit www.spam.com' },
     { name: 'http://spam' }, { name: 'spam.ca' }, { lines: [] }, { lines: Array(6).fill(line()) },
-    { lines: 'x' }, { lines: [null] }, { lines: [line({ person: 'a\nb' })] }, { lines: [line({ email: '' })] },
+    { lines: 'x' }, { lines: [null] }, { lines: [line({ person: 'a\nb' })] }, { lines: [line({ email: 'pat' })] },
     { lines: [line({ answers: { q: 'a'.repeat(301) } })] }, { lines: [line({ answers: { q: 1 } })] },
     { buyerType: 'guest' }, { buyerType: 'staff', email: 'john@example.com' },
     { buyerType: 'staff', email: 'john@notutoronto.ca' },
@@ -157,6 +157,8 @@ test('questions can have choices, need a U of T email unless a guest, and check 
   assert.equal(good.ok, true);
   assert.equal(good.changes[0].row.Answers, 'School year: PEY; Age on the day: 18');
   assert.equal(order('Guest', '30', { email: 'pat@example.com' }).ok, true);
+  assert.equal(order('Guest', '30', { email: '' }).ok, true);
+  assert.equal(order('2T7', '30', { email: '' }).ok, false);
   assert.match(order('2T7', '20', { email: 'pat@example.com' }).message, /U of T email/);
   assert.match(order('4T9', '20').message, /School year/);
   assert.match(order('2T7', 'old').message, /number/);
@@ -219,6 +221,7 @@ test('refused: over Max Per Order, missing answer, unknown item, guests off, not
   assert.equal(why({ Questions: 'Meal' }, {}), 'invalid');
   assert.equal(why({}, { lines: [line({ item: 'Nothing' })] }), 'invalid');
   assert.equal(why({ Guests: '' }, { buyerType: 'guest' }), 'invalid');
+  assert.equal(why({ Questions: '' }, { lines: [line({ email: '' })] }), 'invalid');
   assert.equal(why({ Status: 'paused' }, {}), 'not_open');
   assert.equal(why({ Status: 'draft' }, {}), 'not_found');
 });
