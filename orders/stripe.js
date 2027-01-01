@@ -2,6 +2,7 @@
 // A paid card session becomes an ordinary Payments row, so matchPayment is still the only way to "paid".
 
 const SESSION_MS = 31 * 60 * 1000;
+const WINDOW_MS = 10 * 60 * 1000;
 const inCents = (value) => Math.round(Number(value) * 100);
 // A session id is kept as it is while Stripe may still take money on it, and as done:<id> after.
 const openSession = (order) => (String(order['Card Session']).startsWith('cs_') ? String(order['Card Session']) : '');
@@ -15,17 +16,19 @@ function canPayByCard(db, order, now) {
 }
 
 // The form Stripe expects. The key makes two taps give one session; it changes once a session is over.
+// Stripe refuses a key sent again with a different form, so the expiry only moves when the key does.
 function sessionRequest(order, saleName, site, now) {
+  const slot = Math.floor(now.getTime() / WINDOW_MS);
   const back = `${site}/order#${order.Token}`;
   return {
-    idempotencyKey: `${order.Token}:${order['Card Session'] || 'first'}`,
+    idempotencyKey: `${order.Token}:${order['Card Session'] || 'first'}:${slot}`,
     form: {
       mode: 'payment', 'payment_method_types[0]': 'card', client_reference_id: String(order.Token), customer_email: String(order.Email),
       'line_items[0][quantity]': '1', 'line_items[0][price_data][currency]': 'cad',
       'line_items[0][price_data][unit_amount]': String(inCents(order['Card Total'])),
       'line_items[0][price_data][product_data][name]': `${saleName}, order ${order.Code}`,
       'payment_intent_data[description]': `${saleName}, order ${order.Code}`,
-      expires_at: String(Math.floor((now.getTime() + SESSION_MS) / 1000)),
+      expires_at: String(((slot + 1) * WINDOW_MS + SESSION_MS) / 1000),
       success_url: `${site}/order?card=done#${order.Token}`, cancel_url: back,
     },
   };

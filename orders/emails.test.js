@@ -33,6 +33,21 @@ test('emailsOwed: tickets come before everything else', () => {
   assert.deepEqual(owed(data), ['ticket', 'paid', 'placed']);
 });
 
+test('emailsOwed: no reminder once the deadline has passed', () => {
+  assert.deepEqual(owed(db({ ...half, 'Emails Sent': 'placed' }), new Date(NOW.getTime() + 24 * HOUR)), []);
+});
+
+test('emailsOwed: a hand-typed line joins its order whatever the capitals and spaces', () => {
+  assert.deepEqual(owed(db({ Status: 'paid' }, { Lines: [line({ Order: ' 4k7d2r ' })] })), ['ticket', 'paid']);
+});
+
+test('emailText: an event date that is not a date is left out', () => {
+  const data = db({ Status: 'paid' }, { Sales: [{ Slug: 'd', Name: 'Test Dance', 'Event Starts': 'TBD', 'Event Ends': 'TBD' }] });
+  const ticket = m.emailText(m.emailsOwed(data, NOW)[0], 'https://site.test', 'pay@club.test');
+  assert.equal(ticket.ics, '');
+  assert.doesNotMatch(`${ticket.body}${ticket.html}`, /Invalid|NaN|Date:/);
+});
+
 test('emailsOwed: a flagged payment stops the reminder', () => {
   const Payments = [{ Result: 'flagged: name', 'Order Code': '4K7D2R' }];
   assert.deepEqual(owed(db({ ...half, 'Emails Sent': 'placed' }, { Payments })), []);

@@ -60,9 +60,13 @@ function isHuman(token, captcha) {
   const secret = setting('CAPTCHA_SECRET');
   if (!secret || !captcha) return false;
   if (cache.get(`c:${token}`) === captcha) return true;
-  const response = UrlFetchApp.fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'post', payload: { secret, response: captcha } });
-  const passed = JSON.parse(response.getContentText()).success === true;
+  const response = UrlFetchApp.fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+    method: 'post', payload: { secret, response: captcha }, muteHttpExceptions: true,
+  });
+  const result = JSON.parse(response.getContentText());
+  const passed = result.success === true;
   if (passed) cache.put(`c:${token}`, captcha, CACHE_SECONDS);
+  else console.error('Captcha refused:', String(result['error-codes']));
   return passed;
 }
 
@@ -115,14 +119,21 @@ function everyMinute() {
   const properties = PropertiesService.getScriptProperties();
   waitingEntries().filter((e) => isStale(e.at, now)).forEach((e) => properties.deleteProperty(`q:${e.id}`));
   // Gmail is read and Stripe asked before the lock is taken.
-  const inbox = readInbox(now);
+  // Without Gmail the rest still runs, and readTo 0 voids nothing and leaves READ_UP_TO.
+  let inbox = { mails: [], readTo: 0 };
+  try {
+    inbox = readInbox(now);
+  } catch (error) {
+    console.error(error.stack || error);
+  }
   // Looks without the lock first, so buyers do not wait for a run with nothing to do.
   let db = readTabs(MINUTE_TABS);
   const sessions = askStripe(db);
   if (fillBlanks(db, now, random).length || pendingPayments(db).length || noticeRows(db, inbox.mails).length
     || toVoid(db, now, inbox.readTo).length || cardChanges(db, sessions, now).length) {
     const lock = LockService.getScriptLock();
-    if (!lock.tryLock(1000)) return;
+    // Long enough to get a turn in a rush of orders.
+    if (!lock.tryLock(20000)) return;
     try {
       db = readTabs(MINUTE_TABS);
       const save = (changes) => { apply(db, changes); write(changes); };

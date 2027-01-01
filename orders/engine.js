@@ -18,7 +18,8 @@ const notFound = () => refuse('not_found', 'We could not find that.');
 const str = (value) => String(value === undefined || value === null ? '' : value).trim();
 const low = (value) => str(value).toLowerCase();
 const num = (value) => Number(str(value).replace(/[$,\s]/g, ''));
-const limit = (value) => (str(value) === '' ? Infinity : num(value));
+// A typo such as "100 seats" must not mean no limit.
+const limit = (value) => (str(value) === '' ? Infinity : num(value) || 0);
 const cents = (value) => Math.round(num(value) * 100);
 const time = (value) => (value instanceof Date ? value.getTime() : Date.parse(str(value)));
 const iso = (value) => (str(value) === '' || isNaN(time(value)) ? '' : new Date(time(value)).toISOString());
@@ -118,7 +119,7 @@ const holds = (order) => ['waiting', 'paid'].includes(low(order.Status));
 const sameItem = (line, item) => str(line.Item) === str(item.Name) && str(line.Option) === str(item.Option);
 const kindOf = (order, sale) => low(order.Kind || (sale && sale.Kind)) || 'ticket';
 // A forgotten price must not give tickets away. A typed 0 is free on purpose.
-const itemsOf = (db, slug) => db.Items.filter((i) => str(i.Sale) === slug && str(i.Price) !== '' && low(i.Show) !== 'no');
+const itemsOf = (db, slug) => db.Items.filter((i) => str(i.Sale) === slug && str(i.Price) !== '' && !isNaN(num(i.Price)) && low(i.Show) !== 'no');
 
 // The lines that hold a seat: those of waiting and paid orders.
 function heldLines(db, slug) {

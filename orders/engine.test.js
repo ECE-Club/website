@@ -41,6 +41,14 @@ const place = (data, req, random = seeded()) => {
   return out;
 };
 
+test('a typo in a limit means none left, and an item with a typo for a price is hidden', () => {
+  const data = db({ Sales: [sale({ Capacity: '100 seats' })] });
+  assert.equal(e.saleView(data, 'dance', NOW).sale.state, 'sold_out');
+  assert.equal(place(data, request()).ok, false);
+  const items = db({ Items: [item({ Limit: 'ten' }), item({ Name: 'Free?', Price: 'TBD' })] });
+  assert.deepEqual(e.saleView(items, 'dance', NOW).sale.items.map((i) => [i.name, i.left]), [['Ticket', 0]]);
+});
+
 // readRequest
 const read = (body) => e.readRequest(typeof body === 'string' ? body : JSON.stringify(body));
 const orderBody = (over) => ({ action: 'order', captcha: 'x', ...request(), ...over });

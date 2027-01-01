@@ -23,6 +23,9 @@ test('the .ics file escapes text, folds long lines and keeps one uid per ticket'
 
 test('no entry without a start, and four hours without an end', () => {
   assert.equal(eventEntry({ sale: {}, lines: [] }), null);
+  assert.equal(eventEntry({ sale: { 'Event Starts': 'TBD' }, lines: [] }), null);
+  const late = eventEntry({ sale: { 'Event Starts': sale['Event Starts'], 'Event Ends': 'late' }, lines: [] });
+  assert.equal(late.to - late.from, 4 * 3600 * 1000);
   const open = eventEntry({ sale: { 'Event Starts': sale['Event Starts'] }, saleName: 'x', title: 'y', lines: [], link: 'z', uid: 'u' });
   assert.equal(open.to - open.from, 4 * 3600 * 1000);
 });

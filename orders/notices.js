@@ -91,13 +91,17 @@ function toVoid(db, now, readUpTo) {
 }
 
 // What an exec needs to know each morning. Rows with a Note have been dealt with.
-function dailyNote(db, now) {
-  const problems = db.Payments.filter((p) => !String(p.Note || '').trim() && open(p)
+// `readTo` is how far the inbox has been read, or 0 before that is switched on.
+function dailyNote(db, now, readTo) {
+  const toronto = { timeZone: 'America/Toronto', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' };
+  const behind = readTo && now.getTime() - readTo > VOID_AFTER_MS
+    ? `Interac mail has not been read since ${new Date(readTo).toLocaleString('en-US', toronto)} (Toronto time).\n\n` : '';
+  const problems = db.Payments.filter((p) => !String(p.Note || '').trim() && (open(p) || p.Result === 'duplicate, refund due')
     && (p.Result !== 'unmatched' || now.getTime() - when(p.Received) > HOLDS_MS));
-  const waiting = new Set(db.Orders.filter((o) => String(o.Status).toLowerCase() === 'waiting').map((o) => String(o.Code)));
-  const held = db.Lines.filter((l) => waiting.has(String(l.Order))).length;
+  const waiting = new Set(db.Orders.filter((o) => String(o.Status).toLowerCase() === 'waiting').map((o) => String(o.Code).trim().toLowerCase()));
+  const held = db.Lines.filter((l) => waiting.has(String(l.Order).trim().toLowerCase())).length;
   const list = problems.map((p) => `${p.Reference}: ${p.Result}`).join('\n');
-  return `${list || 'Nothing needs you in Payments.'}\n\nSeats held and not paid: ${held}\n`;
+  return `${behind}${list || 'Nothing needs you in Payments.'}\n\nSeats held and not paid: ${held}\n`;
 }
 
 if (typeof module !== 'undefined') module.exports = { readNotice, isGenuine, noticeRows, toVoid, dailyNote };

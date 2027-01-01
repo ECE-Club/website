@@ -110,3 +110,22 @@ test('dailyNote: problems and held seats, and says so when all is well', () => {
   assert.match(note, /Seats held and not paid: 2/);
   assert.match(n.dailyNote({ Orders: [], Lines: [], Payments: [] }, NOW), /Nothing needs you/);
 });
+
+test('dailyNote: money to send back for a duplicate is listed until it has a note', () => {
+  const dup = { Reference: 'R9', Result: 'duplicate, refund due', Received: NOW };
+  const note = (p) => n.dailyNote({ Orders: [], Lines: [], Payments: [p] }, NOW);
+  assert.match(note(dup), /R9: duplicate, refund due/);
+  assert.doesNotMatch(note({ ...dup, Note: 'sent back' }), /R9/);
+});
+
+test('dailyNote: says first when Interac mail has not been read for over 2 hours', () => {
+  const db = { Orders: [], Lines: [], Payments: [] };
+  assert.match(n.dailyNote(db, NOW, NOW - 3 * HOUR).split('\n')[0], /Interac mail has not been read since .*4:00.*Toronto/);
+  assert.doesNotMatch(n.dailyNote(db, NOW, NOW - HOUR), /Interac/);
+  assert.doesNotMatch(n.dailyNote(db, NOW, 0), /Interac/);
+});
+
+test('dailyNote: seats of a hand-typed order count, whatever the capitals and spaces', () => {
+  const db = { Orders: [{ Code: 'M-001', Status: 'waiting' }], Lines: [{ Order: ' m-001 ' }], Payments: [] };
+  assert.match(n.dailyNote(db, NOW), /Seats held and not paid: 1/);
+});

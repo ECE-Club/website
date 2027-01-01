@@ -1,7 +1,8 @@
 // Sends what emails.js says is owed, and notes each one in the Sheet.
 
 const SITE = 'https://ece.skule.ca';
-const SEND_MS = 5 * 60 * 1000;
+// Google stops a run at 6 minutes.
+const SEND_MS = 4 * 60 * 1000;
 // New-order emails stop when this few are left for the day, to keep room for tickets and receipts.
 const KEPT_BACK = 500;
 
@@ -25,23 +26,23 @@ function noteSent(email, now) {
 // Sends what is owed, outside the lock. `db` is the tabs as just read.
 function sendEmails(db, now) {
   if (properties().getProperty('EMAILS') !== 'on') return;
-  const owed = emailsOwed(db, now);
   const cache = CacheService.getScriptCache();
   // Google can overlap runs.
-  if (!owed.length || cache.get('sending')) return;
+  if (!emailsOwed(db, now).length || cache.get('sending')) return;
   cache.put('sending', '1', 360);
   try {
     const stop = Date.now() + SEND_MS;
-    for (const email of owed) {
+    // Read again: an overlapping run may have sent some since `db` was read.
+    for (const email of emailsOwed(readTabs(MINUTE_TABS), now)) {
       const left = MailApp.getRemainingDailyQuota();
       if (Date.now() > stop || left < 1) break;
       if (email.kind === 'placed' && left <= KEPT_BACK) continue;
-      const { to, subject, body, html, ics } = emailText(email, properties().getProperty('SITE_URL') || SITE, CLUB_EMAIL);
       try {
+        const { to, subject, body, html, ics } = emailText(email, properties().getProperty('SITE_URL') || SITE, CLUB_EMAIL);
         const attachments = ics ? [Utilities.newBlob(ics, 'text/calendar', 'event.ics')] : [];
         MailApp.sendEmail({ to, subject, body, htmlBody: html, name: 'ECE Club', attachments });
       } catch (error) {
-        // One bad address must not stop the rest.
+        // One bad address or row must not stop the rest.
         console.error(error.stack || error);
         continue;
       }

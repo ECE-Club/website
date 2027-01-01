@@ -12,8 +12,9 @@ const ORDER = {
 };
 
 // `onRead(tab)` runs after each whole-tab read, to act as a person typing at that moment.
-function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500, card = '' } = {}) {
+function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500, card = '', turnstile = { success: true } } = {}) {
   const stripe = {};
+  const asked = {};
   const log = [];
   const tabs = {};
   const properties = { SHEET_ID: 'x', DOOR_CODE: 'door', CAPTCHA_SECRET: 'x', ...props };
@@ -51,7 +52,7 @@ function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500, card 
       getAll: (keys) => Object.fromEntries(keys.filter((k) => k in cached).map((k) => [k, cached[k]])),
       putAll: (all) => Object.assign(cached, all),
     }) },
-    LockService: { getScriptLock: () => ({ tryLock: () => { log.push('lock'); return true; }, waitLock: () => {}, releaseLock: () => {} }) },
+    LockService: { getScriptLock: () => ({ tryLock: (ms) => { log.push(`lock ${ms}`); return true; }, waitLock: () => {}, releaseLock: () => {} }) },
     MailApp: { getRemainingDailyQuota: () => quota - sent.length, sendEmail: (m) => { sent.push(m); } },
     Gmail: { Users: { Messages: {
       list: () => ({ messages: inbox.map((m) => ({ id: m.id })) }),
@@ -62,7 +63,8 @@ function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500, card 
       },
     } } },
     UrlFetchApp: { fetch: (url, options) => {
-      let body = { success: true };
+      if (url.includes('turnstile')) asked.options = options;
+      let body = turnstile;
       const path = url.split('api.stripe.com/v1/checkout/sessions')[1];
       if (path === '') {
         stripe.cs_1 = { status: 'open', payment_status: 'unpaid', url: 'https://checkout.stripe.com/c/1' };
@@ -84,7 +86,7 @@ function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500, card 
   const rows = (tab) => tabs[tab].slice(1).map((r) => Object.fromEntries(tabs[tab][0].map((h, i) => [h, r[i]])));
   add('Sales', { Slug: 'dance', Name: 'Dance', Type: 'Dance', Kind: 'ticket', Status: 'open', Card: card });
   add('Items', { Sale: 'dance', Name: 'Ticket', Price: 130 });
-  return { stripe, log, cached, add, rows, sent, properties, post: (body) => run('doPost', { postData: { contents: JSON.stringify(body) } }), minute: () => run('everyMinute') };
+  return { asked, stripe, log, cached, add, rows, sent, properties, post: (body) => run('doPost', { postData: { contents: JSON.stringify(body) } }), minute: () => run('everyMinute') };
 }
 const count = (log, start) => log.filter((l) => l.startsWith(start)).length;
 
@@ -239,4 +241,81 @@ test('a card payment goes through Stripe to paid, and nothing is offered without
   assert.equal(g.rows('Orders')[0]['Card Session'], 'done:cs_1');
   assert.equal(g.rows('Payments')[0].Result, 'approved');
   assert.equal(g.post({ action: 'view', token: TOKEN }).order.total, order.cardTotal);
+});
+
+// Cards are on once Stripe is set up. The fake Stripe never looks at the value.
+const withCards = () => ({ card: 'yes', props: { STRIPE_KEY: crypto.randomUUID() } });
+
+test('an upper-case link still opens the order and its card payment', () => {
+  const g = google(withCards());
+  const link = crypto.randomUUID();
+  g.post({ ...ORDER, token: link });
+  assert.equal(g.post({ action: 'view', token: link.toUpperCase() }).order.card, true);
+  assert.equal(g.post({ action: 'card', token: link.toUpperCase() }).ok, true);
+});
+
+test('a slower second tap does not overwrite a session already handed out', (t) => {
+  t.mock.method(console, 'error', () => {});
+  let armed = false;
+  const g = google({ ...withCards(), onRead: (tab, tabs) => {
+    if (tab !== 'Payments' || !armed) return;
+    armed = false;
+    tabs.Orders[1][tabs.Orders[0].indexOf('Card Session')] = 'cs_other';
+  } });
+  g.post(ORDER);
+  armed = true;
+  assert.equal(g.post({ action: 'card', token: TOKEN }).ok, false);
+  assert.equal(g.rows('Orders')[0]['Card Session'], 'cs_other');
+});
+
+test('when Gmail fails, typed payments and emails still work and the inbox mark stays', (t) => {
+  t.mock.method(console, 'error', () => {});
+  const inbox = { map: () => { throw new Error('Gmail is down'); } };
+  const g = google({ inbox, props: { READ_UP_TO: '1', EMAILS: 'on' } });
+  const { order } = g.post(ORDER);
+  g.add('Orders', { Code: 'M-001', Name: 'By Hand', Sale: 'dance', Status: 'waiting', Deadline: new Date(Date.now() - 3 * 3600 * 1000) });
+  g.add('Payments', { Ready: true, Reference: 'R1', Amount: order.total, Message: `${order.code} John Doe` });
+  g.minute();
+  assert.deepEqual(g.rows('Orders').map((o) => o.Status), ['paid', 'waiting']);
+  assert.ok(g.sent.length);
+  assert.equal(g.properties.READ_UP_TO, '1');
+});
+
+test('the every-minute run waits 20 seconds for the lock', () => {
+  const g = google();
+  g.post(ORDER);
+  g.add('Orders', { Code: 'M-001', Name: 'By Hand', Sale: 'dance', Status: 'waiting' });
+  g.minute();
+  assert.ok(g.log.includes('lock 20000'));
+});
+
+test('an email an overlapping run has just sent is not sent again', () => {
+  let armed = false;
+  const g = google({ props: { EMAILS: 'on' }, onRead: (tab, tabs) => {
+    if (tab !== 'Payments' || !armed) return;
+    armed = false;
+    tabs.Orders[1][tabs.Orders[0].indexOf('Emails Sent')] = 'placed';
+  } });
+  g.post(ORDER);
+  armed = true;
+  g.minute();
+  assert.equal(g.sent.length, 0);
+});
+
+test('one row that cannot be written up does not stop the other emails', (t) => {
+  t.mock.method(console, 'error', () => {});
+  const g = google({ props: { EMAILS: 'on' } });
+  g.add('Sales', { Slug: 'bad', Name: 'Bad', Venue: { toString: () => { throw new Error('broken cell'); } } });
+  g.add('Orders', { Code: 'M-001', Name: 'By Hand', Sale: 'bad', Status: 'void', Email: 'bad@example.com' });
+  g.post(ORDER);
+  g.minute();
+  assert.deepEqual(g.sent.map((m) => m.to), ['john@example.com']);
+});
+
+test('a refused captcha logs Cloudflare\'s reasons and nothing else', (t) => {
+  const logged = t.mock.method(console, 'error', () => {});
+  const g = google({ turnstile: { success: false, 'error-codes': ['invalid-input-response'] } });
+  assert.equal(g.post(ORDER).reason, 'captcha');
+  assert.deepEqual(logged.mock.calls.map((c) => c.arguments), [['Captcha refused:', 'invalid-input-response']]);
+  assert.equal(g.asked.options.muteHttpExceptions, true);
 });

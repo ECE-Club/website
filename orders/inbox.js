@@ -64,7 +64,7 @@ function backup(now) {
 // The note is sent even when all is well: no note means the script has stopped.
 function daily() {
   const now = new Date();
-  MailApp.sendEmail({ to: CLUB_EMAIL, subject: 'Orders: daily check', body: dailyNote(readTabs(MINUTE_TABS), now), name: 'ECE Club' });
+  MailApp.sendEmail({ to: CLUB_EMAIL, subject: 'Orders: daily check', body: dailyNote(readTabs(MINUTE_TABS), now, Number(properties().getProperty('READ_UP_TO'))), name: 'ECE Club' });
   backup(now);
 }
 

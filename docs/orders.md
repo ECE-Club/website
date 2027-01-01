@@ -4,13 +4,13 @@ The "Orders" Google Sheet is the database and the admin page. The website and a 
 
 ## Everyday jobs
 
-- **New sale:** Add one row to Sales and one row to Items for each item. Give the sale a short Slug such as `dinner-dance-2027`; its page is `/buy/<Slug>`. Price is the card price. Set Status to `open` when the sale should be visible. For a new kind of event, first add its name to Types, then run `setup` again from the script editor so its rows get a colour.
+- **New sale:** Add one row to Sales and one row to Items for each item. Give the sale a short Slug such as `dinner-dance-2027`; its page is `/buy/<Slug>`. Price is the card price. A Capacity or Limit that is not a number counts as 0, and an item whose Price is not a number is hidden. A date in Opens or Closes without a time means the start of that day. Set Status to `open` when the sale should be visible. For a new kind of event, first add its name to Types, then run `setup` again from the script editor so its rows get a colour.
 - **E-transfer arrived:** The script reads the Interac notice and adds the Payments row itself, usually within 2 minutes. To add one by hand (cash, or a notice it could not read), fill in the reference, amount, sender name and message, then tick Ready.
 - **Part payment:** Result says `partial`. The order stays unpaid with the same deadline until the total arrives; the buyer's reminder states the balance. If it is cancelled, the row changes to `flagged: void, refund due`: send the money back by hand.
 - **Overpaid:** The order is paid and the row says how much to send back.
 - **Refused or unreadable:** `flagged: refused` means Google could not confirm the mail came from Interac. `flagged: unreadable` means it did but the layout was not understood, so enter the payment by hand. In both, the Reference is the Gmail message ID.
 - **Overdue orders** are cancelled by the script 2 hours after the deadline, once it has read the inbox past that time.
-- **Flagged, unmatched or duplicate:** Check the notice. To accept the payment, put the order's code in Approved Order, write the reason in Note and clear Result. A duplicate means the money must be sent back.
+- **Flagged, unmatched or duplicate:** Check the notice. To accept the payment, put the order's code in Approved Order, write the reason in Note and clear Result. A duplicate means the money must be sent back; write that in Note when it is done.
 - **Cash or sponsor:** Place the order on the website, then add a Payments row with a new reference such as `CASH-1` (never reuse a number) and put the order's code in Approved Order. For a free ticket, use a 100% discount code.
 - **Discount code:** Add a row to Discounts and give the code out yourself. Sale is required. Off is a number of dollars or a percentage such as `100%`. Limit is the number of orders that may use it.
 - **Wrong name on a ticket:** Change Person in Lines and write the reason in the order's Note.
@@ -35,9 +35,9 @@ The Door tab shows the numbers paid, admitted and still to come for the sale pic
 
 ## Emails
 
-The script emails the buyer when an order is placed, halfway to the deadline if it is still unpaid (the only place that states the time limit, and it shows any balance), when it is paid, cancelled or refunded, and emails each ticket to its holder. **Resend:** clear the order's Emails Sent cell, or the line's Emailed At. **Switch off:** run `stopEmails` in the script editor. **Switch on:** run `startEmails`, which first marks everything already due as sent so past buyers are not emailed. Do not switch on the live script until the ordering pages are on ece.skule.ca, because the emails link to them.
+The script emails the buyer when an order is placed, halfway to the deadline if it is still unpaid and the deadline has not passed (the only place that states the time limit, and it shows any balance), when it is paid, cancelled or refunded, and emails each ticket to its holder. **Resend:** clear the order's Emails Sent cell, or the line's Emailed At. **Switch off:** run `stopEmails` in the script editor. **Switch on:** run `startEmails`, which first marks everything already due as sent so past buyers are not emailed. Do not switch on the live script until the ordering pages are on ece.skule.ca, because the emails link to them.
 
-The emails show the event date, time and venue from the Sales columns **Event Starts**, **Event Ends** and **Venue**; an empty one is left out. The design is `orders/email/card.mjml` ([MJML](https://mjml.io)); after changing it run `node orders/email/build.js`, then push.
+The emails show the event date, time and venue from the Sales columns **Event Starts**, **Event Ends** and **Venue**; an empty one, or one that is not a date, is left out. The design is `orders/email/card.mjml` ([MJML](https://mjml.io)); after changing it run `node orders/email/build.js`, then push.
 
 Ticket emails, and the payment email for ticket orders, have an **Add to Google Calendar** link and an `event.ics` file for Apple and Outlook. The entry holds the guest's name, ticket type, order code and ticket link.
 
@@ -63,7 +63,7 @@ The button **Pay by card** shows when Script Properties holds `STRIPE_KEY` and t
 
 ## Daily check, backups and restoring
 
-Each morning the script emails the club address a list of payments that need someone, and the number of seats held and not paid. **No email means the script has stopped:** open its Executions page. It also copies the Sheet into a "backups" folder beside it and keeps 14.
+Each morning the script emails the club address a list of payments that need someone (duplicates to send back included), and the number of seats held and not paid. If Interac mail has not been read for over 2 hours, its first line says so: open the Executions page. Meanwhile payments typed by hand, card payments and emails carry on, and no order is cancelled. **No email means the script has stopped:** open its Executions page. It also copies the Sheet into a "backups" folder beside it and keeps 14.
 
 To restore: pause the sales, open the copy you want, and paste each tab's rows back into the live Sheet, keeping the same Sheet so its ID does not change. Check Payments against the bank statement for anything after the copy was made.
 
@@ -74,7 +74,7 @@ Do every step in the club Google account. There are two copies of the script and
 1. **Sheet and script.** Make an empty Google Sheet called "Orders" in the club's shared drive, and a standalone Apps Script project at script.google.com. Do not attach the script to the Sheet, because anyone who can edit the Sheet could then act as the club. Turn on the Apps Script API at script.google.com/home/usersettings. On your computer run `npx @google/clasp login`, put a `.clasp.json` file containing `{"scriptId":"<the script's ID>"}` in the `orders` folder (git ignores it), and run `npx @google/clasp push` from that folder. Run `npx @google/clasp logout` when you are done.
 2. **Captcha keys.** At dash.cloudflare.com, signed up with the club address, open Turnstile and add a widget for `ece.skule.ca` in Managed mode. No card is needed and the domain does not move. The site key goes in `src/config.js`. The secret key goes only in Script Properties. The test copy uses Cloudflare's published test keys: https://developers.cloudflare.com/turnstile/troubleshooting/testing/
 3. **Script Properties.** In the script's Project Settings add `SHEET_ID` (from the Sheet's address), `DOOR_CODE` (20 random characters, changed for each event) and `CAPTCHA_SECRET`. Never put these in the repository. If the door code or the secret is missing, the script refuses instead of letting people through.
-4. **Setup and trigger.** In the editor choose the function `setup` and press Run, then allow the permissions it asks for. It builds the tabs, dropdowns, checkboxes, the Door tab and the every-minute trigger, and it is safe to run again. Check under Triggers that `everyMinute` is listed once.
+4. **Setup and trigger.** In the editor choose the function `setup` and press Run, then allow the permissions it asks for. It builds the tabs, dropdowns, checkboxes, the Door tab and the every-minute trigger, and it is safe to run again. On an older Sheet it adds missing headings after the last column, except on Lines, where it stops and names the missing one. Check under Triggers that `everyMinute` is listed once.
 5. **Deploy.** Choose Deploy, then New deployment, then Web app, run as the club account, access "Anyone". Put the web address in `ORDERS_URL` in `src/config.js`. For later releases, push and then edit the same deployment and pick a new version, which keeps the address.
 6. **Payments reading and daily jobs.** Run `authorize` once and allow every permission, then run `startJobs`. Script Property `READ_UP_TO` then holds how far the inbox has been read.
 

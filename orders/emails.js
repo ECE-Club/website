@@ -10,13 +10,15 @@ const ORDER_OF = ['ticket', 'paid', 'void', 'refunded', 'reminder', 'balance', '
 
 const dollarsOf = (value) => `$${Number(value).toFixed(2)}`;
 const timeOf = (value) => (value instanceof Date ? value.getTime() : Date.parse(value));
+// As the engine joins Lines to Orders, so rows typed by hand are found.
+const sameCode = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
 
 function emailsOwed(db, now) {
   const owed = [];
   db.Orders.filter((o) => String(o.Code) && String(o.Email)).forEach((order) => {
     const status = String(order.Status).toLowerCase();
     const sent = String(order['Emails Sent'] || '').split(' ');
-    const lines = db.Lines.filter((l) => String(l.Order) === String(order.Code));
+    const lines = db.Lines.filter((l) => sameCode(l.Order, order.Code));
     const payments = db.Payments.filter((p) => String(p['Order Code']) === String(order.Code));
     const paid = payments.filter((p) => p.Result === 'partial').reduce((sum, p) => sum + Math.round(Number(p.Amount) * 100), 0) / 100;
     const sale = db.Sales.find((s) => String(s.Slug) === String(order.Sale));
@@ -31,7 +33,8 @@ function emailsOwed(db, now) {
       // The reminder goes halfway to the deadline, and is the only email that states it.
       const due = now.getTime() >= created + (timeOf(order.Deadline) - created) / 2;
       const flagged = payments.some((p) => String(p.Result).startsWith('flagged'));
-      if (due && !flagged && !sent.includes('reminder') && sent.includes('placed')) add('reminder', paid ? ['reminder', balance] : ['reminder']);
+      const late = now.getTime() >= timeOf(order.Deadline);
+      if (due && !late && !flagged && !sent.includes('reminder') && sent.includes('placed')) add('reminder', paid ? ['reminder', balance] : ['reminder']);
       else if (paid && sent.includes('reminder') && !sent.includes(balance)) add('balance', [balance]);
     }
     if (status === 'paid') {
@@ -99,9 +102,9 @@ const WORDS = {
 // The details table. Event rows appear once the sale has them filled in.
 function detailRows({ kind, order, line, sale, saleName, charged }) {
   const rows = [[order.Kind === 'merch' ? 'Order' : 'Event', saleName]];
-  const starts = sale && sale['Event Starts'];
+  const starts = sale && dateOf(sale['Event Starts']);
   if (starts) {
-    const ends = sale['Event Ends'];
+    const ends = dateOf(sale['Event Ends']);
     rows.push(['Date', inToronto(starts, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })]);
     rows.push(['Time', ends ? `${clock(starts)} to ${clock(ends)}` : clock(starts)]);
   }
@@ -119,7 +122,7 @@ const payBox = ({ kind, order, paid }, payTo) => (['placed', 'reminder', 'balanc
 <div style="font-size:15px">Message <strong style="font-size:18px">${escapeHtml(`${order.Code} ${order.Name}`)}</strong></div>
 <div style="font-size:13px;color:#4a5b7c;margin-top:6px">Please send it in one e-transfer.</div></div>` : '');
 
-const dateTile = (starts) => (starts ? `<div style="display:inline-block;text-align:center;border:1px solid #c5d3ea;border-top:5px solid #c39a35;border-radius:10px;padding:8px 24px;margin:6px 0">
+const dateTile = (starts) => (dateOf(starts) ? `<div style="display:inline-block;text-align:center;border:1px solid #c5d3ea;border-top:5px solid #c39a35;border-radius:10px;padding:8px 24px;margin:6px 0">
 <div style="font-size:42px;font-weight:bold;line-height:1.1">${inToronto(starts, { day: 'numeric' })}</div>
 <div style="font-size:13px;font-weight:bold;letter-spacing:3px">${inToronto(starts, { month: 'long' }).toUpperCase()}</div></div>` : '');
 

@@ -1,15 +1,17 @@
 // The event as a calendar entry: a Google Calendar link, and an .ics file for Apple and Outlook. No Google calls.
 
 const HOUR_MS = 3600 * 1000;
+// A cell such as TBD counts as empty.
+const dateOf = (value) => (value && !isNaN(new Date(value).getTime()) ? value : '');
 // 20270213T010000Z
 const stamp = (time) => new Date(time).toISOString().replace(/[-:]|\.\d{3}/g, '');
 
 // Null until the sale says when it starts. Without an end, four hours.
 function eventEntry({ sale, saleName, title, lines, link, uid }) {
-  const starts = sale && sale['Event Starts'];
+  const starts = sale && dateOf(sale['Event Starts']);
   if (!starts) return null;
   const from = new Date(starts).getTime();
-  const to = sale['Event Ends'] ? new Date(sale['Event Ends']).getTime() : from + 4 * HOUR_MS;
+  const to = dateOf(sale['Event Ends']) ? new Date(sale['Event Ends']).getTime() : from + 4 * HOUR_MS;
   return {
     uid, from, to, name: saleName, where: String(sale.Venue || ''), link,
     details: [title, ...lines, link].join('\n'),
@@ -34,4 +36,4 @@ const icsFile = (entry, now) => [
   'END:VEVENT', 'END:VCALENDAR', '',
 ].map((line) => (line ? fold(line) : line)).join('\r\n');
 
-if (typeof module !== 'undefined') module.exports = { eventEntry, googleLink, icsFile };
+if (typeof module !== 'undefined') module.exports = { dateOf, eventEntry, googleLink, icsFile };

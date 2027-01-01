@@ -19,7 +19,7 @@ function stripeCall(path, form, idempotencyKey) {
 function view(token) {
   const db = readTabs(VIEW_TABS);
   const answer = orderView(db, token);
-  if (answer.ok) answer.order.card = Boolean(stripeKey()) && canPayByCard(db, db.Orders.find((o) => String(o.Token) === token), new Date());
+  if (answer.ok) answer.order.card = Boolean(stripeKey()) && canPayByCard(db, findOrder(db, token), new Date());
   return answer;
 }
 
@@ -27,7 +27,7 @@ function view(token) {
 function startCard(token) {
   const now = new Date();
   const db = readTabs(VIEW_TABS);
-  const order = db.Orders.find((o) => String(o.Token) === token);
+  const order = findOrder(db, token);
   if (!stripeKey() || !order || !canPayByCard(db, order, now)) return failure('card', 'This order cannot be paid by card.');
   const existing = openSession(order);
   if (existing) {
@@ -41,7 +41,8 @@ function startCard(token) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    write([{ tab: 'Orders', where: { Code: order.Code }, set: { 'Card Session': session.id } }]);
+    // Only over the value read above: a slower second tap must not replace a session already handed out.
+    write([{ tab: 'Orders', where: { Code: order.Code, 'Card Session': order['Card Session'] || '' }, set: { 'Card Session': session.id } }]);
   } finally {
     lock.releaseLock();
   }

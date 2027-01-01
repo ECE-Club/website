@@ -1,5 +1,5 @@
 // Run setup() once from the Apps Script editor. It is safe to run again: it only writes headings on an
-// empty tab, formats, dropdowns and formulas, and never clears anything that was typed.
+// empty tab, headings a tab lacks, formats, dropdowns and formulas, and never clears anything that was typed.
 
 const HEADINGS = {
   Types: 'Name',
@@ -69,7 +69,11 @@ function setupTab(book, tab) {
   const sheet = book.getSheetByName(tab) || book.insertSheet(tab);
   const headings = HEADINGS[tab].split(', ');
   if (sheet.getLastRow() === 0) sheet.getRange(1, 1, 1, headings.length).setValues([headings]).setFontWeight('bold');
-  headings.forEach((heading) => columnOf(sheet, heading));
+  headings.forEach((heading) => {
+    // Lines is left to fail: its formula columns must stay last.
+    if (tab !== 'Lines') addHeading(sheet, heading);
+    columnOf(sheet, heading);
+  });
   sheet.setFrozenRows(1);
   const spare = ROWS - sheet.getMaxRows();
   if (spare > 0) sheet.insertRowsAfter(sheet.getMaxRows(), spare);
@@ -84,6 +88,14 @@ function setupTab(book, tab) {
   if (CHECKBOXES[tab]) {
     below(sheet, CHECKBOXES[tab]).setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build());
   }
+}
+
+// A Sheet made before a heading existed gets it after the last column.
+function addHeading(sheet, heading) {
+  const last = sheet.getLastColumn();
+  if (sheet.getRange(1, 1, 1, last).getValues()[0].includes(heading)) return;
+  if (last === sheet.getMaxColumns()) sheet.insertColumnAfter(last);
+  sheet.getRange(1, last + 1).setValue(heading).setFontWeight('bold');
 }
 
 function columnOf(sheet, heading) {
@@ -172,4 +184,4 @@ function doorTab(book, letter) {
   door.getRange('A8').setFormula(`=IFERROR(SORT(FILTER(${list},${absent})),"")`);
 }
 
-if (typeof module !== 'undefined') module.exports = { typeColours };
+if (typeof module !== 'undefined') module.exports = { typeColours, setupTab };

@@ -24,8 +24,19 @@ test('the request asks for the card total in cents and changes its key after a f
   const first = s.sessionRequest(order(), 'Dance', 'https://site.test', now);
   assert.equal(first.form['line_items[0][price_data][unit_amount]'], '13000');
   assert.equal(first.form.success_url, 'https://site.test/order?card=done#tok');
-  assert.equal(first.idempotencyKey, 'tok:first');
-  assert.equal(s.sessionRequest(order({ 'Card Session': 'done:cs_1' }), 'Dance', 'x', now).idempotencyKey, 'tok:done:cs_1');
+  const slot = now.getTime() / 600000;
+  assert.equal(first.idempotencyKey, `tok:first:${slot}`);
+  assert.equal(s.sessionRequest(order({ 'Card Session': 'done:cs_1' }), 'Dance', 'x', now).idempotencyKey, `tok:done:cs_1:${slot}`);
+});
+
+test('two taps inside ten minutes ask for exactly the same thing, and the next window does not', () => {
+  const at = (ms) => s.sessionRequest(order(), 'Dance', 'x', new Date(now.getTime() + ms));
+  assert.deepEqual(at(599999), at(0));
+  assert.notEqual(at(600000).idempotencyKey, at(0).idempotencyKey);
+  for (const ms of [0, 599999]) {
+    const left = Number(at(ms).form.expires_at) * 1000 - (now.getTime() + ms);
+    assert.ok(left > 30 * 60000 && left <= 41 * 60000);
+  }
 });
 
 test('a paid session becomes one approved Payments row, and part payments are to be refunded', () => {
