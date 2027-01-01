@@ -23,6 +23,7 @@ const limit = (value) => (str(value) === '' ? Infinity : num(value) || 0);
 const cents = (value) => Math.round(num(value) * 100);
 const time = (value) => (value instanceof Date ? value.getTime() : Date.parse(str(value)));
 const iso = (value) => (str(value) === '' || isNaN(time(value)) ? '' : new Date(time(value)).toISOString());
+const unreadable = (value) => str(value) !== '' && isNaN(time(value));
 const ticked = (value) => value === true || low(value) === 'true';
 const sum = (values) => values.reduce((a, b) => a + b, 0);
 
@@ -61,7 +62,7 @@ const FIELDS = {
   view: { token: isToken },
   card: { token: isToken },
   ticket: { token: isToken },
-  checkin: { token: isToken, door: isText(100), scan: isToken },
+  checkin: { token: isToken, door: isText(100), scan: isToken, sale: isText(80) },
 };
 
 // Copies only the expected fields. Returns null if any is wrong.
@@ -80,7 +81,7 @@ function pickLine(source) {
   const line = pick(source, LINE_FIELDS);
   if (!line) return null;
   const answers = Object.entries(source.answers || {});
-  if (answers.length > 20 || !answers.every(([q, a]) => q.length <= 200 && typeof a === 'string' && a.length <= 300)) return null;
+  if (answers.length > 20 || !answers.every(([, a]) => typeof a === 'string' && a.length <= 300)) return null;
   line.answers = Object.fromEntries(answers);
   return line;
 }
@@ -137,6 +138,7 @@ function hasRoom(db, sale, lines) {
   });
 }
 
+const etransferOff = (sale) => num(sale['E-transfer Discount']) || 0;
 const perOrder = (sale) => low(sale['Discount Per']) === 'order' || (str(sale['Discount Per']) === '' && low(sale.Kind) === 'merch');
 
 function describeSale(db, sale, now) {
@@ -149,14 +151,15 @@ function describeSale(db, sale, now) {
     left: left(limit(item.Limit), held.filter((l) => sameItem(l, item)).length),
   }));
   let state = 'open';
-  if (low(sale.Status) === 'paused') state = 'paused';
+  // A typo in a date must not open or keep open a sale.
+  if (low(sale.Status) === 'paused' || unreadable(sale.Opens) || unreadable(sale.Closes)) state = 'paused';
   else if (now.getTime() < time(sale.Opens)) state = 'early';
   else if (now.getTime() > time(sale.Closes)) state = 'closed';
   else if (saleLeft === 0 || items.every((item) => item.left === 0)) state = 'sold_out';
   return {
     slug, name: str(sale.Name), type: str(sale.Type), kind: low(sale.Kind) || 'ticket', state,
     opens: iso(sale.Opens), closes: iso(sale.Closes), details: str(sale.Details),
-    etransferDiscount: num(sale['E-transfer Discount']), discountPer: perOrder(sale) ? 'order' : 'item',
+    etransferDiscount: etransferOff(sale), discountPer: perOrder(sale) ? 'order' : 'item',
     card: low(sale.Card) === 'yes', guests: low(sale.Guests) === 'yes',
     questions: str(sale.Questions).split(';').map(str).filter(Boolean),
     maxPerOrder: Math.min(MAX_PER_ORDER, num(sale['Max Per Order']) || MAX_PER_ORDER),
@@ -176,6 +179,7 @@ function saleView(db, slug, now) {
 // A date typed without a time lasts to the end of that day.
 function expired(value, now) {
   if (str(value) === '') return false;
+  if (unreadable(value)) return true;
   const at = new Date(time(value));
   const dayOnly = at.getHours() === 0 && at.getMinutes() === 0;
   return now.getTime() > at.getTime() + (dayOnly ? 24 * 3600 * 1000 : 0);
@@ -198,7 +202,9 @@ function totals(sale, lines, discount, now, used) {
       card -= sum(matching.map((l) => off(discount, num(l.Price))));
     }
   }
-  const saving = num(sale['E-transfer Discount']) * (perOrder(sale) ? 1 : lines.length);
+  // Never more than the price it comes off, as the order page shows it.
+  const most = etransferOff(sale);
+  const saving = perOrder(sale) ? Math.min(most, card) : sum(lines.map((l) => Math.min(most, num(l.Price))));
   const round = (value) => Math.max(0, Math.round(value * 100) / 100);
   return { ok: true, total: round(card - saving), cardTotal: round(card) };
 }
@@ -387,6 +393,8 @@ function matchPayment(db, payment, now) {
   if (closed) return done(`flagged: ${status}`, order);
   if (!nameMatches(order.Name, read.name) && !nameMatches(order.Name, payment.Sender)) return done('flagged: name', order);
   if (!(cents(payment.Amount) > 0)) return done('flagged: amount', order);
+  // A blank or mistyped Total would otherwise count as nothing owed.
+  if (str(order.Total) === '' || !Number.isFinite(num(order.Total))) return done('flagged: order total', order);
   // Part payments add up. The order keeps its deadline, and what is over goes back by hand.
   const over = cents(payment.Amount) + cents(partPaid(db, order)) - cents(order.Total);
   if (over < 0) return done('partial', order);
@@ -436,7 +444,7 @@ function findTicket(db, token) {
   return {
     order, line,
     ticket: {
-      token: str(line ? line.Token : order.Token), kind, saleName: str(sale ? sale.Name : order.Sale),
+      token: str(line ? line.Token : order.Token), kind, saleSlug: str(order.Sale), saleName: str(sale ? sale.Name : order.Sale),
       status: low(order.Status) || 'waiting', person: str(line ? line.Person : order.Name),
       item: line ? items[0].item : '', option: line ? items[0].option : '',
       usedAt: iso(line ? line['Used At'] : order['Collected At']), items,
@@ -449,10 +457,12 @@ function ticketView(db, token) {
   return found ? { ok: true, ticket: found.ticket } : notFound();
 }
 
-function checkIn(db, token, now) {
+// `sale` is the event this door is for, or empty from a phone that has not chosen one.
+function checkIn(db, token, now, sale) {
   const found = findTicket(db, token);
   if (!found) return notFound();
   const { order, line, ticket } = found;
+  if (sale && sale !== ticket.saleSlug) return refuse('other_sale', `This ticket is for ${ticket.saleName}.`);
   if (ticket.status === 'void') return refuse('void', 'This order was cancelled.');
   if (ticket.status === 'refunded') return refuse('refunded', 'This order was refunded.');
   if (ticket.status !== 'paid') return refuse('unpaid', 'This order is not paid.');
@@ -484,7 +494,7 @@ function runBatch(db, entries, answered, now, random) {
     .sort((a, b) => a.at - b.at)
     .forEach(({ id, request }) => {
       try {
-        const out = request.action === 'order' ? placeOrder(db, request, now, random) : checkIn(db, request.token, now);
+        const out = request.action === 'order' ? placeOrder(db, request, now, random) : checkIn(db, request.token, now, request.sale);
         apply(db, out.changes || []);
         changes.push(...(out.changes || []));
         answers[id] = Object.assign({}, out);

@@ -1,6 +1,29 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { typeColours, setupTab } = require('./setup');
+const { typeColours, setupTab, protectLookups } = require('./setup');
+
+test('the Lines lookup columns warn before an edit, once however often setup runs', () => {
+  const protections = [{ getDescription: () => 'theirs', remove: () => assert.fail('removed an exec\'s protection') }];
+  const headings = ['Order', 'Sale', 'Status'];
+  const sheet = {
+    getName: () => 'Lines', getLastColumn: () => 3, getProtections: () => protections.slice(),
+    getRange: (a1, column) => (column ? { getValues: () => [headings] } : { protect: () => {
+      const protection = {
+        range: a1,
+        setDescription: (text) => { protection.getDescription = () => text; return protection; },
+        setWarningOnly: (on) => { protection.warning = on; return protection; },
+        remove: () => protections.splice(protections.indexOf(protection), 1),
+      };
+      protections.push(protection);
+      return protection;
+    } }),
+  };
+  globalThis.SpreadsheetApp = { ProtectionType: { RANGE: 'RANGE' } };
+  protectLookups(sheet);
+  protectLookups(sheet);
+  delete globalThis.SpreadsheetApp;
+  assert.deepEqual(protections.slice(1).map((p) => [p.range, p.warning]), [['B:B', true], ['C:C', true]]);
+});
 
 // One tab with the given headings, and no spare columns.
 function tab(name, headings) {

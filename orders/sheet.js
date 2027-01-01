@@ -77,12 +77,12 @@ function readTabs(tabs) {
 // writing, and if they are not empty the tab is read again.
 function append(tab, rows) {
   const sheet = sheetOf(tab);
-  const formulas = tab === 'Lines' ? ['Sale', 'Status'] : [];
   for (let tries = 0; tries < 3; tries++) {
     const values = tries ? readTab(tab) : seen[tab];
     const headings = values[0];
-    // The formula columns are last and are never written.
-    const width = formulas.length ? headings.indexOf(formulas[0]) : headings.length;
+    // The formula columns are last and are never written. Their headings can break, so stop at our own last one.
+    const width = tab === 'Lines' ? headings.indexOf('Emailed At') + 1 : headings.length;
+    const formulas = headings.slice(width);
     const start = freeRow(values, KEYS[tab], rows.length, formulas) + 1;
     const spare = start + rows.length - 1 - sheet.getMaxRows();
     if (spare > 0) sheet.insertRowsAfter(sheet.getMaxRows(), spare + 100);

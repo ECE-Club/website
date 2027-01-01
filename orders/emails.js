@@ -6,6 +6,8 @@ if (typeof require !== 'undefined' && typeof LAYOUT === 'undefined') globalThis.
 
 if (typeof require !== 'undefined' && typeof eventEntry === 'undefined') Object.assign(globalThis, require('./calendar.js'));
 
+if (typeof require !== 'undefined' && typeof repeatedIn === 'undefined') Object.assign(globalThis, require('./notices.js'));
+
 const ORDER_OF = ['ticket', 'paid', 'void', 'refunded', 'reminder', 'balance', 'placed'];
 
 const dollarsOf = (value) => `$${Number(value).toFixed(2)}`;
@@ -15,7 +17,9 @@ const sameCode = (a, b) => String(a).trim().toLowerCase() === String(b).trim().t
 
 function emailsOwed(db, now) {
   const owed = [];
-  db.Orders.filter((o) => String(o.Code) && String(o.Email)).forEach((order) => {
+  // A code or ticket link used twice could send one person's order to another. dailyNote lists them.
+  const twice = new Set([...repeatedIn(db.Orders, 'Code'), ...repeatedIn(db.Lines, 'Token')].flat());
+  db.Orders.filter((o) => String(o.Code) && String(o.Email) && !twice.has(o)).forEach((order) => {
     const status = String(order.Status).toLowerCase();
     const sent = String(order['Emails Sent'] || '').split(' ');
     const lines = db.Lines.filter((l) => sameCode(l.Order, order.Code));
@@ -32,13 +36,13 @@ function emailsOwed(db, now) {
       const balance = `balance:${Math.round(paid * 100)}`;
       // The reminder goes halfway to the deadline, and is the only email that states it.
       const due = now.getTime() >= created + (timeOf(order.Deadline) - created) / 2;
-      const flagged = payments.some((p) => String(p.Result).startsWith('flagged'));
+      const flagged = payments.some((p) => String(p.Result).startsWith('flagged') && !String(p.Note || '').trim());
       const late = now.getTime() >= timeOf(order.Deadline);
       if (due && !late && !flagged && !sent.includes('reminder') && sent.includes('placed')) add('reminder', paid ? ['reminder', balance] : ['reminder']);
       else if (paid && sent.includes('reminder') && !sent.includes(balance)) add('balance', [balance]);
     }
     if (status === 'paid') {
-      if (String(order.Kind).toLowerCase() !== 'merch') lines.filter((l) => l.Token && !l['Emailed At']).forEach((l) => add('ticket', [], l));
+      if (String(order.Kind).toLowerCase() !== 'merch') lines.filter((l) => l.Token && !l['Emailed At'] && !twice.has(l)).forEach((l) => add('ticket', [], l));
       once('paid');
     }
     if (status === 'void') once('void');

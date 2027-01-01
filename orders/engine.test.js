@@ -68,8 +68,10 @@ test('readRequest keeps only the expected fields', () => {
   assert.deepEqual(out.request, { action: 'order', captcha: 'x', ...request() });
   assert.deepEqual(read({ action: 'view', token: T1, x: 1 }).request, { action: 'view', token: T1 });
   assert.deepEqual(read({ action: 'sale', slug: 'dance' }).request, { action: 'sale', slug: 'dance' });
-  const scanned = { action: 'checkin', token: T1, door: 'd', scan: T2 };
+  const scanned = { action: 'checkin', token: T1, door: 'd', scan: T2, sale: 'dance' };
   assert.deepEqual(read(scanned).request, scanned);
+  assert.equal(read({ ...scanned, sale: undefined }).request.sale, '');
+  assert.equal(read({ ...scanned, sale: 'x'.repeat(81) }).ok, false);
   assert.equal(read({ ...scanned, scan: 'x' }).ok, false);
 });
 
@@ -407,7 +409,7 @@ test('orderView and ticketView', () => {
   assert.equal(e.orderView(paid(), T1).order.lines[0].token, T2);
   assert.equal(e.orderView(db({ Orders: [order()], Lines: [seat()] }), T1).order.lines[0].token, '');
   assert.deepEqual(e.ticketView(paid(), T2).ticket, {
-    token: T2, kind: 'ticket', saleName: 'Test Dance', status: 'paid', person: 'Pat Example',
+    token: T2, kind: 'ticket', saleSlug: 'dance', saleName: 'Test Dance', status: 'paid', person: 'Pat Example',
     item: 'Ticket', option: '', usedAt: '', items: [{ item: 'Ticket', option: '' }],
   });
   assert.equal(e.ticketView(paid(), T1).reason, 'not_found');
@@ -480,6 +482,52 @@ test('runBatch: a second scan in the same batch is refused, and one broken entry
   assert.equal(out.answers.a.ok, true);
   assert.equal(out.answers.b.reason, 'used');
   assert.equal(out.answers.x.reason, 'error');
+});
+
+test('a ticket for another sale is refused by name and nobody is checked in', () => {
+  const data = paid();
+  const out = e.checkIn(data, T2, NOW, 'merch-2027');
+  assert.deepEqual([out.reason, out.message, out.changes], ['other_sale', 'This ticket is for Test Dance.', undefined]);
+  assert.equal(e.checkIn(data, T2, NOW, 'dance').ok, true);
+  const batch = e.runBatch(data, [{ id: 'a', at: NOW.getTime(), request: { action: 'checkin', token: T2, sale: 'x' } }], [], NOW, seeded());
+  assert.deepEqual([batch.answers.a.reason, batch.changes], ['other_sale', []]);
+});
+
+test('an e-transfer discount that is not a number counts as none', () => {
+  const s = sale({ 'E-transfer Discount': 'five' });
+  assert.equal(e.totals(s, [{ Price: 130 }], null, NOW, 0).total, 130);
+  assert.equal(e.saleView(db({ Sales: [s] }), 'dance', NOW).sale.etransferDiscount, 0);
+});
+
+test('the e-transfer saving is never more than a line, or the order, costs', () => {
+  const cheap = [{ Price: 130 }, { Price: 3 }];
+  assert.equal(e.totals(sale(), cheap, null, NOW, 0).total, 125);
+  assert.equal(e.totals(sale({ 'Discount Per': 'order', 'E-transfer Discount': 500 }), cheap, null, NOW, 0).total, 0);
+});
+
+test('an order whose Total cannot be read is never paid by a message, only by an Approved Order', () => {
+  for (const Total of ['', 'TBD']) {
+    const row = payment();
+    const data = db({ Orders: [order({ Total })], Lines: [seat()], Payments: [row] });
+    const out = e.matchPayment(data, row, NOW);
+    assert.equal(out.result, 'flagged: order total', Total);
+    assert.equal(out.changes.length, 1);
+    const approved = payment({ 'Approved Order': '4K7D2R' });
+    assert.equal(e.matchPayment(db({ Orders: [order({ Total })], Payments: [approved] }), approved, NOW).result, 'approved');
+  }
+});
+
+test('a date that cannot be read pauses the sale and expires the code', () => {
+  for (const over of [{ Opens: 'soon' }, { Closes: 'TBD' }]) {
+    assert.equal(e.saleView(db({ Sales: [sale(over)] }), 'dance', NOW).sale.state, 'paused');
+    assert.equal(place(db({ Sales: [sale(over)] }), request()).reason, 'not_open');
+  }
+  const code = { Code: 'X', Sale: 'dance', Item: '', Off: '5', Limit: '', Expires: 'never' };
+  assert.equal(e.totals(sale(), [{ Price: 130 }], code, NOW, 0).reason, 'discount');
+});
+
+test('a long question is accepted', () => {
+  assert.equal(read(orderBody({ lines: [line({ answers: { [`${'q'.repeat(300)}?`]: 'yes' } })] })).ok, true);
 });
 
 test('isStale after 2 minutes', () => {

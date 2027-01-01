@@ -29,7 +29,7 @@ test('emailsOwed: each kind once, by the order\'s state', () => {
 test('emailsOwed: tickets come before everything else', () => {
   const data = db();
   data.Orders.push(order({ Code: '5K7D2R', Status: 'paid' }));
-  data.Lines.push(line({ Order: '5K7D2R' }));
+  data.Lines.push(line({ Token: 'tok-l2', Order: '5K7D2R' }));
   assert.deepEqual(owed(data), ['ticket', 'paid', 'placed']);
 });
 
@@ -46,6 +46,19 @@ test('emailText: an event date that is not a date is left out', () => {
   const ticket = m.emailText(m.emailsOwed(data, NOW)[0], 'https://site.test', 'pay@club.test');
   assert.equal(ticket.ics, '');
   assert.doesNotMatch(`${ticket.body}${ticket.html}`, /Invalid|NaN|Date:/);
+});
+
+test('emailsOwed: a flagged payment with a Note no longer stops the reminder', () => {
+  const Payments = [{ Result: 'flagged: name', 'Order Code': '4K7D2R', Note: 'sent back' }];
+  assert.deepEqual(owed(db({ ...half, 'Emails Sent': 'placed' }, { Payments })), ['reminder']);
+});
+
+test('emailsOwed: nothing for a code used twice, and no ticket for a link used twice', () => {
+  const data = db({ Status: 'paid' });
+  data.Orders.push(order({ Code: '4k7d2r ', Status: 'paid' }));
+  assert.deepEqual(owed(data), []);
+  const shared = db({ Status: 'paid' }, { Lines: [line(), line({ Person: 'Al' })] });
+  assert.deepEqual(owed(shared), ['paid']);
 });
 
 test('emailsOwed: a flagged payment stops the reminder', () => {

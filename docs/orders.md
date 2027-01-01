@@ -4,13 +4,16 @@ The "Orders" Google Sheet is the database and the admin page. The website and a 
 
 ## Everyday jobs
 
-- **New sale:** Add one row to Sales and one row to Items for each item. Give the sale a short Slug such as `dinner-dance-2027`; its page is `/buy/<Slug>`. Price is the card price. A Capacity or Limit that is not a number counts as 0, and an item whose Price is not a number is hidden. A date in Opens or Closes without a time means the start of that day. Set Status to `open` when the sale should be visible. For a new kind of event, first add its name to Types, then run `setup` again from the script editor so its rows get a colour.
+- **New sale:** Add one row to Sales and one row to Items for each item. Give the sale a short Slug such as `dinner-dance-2027`; its page is `/buy/<Slug>`. Price is the card price. A Capacity or Limit that is not a number counts as 0, and an item whose Price is not a number is hidden. A date in Opens or Closes without a time means the start of that day; one that cannot be read pauses the sale, and an unreadable Expires on a code counts as expired. An E-transfer Discount that is not a number counts as 0, and it never takes off more than the price. Set Status to `open` when the sale should be visible. For a new kind of event, first add its name to Types, then run `setup` again from the script editor so its rows get a colour.
 - **E-transfer arrived:** The script reads the Interac notice and adds the Payments row itself, usually within 2 minutes. To add one by hand (cash, or a notice it could not read), fill in the reference, amount, sender name and message, then tick Ready.
 - **Part payment:** Result says `partial`. The order stays unpaid with the same deadline until the total arrives; the buyer's reminder states the balance. If it is cancelled, the row changes to `flagged: void, refund due`: send the money back by hand.
 - **Overpaid:** The order is paid and the row says how much to send back.
 - **Refused or unreadable:** `flagged: refused` means Google could not confirm the mail came from Interac. `flagged: unreadable` means it did but the layout was not understood, so enter the payment by hand. In both, the Reference is the Gmail message ID.
-- **Overdue orders** are cancelled by the script 2 hours after the deadline, once it has read the inbox past that time.
+- **Overdue orders** are cancelled by the script 2 hours after the deadline, once it has read the inbox past that time. A flagged payment for the order holds it until you write a Note on that payment. Part payments of a cancelled or refunded order are flagged `refund due`, also when you set the status by hand.
 - **Flagged, unmatched or duplicate:** Check the notice. To accept the payment, put the order's code in Approved Order, write the reason in Note and clear Result. A duplicate means the money must be sent back; write that in Note when it is done.
+- **Order total:** `flagged: order total` means the order's Total is blank or not a number. Fix Total and clear Result, or put the code in Approved Order.
+- **Used twice:** Give every order its own Code and every line its own Token. Until then, nothing is emailed for a repeated code and no ticket for a repeated token; the daily email names them.
+- **Lines Sale and Status:** These two columns are formulas. Do not type in them (Sheets warns you).
 - **Cash or sponsor:** Place the order on the website, then add a Payments row with a new reference such as `CASH-1` (never reuse a number) and put the order's code in Approved Order. For a free ticket, use a 100% discount code.
 - **Discount code:** Add a row to Discounts and give the code out yourself. Sale is required. Off is a number of dollars or a percentage such as `100%`. Limit is the number of orders that may use it.
 - **Wrong name on a ticket:** Change Person in Lines and write the reason in the order's Note.
@@ -25,7 +28,7 @@ The "Orders" Google Sheet is the database and the admin page. The website and a 
 
 The Sheet alone is enough to sell, confirm and admit people.
 
-- **Order:** Set the sale to `paused`. Type one row in Orders (Code such as `M-001`, Sale, Name, Email, Total and Status) and one row per person in Lines (Order, which is the code, Item, Price, Person and Email). The script fills in the rest when it is back.
+- **Order:** Set the sale to `paused`. Type one row in Orders (Code such as `M-001`, never reused, Sale, Name, Email, Total and Status) and one row per person in Lines (Order, which is the code, Item, Price, Person and Email). The script fills in the rest when it is back.
 - **Payment:** Find it in Gmail, set the order's Status to `paid` and fill Paid Reference, so the script knows it is the same payment later. Add it to Payments when you have time, so the totals still match the bank.
 - **Ticket:** Email the person from the club Gmail to say they are on the list.
 - **Door:** Open the event's filter view on Lines, find the name, check their ID and tick Admitted. To undo a tick on purpose, clear both Admitted and Used At. A row with a time but no tick shows in red and is still refused.

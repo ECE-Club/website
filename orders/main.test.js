@@ -12,7 +12,7 @@ const ORDER = {
 };
 
 // `onRead(tab)` runs after each whole-tab read, to act as a person typing at that moment.
-function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500, card = '', turnstile = { success: true } } = {}) {
+function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500, card = '', turnstile = { success: true }, onWrite = () => {} } = {}) {
   const stripe = {};
   const asked = {};
   const log = [];
@@ -38,6 +38,7 @@ function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500, card 
           while (tabs[name].length <= at) tabs[name].push(tabs[name][0].map(() => ''));
           cells.forEach((cell, c) => { tabs[name][at][column - 1 + c] = plain(cell); });
         });
+        onWrite(name);
       },
     }),
   });
@@ -86,7 +87,7 @@ function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500, card 
   const rows = (tab) => tabs[tab].slice(1).map((r) => Object.fromEntries(tabs[tab][0].map((h, i) => [h, r[i]])));
   add('Sales', { Slug: 'dance', Name: 'Dance', Type: 'Dance', Kind: 'ticket', Status: 'open', Card: card });
   add('Items', { Sale: 'dance', Name: 'Ticket', Price: 130 });
-  return { asked, stripe, log, cached, add, rows, sent, properties, post: (body) => run('doPost', { postData: { contents: JSON.stringify(body) } }), minute: () => run('everyMinute') };
+  return { tabs, asked, stripe, log, cached, add, rows, sent, properties, post: (body) => run('doPost', { postData: { contents: JSON.stringify(body) } }), minute: () => run('everyMinute') };
 }
 const count = (log, start) => log.filter((l) => l.startsWith(start)).length;
 
@@ -320,4 +321,51 @@ test('a refused captcha logs Cloudflare\'s reasons and nothing else', (t) => {
   assert.equal(g.post(ORDER).reason, 'captcha');
   assert.deepEqual(logged.mock.calls.map((c) => c.arguments), [['Captcha refused:', 'invalid-input-response']]);
   assert.equal(g.asked.options.muteHttpExceptions, true);
+});
+
+const SCAN = { action: 'checkin', token: TOKEN, door: 'door', scan: '22222222-2222-4222-8222-222222222222' };
+const withTicket = (g) => {
+  g.add('Orders', { Code: 'M-001', Sale: 'dance', Kind: 'ticket', Status: 'paid' });
+  g.add('Lines', { Token: TOKEN, Order: 'M-001', Person: 'Jo' });
+};
+
+test('the door\'s sale is checked before anyone is let in', () => {
+  const g = google();
+  withTicket(g);
+  assert.equal(g.post({ ...SCAN, sale: 'other' }).reason, 'other_sale');
+  assert.notEqual(g.rows('Lines')[0].Admitted, true);
+  assert.equal(g.post({ ...SCAN, sale: 'dance' }).ticket.saleSlug, 'dance');
+});
+
+test('a check-in saved just before the write failed is not "used" for the same scan', (t) => {
+  t.mock.method(console, 'error', () => {});
+  let fail = true;
+  const g = google({ onWrite: () => {
+    if (!fail) return;
+    fail = false;
+    throw new Error('Google failed');
+  } });
+  withTicket(g);
+  const answer = g.post(SCAN);
+  assert.equal(answer.ok, true);
+  assert.equal(answer.ticket.person, 'Jo');
+  assert.equal(g.post({ ...SCAN, scan: '33333333-3333-4333-8333-333333333333' }).reason, 'used');
+});
+
+test('a line is added where it belongs even when a lookup formula heading is broken', () => {
+  const g = google();
+  const column = g.tabs.Lines[0].indexOf('Sale');
+  g.tabs.Lines[0][column] = '#REF!';
+  g.add('Lines', { '#REF!': 'typed here' });
+  const { order } = g.post(ORDER);
+  assert.equal(g.rows('Lines')[0].Order, order.code);
+  assert.equal(g.rows('Lines')[0]['#REF!'], 'typed here');
+});
+
+test('a part payment of an order cancelled by hand is flagged for refund', () => {
+  const g = google();
+  g.add('Orders', { Code: 'M-001', Name: 'By Hand', Sale: 'dance', Status: 'void' });
+  g.add('Payments', { Reference: 'R1', Result: 'partial', 'Order Code': 'M-001', Amount: 10 });
+  g.minute();
+  assert.equal(g.rows('Payments')[0].Result, 'flagged: void, refund due');
 });

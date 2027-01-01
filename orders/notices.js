@@ -63,12 +63,18 @@ function noticeRows(db, mails) {
 const when = (value) => (value instanceof Date ? value.getTime() : Date.parse(value));
 const open = (payment) => /^(flagged|unmatched)/.test(String(payment.Result));
 
-// A payment that may belong to this order and is still being sorted out.
+// Whether the message or sender points at this order.
 function concerns(payment, order) {
-  if (String(payment['Order Code']) === String(order.Code)) return true;
   const said = `${payment.Message || ''} ${payment.Sender || ''}`.toUpperCase();
   const names = String(order.Name).toUpperCase().split(/\s+/);
   return said.includes(String(order.Code).toUpperCase()) || names.every((name) => said.includes(name));
+}
+
+// A problem flagged on this order holds it until someone writes a Note. A guess by name or message, for 48 hours.
+function holdsUp(payment, order, now) {
+  if (!open(payment)) return false;
+  if (String(payment['Order Code']) === String(order.Code)) return !String(payment.Note || '').trim();
+  return now.getTime() - when(payment.Received) < HOLDS_MS && concerns(payment, order);
 }
 
 // Voids orders 2 hours past their deadline, if the inbox has been read past that time.
@@ -80,14 +86,34 @@ function toVoid(db, now, readUpTo) {
     if (!(now.getTime() > end && readUpTo > end)) return;
     // Stripe may still take the money: wait until it says the session is over.
     if (String(order['Card Session']).startsWith('cs_')) return;
-    const held = db.Payments.some((p) => open(p) && now.getTime() - when(p.Received) < HOLDS_MS && concerns(p, order));
-    if (held) return;
+    if (db.Payments.some((p) => holdsUp(p, order, now))) return;
     changes.push({ tab: 'Orders', where: { Code: order.Code, Status: order.Status }, set: { Status: 'void' } });
     db.Payments.filter((p) => p.Result === 'partial' && String(p['Order Code']) === String(order.Code)).forEach((p) => {
       changes.push({ tab: 'Payments', where: { Reference: p.Reference, Result: 'partial' }, set: { Result: 'flagged: void, refund due' } });
     });
   });
   return changes;
+}
+
+// Part payments of an order that will not go ahead, whether the script or a person ended it.
+function refundsDue(db) {
+  const key = (code) => String(code).trim().toLowerCase();
+  return db.Payments.filter((p) => p.Result === 'partial').flatMap((p) => {
+    const order = db.Orders.find((o) => key(o.Code) === key(p['Order Code']));
+    const status = order ? String(order.Status).toLowerCase() : '';
+    if (status !== 'void' && status !== 'refunded') return [];
+    return [{ tab: 'Payments', where: { Reference: p.Reference, Result: 'partial' }, set: { Result: `flagged: ${status}, refund due` } }];
+  });
+}
+
+// Rows that share a value which should belong to one, such as a code. Blanks do not count.
+function repeatedIn(rows, column) {
+  const groups = new Map();
+  rows.forEach((row) => {
+    const value = String(row[column] || '').trim().toLowerCase();
+    if (value) groups.set(value, (groups.get(value) || []).concat(row));
+  });
+  return [...groups.values()].filter((group) => group.length > 1);
 }
 
 // What an exec needs to know each morning. Rows with a Note have been dealt with.
@@ -100,8 +126,11 @@ function dailyNote(db, now, readTo) {
     && (p.Result !== 'unmatched' || now.getTime() - when(p.Received) > HOLDS_MS));
   const waiting = new Set(db.Orders.filter((o) => String(o.Status).toLowerCase() === 'waiting').map((o) => String(o.Code).trim().toLowerCase()));
   const held = db.Lines.filter((l) => waiting.has(String(l.Order).trim().toLowerCase())).length;
-  const list = problems.map((p) => `${p.Reference}: ${p.Result}`).join('\n');
+  // Never the link itself: anyone holding it can use the ticket.
+  const twice = repeatedIn(db.Orders, 'Code').map((orders) => `Code ${orders[0].Code} is used twice in Orders`)
+    .concat(repeatedIn(db.Lines, 'Token').map((lines) => `One ticket link is on two lines: ${lines.map((l) => `${l.Order} ${l.Person}`).join(', ')}`));
+  const list = problems.map((p) => `${p.Reference}: ${p.Result}`).concat(twice).join('\n');
   return `${behind}${list || 'Nothing needs you in Payments.'}\n\nSeats held and not paid: ${held}\n`;
 }
 
-if (typeof module !== 'undefined') module.exports = { readNotice, isGenuine, noticeRows, toVoid, dailyNote };
+if (typeof module !== 'undefined') module.exports = { readNotice, isGenuine, noticeRows, toVoid, refundsDue, repeatedIn, dailyNote };

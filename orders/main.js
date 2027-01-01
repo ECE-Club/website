@@ -50,7 +50,7 @@ function saved(id) {
 // The phone makes one scan id per check-in: a lost reply is not "already used", a second scan is.
 function checkin(request) {
   const id = `scan-${request.scan}`;
-  return saved(id) || queue(id, { action: 'checkin', token: request.token });
+  return saved(id) || queue(id, { action: 'checkin', token: request.token, sale: request.sale });
 }
 
 function order(request) {
@@ -116,7 +116,14 @@ function saveWaiting() {
   const cache = CacheService.getScriptCache();
   const entries = waitingEntries();
   const answered = Object.keys(cache.getAll(entries.map((e) => `r:${e.id}`))).map((name) => name.slice(2));
-  const { answers, changes } = runBatch(readTabs(CHANGE_TABS), entries, answered, new Date(), random);
+  const db = readTabs(CHANGE_TABS);
+  const { answers, changes } = runBatch(db, entries, answered, new Date(), random);
+  // If the write fails part way, the retry finds its own check-in saved. That is not "used".
+  entries.filter((e) => e.request.action === 'checkin' && answers[e.id]).forEach(({ id, request }) => {
+    const key = `s:${request.token}`;
+    if (answers[id].ok) cache.put(key, id, CACHE_SECONDS);
+    else if (answers[id].reason === 'used' && cache.get(key) === id) answers[id] = ticketView(db, request.token);
+  });
   write(changes);
   cache.putAll(Object.fromEntries(Object.keys(answers).map((id) => [`r:${id}`, JSON.stringify(answers[id])])), CACHE_SECONDS);
 }
@@ -137,7 +144,7 @@ function everyMinute() {
   let db = readTabs(MINUTE_TABS);
   const sessions = askStripe(db);
   if (fillBlanks(db, now, random).length || pendingPayments(db).length || noticeRows(db, inbox.mails).length
-    || toVoid(db, now, inbox.readTo).length || cardChanges(db, sessions, now).length) {
+    || toVoid(db, now, inbox.readTo).length || cardChanges(db, sessions, now).length || refundsDue(db).length) {
     const lock = LockService.getScriptLock();
     // Long enough to get a turn in a rush of orders.
     if (!lock.tryLock(20000)) return;
@@ -149,6 +156,7 @@ function everyMinute() {
       save(cardChanges(db, sessions, now));
       pendingPayments(db).forEach((payment) => save(matchPayment(db, payment, now).changes));
       save(toVoid(db, now, inbox.readTo));
+      save(refundsDue(db));
     } finally {
       lock.releaseLock();
     }

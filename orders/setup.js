@@ -54,6 +54,7 @@ function setup() {
   const types = SpreadsheetApp.newDataValidation().requireValueInRange(sheet('Types').getRange('A2:A'), true);
   below(sheet('Sales'), 'Type').setDataValidation(types.build());
   lookupFormulas(sheet('Lines'), letter);
+  protectLookups(sheet('Lines'));
   redRows(sheet('Orders'), `=AND($${letter('Orders', 'Status')}2="waiting",$${letter('Orders', 'Deadline')}2<>"",$${letter('Orders', 'Deadline')}2<NOW())`);
   redRows(sheet('Payments'), `=LEFT($${letter('Payments', 'Result')}2,7)="flagged"`);
   redRows(sheet('Lines'), `=AND($${letter('Lines', 'Admitted')}2=FALSE,$${letter('Lines', 'Used At')}2<>"")`);
@@ -115,6 +116,16 @@ function lookupFormulas(lines, letter) {
     lines.getRange(1, columnOf(lines, heading)).setFormula(
       `={"${heading}";ARRAYFORMULA(IF(${order}="","",IFERROR(VLOOKUP(${order},{${orders('Code')},${orders(heading)}},2,FALSE),"")))}`,
     );
+  });
+}
+
+// Typing in a formula column breaks it for every row, so Sheets asks first. Replaces only our own protection.
+function protectLookups(lines) {
+  const ours = 'Filled by a formula';
+  lines.getProtections(SpreadsheetApp.ProtectionType.RANGE).filter((p) => p.getDescription() === ours).forEach((p) => p.remove());
+  ['Sale', 'Status'].forEach((heading) => {
+    const column = String.fromCharCode(64 + columnOf(lines, heading));
+    lines.getRange(`${column}:${column}`).protect().setDescription(ours).setWarningOnly(true);
   });
 }
 
@@ -184,4 +195,4 @@ function doorTab(book, letter) {
   door.getRange('A8').setFormula(`=IFERROR(SORT(FILTER(${list},${absent})),"")`);
 }
 
-if (typeof module !== 'undefined') module.exports = { typeColours, setupTab };
+if (typeof module !== 'undefined') module.exports = { typeColours, setupTab, protectLookups };

@@ -87,8 +87,28 @@ test('toVoid: a fresh problem payment holds the order; part payments do not, and
   const run = (payment) => n.toVoid({ Orders: [waiting()], Payments: [payment] }, NOW, NOW.getTime());
   assert.deepEqual(run(flagged), []);
   assert.deepEqual(run({ ...flagged, Result: 'unmatched', 'Order Code': '', Message: 'for John Doe' }), []);
-  assert.equal(run({ ...flagged, Received: new Date(NOW - 49 * HOUR) }).length, 1);
+  assert.equal(run({ ...flagged, 'Order Code': '', Message: 'for John Doe', Received: new Date(NOW - 49 * HOUR) }).length, 1);
+  assert.deepEqual(run({ ...flagged, Received: new Date(NOW - 49 * HOUR) }), []);
+  assert.equal(run({ ...flagged, Note: 'sent back' }).length, 1);
   assert.deepEqual(run({ ...flagged, Result: 'partial' }).map((c) => c.set), [{ Status: 'void' }, { Result: 'flagged: void, refund due' }]);
+});
+
+test('refundsDue: part payments of a void or refunded order are to be sent back', () => {
+  const part = (code) => ({ Reference: `R-${code}`, Result: 'partial', 'Order Code': code });
+  const db = { Orders: [{ Code: 'A', Status: 'void' }, { Code: 'B', Status: 'Refunded' }, { Code: 'C', Status: 'waiting' }], Payments: ['A', 'B', 'C'].map(part) };
+  assert.deepEqual(n.refundsDue(db).map((c) => [c.where.Reference, c.set.Result]),
+    [['R-A', 'flagged: void, refund due'], ['R-B', 'flagged: refunded, refund due']]);
+});
+
+test('dailyNote: codes and ticket links used twice are listed, without the link', () => {
+  const db = {
+    Orders: [{ Code: 'M-001' }, { Code: 'm-001 ' }], Payments: [],
+    Lines: [{ Order: 'M-001', Person: 'Jo', Token: 'secret-link' }, { Order: 'M-002', Person: 'Al', Token: 'secret-link' }, { Order: 'M-003', Token: '' }, { Order: 'M-004', Token: '' }],
+  };
+  const note = n.dailyNote(db, NOW);
+  assert.match(note, /Code M-001 is used twice in Orders/);
+  assert.match(note, /M-001 Jo, M-002 Al/);
+  assert.doesNotMatch(note, /secret-link|M-003/);
 });
 
 test('dailyNote: problems and held seats, and says so when all is well', () => {
