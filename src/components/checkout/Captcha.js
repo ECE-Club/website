@@ -27,7 +27,7 @@ function Captcha({ onAnswer }) {
     }
     return () => {
       delete window.drawCaptcha;
-      if (id !== undefined) window.turnstile.remove?.(id);
+      if (id !== undefined) window.turnstile?.remove?.(id);
       holder.replaceChildren();
     };
   }, [onAnswer]);
