@@ -233,8 +233,7 @@ function Cancelled({ order }) {
       <ButtonLink to={`/buy/${order.saleSlug}`}>Start a new order</ButtonLink>
       {!refunded && (
         <Notice kind="warn" title="Already sent it?">
-          Your money is not lost. Email {PAY_EMAIL} with your order code, <strong>{order.code}</strong>. We will give you
-          what you ordered if any is left, or refund you.
+          Email {PAY_EMAIL} with your order code, <strong>{order.code}</strong>, and we will sort it out with you.
         </Notice>
       )}
     </>

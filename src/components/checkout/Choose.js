@@ -145,9 +145,7 @@ function Choose({ sale, counts, onCount, onNext }) {
       {lines.length > 0 && <Summary sale={sale} lines={lines} />}
       {merch && (
         <>
-          <Notice kind="warn" title="No returns. Check your size first.">
-            You can exchange it for a different size only if we have that size left.
-          </Notice>
+          <Notice kind="warn" title="Check your size first." />
           <Notice kind="stop" title="Pickup only. We do not ship.">Collect it on campus.</Notice>
         </>
       )}
