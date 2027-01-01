@@ -116,13 +116,13 @@ function everyMinute() {
   // Gmail is read before the lock is taken.
   const inbox = readInbox(now);
   // Looks without the lock first, so buyers do not wait for a run with nothing to do.
-  let db = readTabs(MINUTE_TABS);
-  if (fillBlanks(db, now, random).length || pendingPayments(db).length || noticeRows(db, inbox.mails).length
-    || toVoid(db, now, inbox.readTo).length) {
+  const before = readTabs(MINUTE_TABS);
+  if (fillBlanks(before, now, random).length || pendingPayments(before).length || noticeRows(before, inbox.mails).length
+    || toVoid(before, now, inbox.readTo).length) {
     const lock = LockService.getScriptLock();
     if (!lock.tryLock(1000)) return;
     try {
-      db = readTabs(MINUTE_TABS);
+      const db = readTabs(MINUTE_TABS);
       const save = (changes) => { apply(db, changes); write(changes); };
       save(fillBlanks(db, now, random));
       save(noticeRows(db, inbox.mails));
@@ -131,8 +131,6 @@ function everyMinute() {
     } finally {
       lock.releaseLock();
     }
-    db = readTabs(MINUTE_TABS);
   }
   inboxDone(inbox);
-  sendEmails(db, now);
 }
