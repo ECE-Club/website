@@ -42,3 +42,7 @@ Do every step in the club Google account. There are two copies of the script and
 **Filter views (by hand, once per event).** On the Lines tab choose Data, then Create filter view. Name it after the event, show only that Sale and the Status `paid`, sort by Person, and save it. This is where people tick Admitted.
 
 Also turn on two-step sign-in for the club account, keep the number of people who can use it small, and make sure the club holds the recovery details.
+
+## Scanning at the door
+
+On each door phone open `ece.skule.ca/ticket#door`, enter the door code once, and tap **Scan tickets**. Allow the camera. After each person tap **Scan next ticket**. Nothing is installed and no server is involved, but the phone needs signal to check a ticket. If the camera will not start, the phone's own camera app opens the same check-in. With no signal, use the Sheet (Door tab and the Lines filter view).
