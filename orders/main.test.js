@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const CODE = ['engine.js', 'notices.js', 'layout.js', 'calendar.js', 'emails.js', 'setup.js', 'sheet.js', 'main.js', 'inbox.js', 'send.js'].map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
+const CODE = ['engine.js', 'notices.js', 'layout.js', 'calendar.js', 'emails.js', 'stripe.js', 'cards.js', 'setup.js', 'sheet.js', 'main.js', 'inbox.js', 'send.js'].map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
 const TOKEN = '11111111-1111-4111-8111-111111111111';
 const ORDER = {
   action: 'order', token: TOKEN, slug: 'dance', buyerType: 'student', name: 'John Doe', email: 'john@example.com', captcha: 'x',
@@ -12,7 +12,8 @@ const ORDER = {
 };
 
 // `onRead(tab)` runs after each whole-tab read, to act as a person typing at that moment.
-function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500 } = {}) {
+function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500, card = '' } = {}) {
+  const stripe = {};
   const log = [];
   const tabs = {};
   const properties = { SHEET_ID: 'x', DOOR_CODE: 'door', CAPTCHA_SECRET: 'x', ...props };
@@ -60,7 +61,15 @@ function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500 } = {}
         return { internalDate: String(Date.now()), payload: { headers, parts: [{ mimeType: 'text/plain', body: { data: Buffer.from(m.text) } }] } };
       },
     } } },
-    UrlFetchApp: { fetch: () => ({ getContentText: () => '{"success":true}' }) },
+    UrlFetchApp: { fetch: (url, options) => {
+      let body = { success: true };
+      const path = url.split('api.stripe.com/v1/checkout/sessions')[1];
+      if (path === '') {
+        stripe.cs_1 = { status: 'open', payment_status: 'unpaid', url: 'https://checkout.stripe.com/c/1' };
+        body = { id: 'cs_1', ...stripe.cs_1 };
+      } else if (path) body = stripe[path.split('/')[1]];
+      return { getContentText: () => JSON.stringify(body), getResponseCode: () => 200 };
+    } },
     Utilities: { getUuid: () => crypto.randomUUID(), newBlob: (bytes, type, name) => ({ name, getDataAsString: () => Buffer.from(bytes).toString() }) },
     ContentService: { MimeType: {}, createTextOutput: (text) => ({ setMimeType: () => JSON.parse(text) }) },
   };
@@ -73,9 +82,9 @@ function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500 } = {}
   Object.entries(HEADINGS).forEach(([tab, headings]) => { tabs[tab] = [headings.split(', ')]; });
   const add = (tab, row) => tabs[tab].push(tabs[tab][0].map((h) => row[h] ?? ''));
   const rows = (tab) => tabs[tab].slice(1).map((r) => Object.fromEntries(tabs[tab][0].map((h, i) => [h, r[i]])));
-  add('Sales', { Slug: 'dance', Name: 'Dance', Type: 'Dance', Kind: 'ticket', Status: 'open' });
+  add('Sales', { Slug: 'dance', Name: 'Dance', Type: 'Dance', Kind: 'ticket', Status: 'open', Card: card });
   add('Items', { Sale: 'dance', Name: 'Ticket', Price: 130 });
-  return { log, cached, add, rows, sent, properties, post: (body) => run('doPost', { postData: { contents: JSON.stringify(body) } }), minute: () => run('everyMinute') };
+  return { stripe, log, cached, add, rows, sent, properties, post: (body) => run('doPost', { postData: { contents: JSON.stringify(body) } }), minute: () => run('everyMinute') };
 }
 const count = (log, start) => log.filter((l) => l.startsWith(start)).length;
 
@@ -211,4 +220,23 @@ test('nothing is sent until emails are switched on', () => {
   g.post(ORDER);
   g.minute();
   assert.equal(g.sent.length, 0);
+});
+
+test('a card payment goes through Stripe to paid, and nothing is offered without a key', () => {
+  const off = google({ card: 'yes' });
+  off.post(ORDER);
+  assert.equal(off.post({ action: 'view', token: TOKEN }).order.card, false);
+  assert.equal(off.post({ action: 'card', token: TOKEN }).ok, false);
+
+  const g = google({ card: 'yes', props: { STRIPE_KEY: 'test-value' } });
+  const { order } = g.post(ORDER);
+  assert.equal(g.post({ action: 'view', token: TOKEN }).order.card, true);
+  assert.equal(g.post({ action: 'card', token: TOKEN }).url, 'https://checkout.stripe.com/c/1');
+  assert.equal(g.rows('Orders')[0]['Card Session'], 'cs_1');
+  g.stripe.cs_1 = { status: 'complete', payment_status: 'paid', payment_intent: 'pi_1', currency: 'cad', amount_total: order.cardTotal * 100 };
+  g.minute();
+  assert.equal(g.rows('Orders')[0].Status, 'paid');
+  assert.equal(g.rows('Orders')[0]['Card Session'], 'done:cs_1');
+  assert.equal(g.rows('Payments')[0].Result, 'approved');
+  assert.equal(g.post({ action: 'view', token: TOKEN }).order.total, order.cardTotal);
 });

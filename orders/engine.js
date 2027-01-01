@@ -58,6 +58,7 @@ const FIELDS = {
   sale: { slug: required(isText(80)) },
   order: ORDER_FIELDS,
   view: { token: isToken },
+  card: { token: isToken },
   ticket: { token: isToken },
   checkin: { token: isToken, door: isText(100), scan: isToken },
 };
@@ -239,7 +240,9 @@ function orderView(db, token) {
     order: {
       token: str(order.Token), code: str(order.Code), saleSlug: str(order.Sale),
       saleName: str(sale ? sale.Name : order.Sale), kind: kindOf(order, sale), status: low(order.Status) || 'waiting',
-      name: str(order.Name), email: str(order.Email), total: num(order.Total), cardTotal: num(order['Card Total']), paid: partPaid(db, order),
+      name: str(order.Name), email: str(order.Email),
+      // a card payment charged the card price
+      total: num(str(order['Paid Reference']).startsWith('pi_') ? order['Card Total'] : order.Total), cardTotal: num(order['Card Total']), paid: partPaid(db, order),
       collectedAt: iso(order['Collected At']),
       lines: linesOf(db, order).map((l) => ({
         token: paid ? str(l.Token) : '', item: str(l.Item), option: str(l.Option), price: num(l.Price), person: str(l.Person),

@@ -20,7 +20,9 @@ function emailsOwed(db, now) {
     const payments = db.Payments.filter((p) => String(p['Order Code']) === String(order.Code));
     const paid = payments.filter((p) => p.Result === 'partial').reduce((sum, p) => sum + Math.round(Number(p.Amount) * 100), 0) / 100;
     const sale = db.Sales.find((s) => String(s.Slug) === String(order.Sale));
-    const add = (kind, marks, line) => owed.push({ kind, marks, line, order, lines, paid, sale, saleName: String(sale ? sale.Name : order.Sale) });
+    // What was charged, when it was by card.
+    const card = payments.find((p) => p.Method === 'card' && p.Result === 'approved');
+    const add = (kind, marks, line) => owed.push({ charged: card ? Number(card.Amount) : Number(order.Total), kind, marks, line, order, lines, paid, sale, saleName: String(sale ? sale.Name : order.Sale) });
     const once = (kind) => { if (!sent.includes(kind)) add(kind, [kind]); };
     if (status === 'waiting') {
       once('placed');
@@ -56,9 +58,10 @@ const firstName = (name) => String(name).trim().split(/\s+/)[0];
 
 // Subject, headline, words and the one button for each kind.
 const WORDS = {
-  placed: ({ order, saleName, payTo, site }) => [`Your ${saleName} order ${order.Code}`, `Almost there, ${firstName(order.Name)}!`, [
+  placed: ({ order, saleName, payTo, site, sale }) => [`Your ${saleName} order ${order.Code}`, `Almost there, ${firstName(order.Name)}!`, [
     'Thank you so much for your order. We have saved it for you.',
     `To confirm it, please send ${key(dollarsOf(order.Total))} by e-transfer to ${key(payTo)}, in one transfer, with this message: ${key(`${order.Code} ${order.Name}`)}`,
+    ...(sale && String(sale.Card).toLowerCase() === 'yes' ? [`You can also pay ${dollarsOf(order['Card Total'])} by card on your order page.`] : []),
   ], 'See your order', `${site}/order#${order.Token}`],
   reminder: ({ order, saleName, payTo, site, paid }) => [`A friendly reminder about your ${saleName} order ${order.Code}`, 'A friendly reminder', [
     `Hi ${firstName(order.Name)}, we would hate for you to miss out.`,
@@ -94,7 +97,7 @@ const WORDS = {
 };
 
 // The details table. Event rows appear once the sale has them filled in.
-function detailRows({ kind, order, line, sale, saleName }) {
+function detailRows({ kind, order, line, sale, saleName, charged }) {
   const rows = [[order.Kind === 'merch' ? 'Order' : 'Event', saleName]];
   const starts = sale && sale['Event Starts'];
   if (starts) {
@@ -104,7 +107,7 @@ function detailRows({ kind, order, line, sale, saleName }) {
   }
   if (sale && sale.Venue) rows.push(['Venue', sale.Venue]);
   if (kind === 'ticket') rows.push(['Guest', line.Person], ['Ticket', line.Option ? `${line.Item}, ${line.Option}` : line.Item]);
-  else rows.push(['Name', order.Name], ['Total', dollarsOf(order.Total)]);
+  else rows.push(['Name', order.Name], ['Total', dollarsOf(charged === undefined ? order.Total : charged)]);
   return rows;
 }
 

@@ -24,7 +24,8 @@ function handle(text) {
   if (!read.ok) return read;
   const request = read.request;
   if (request.action === 'sale') return saleView(readTabs(SALE_TABS), request.slug, new Date());
-  if (request.action === 'view') return orderView(readTabs(VIEW_TABS), request.token);
+  if (request.action === 'view') return view(request.token);
+  if (request.action === 'card') return startCard(request.token);
   if (request.action === 'ticket') return ticketView(readTabs(PAGE_TABS), request.token);
   if (request.action === 'order') return order(request);
   return doorRefusal(request.door, setting('DOOR_CODE')) || checkin(request);
@@ -113,12 +114,13 @@ function everyMinute() {
   const now = new Date();
   const properties = PropertiesService.getScriptProperties();
   waitingEntries().filter((e) => isStale(e.at, now)).forEach((e) => properties.deleteProperty(`q:${e.id}`));
-  // Gmail is read before the lock is taken.
+  // Gmail is read and Stripe asked before the lock is taken.
   const inbox = readInbox(now);
   // Looks without the lock first, so buyers do not wait for a run with nothing to do.
   let db = readTabs(MINUTE_TABS);
+  const sessions = askStripe(db);
   if (fillBlanks(db, now, random).length || pendingPayments(db).length || noticeRows(db, inbox.mails).length
-    || toVoid(db, now, inbox.readTo).length) {
+    || toVoid(db, now, inbox.readTo).length || cardChanges(db, sessions, now).length) {
     const lock = LockService.getScriptLock();
     if (!lock.tryLock(1000)) return;
     try {
@@ -126,6 +128,7 @@ function everyMinute() {
       const save = (changes) => { apply(db, changes); write(changes); };
       save(fillBlanks(db, now, random));
       save(noticeRows(db, inbox.mails));
+      save(cardChanges(db, sessions, now));
       pendingPayments(db).forEach((payment) => save(matchPayment(db, payment, now).changes));
       save(toVoid(db, now, inbox.readTo));
     } finally {
@@ -134,5 +137,6 @@ function everyMinute() {
     db = readTabs(MINUTE_TABS);
   }
   inboxDone(inbox);
+  expireSessions(db, sessions);
   sendEmails(db, now);
 }

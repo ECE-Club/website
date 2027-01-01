@@ -2,7 +2,7 @@ import React from 'react';
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import Order from './Order';
+import Order, { PayByCard } from './Order';
 import { callOrders } from '../lib/orders';
 
 jest.mock('../lib/orders', () => ({ callOrders: jest.fn() }));
@@ -136,4 +136,31 @@ test('asks only for what is left after a part payment', async () => {
     open();
     expect(await screen.findByRole('heading', { name: 'Send $150.00 by e-transfer' })).toBeInTheDocument();
     expect(screen.getByText('We have received $100.00')).toBeInTheDocument();
+});
+
+test('offers a card only when the script says so, and opens Stripe', async () => {
+    const go = jest.fn();
+    callOrders.mockResolvedValue({ ok: true, url: 'https://checkout.stripe.com/c/1' });
+    render(<PayByCard order={{ ...ORDER, token: 'order-token' }} go={go} />);
+    await act(async () => { fireEvent.click(screen.getByText('Pay $260.00 by card')); });
+    expect(callOrders).toHaveBeenCalledWith('card', { token: 'order-token' });
+    expect(go).toHaveBeenCalledWith('https://checkout.stripe.com/c/1');
+});
+
+test('puts the card button on a waiting order that may use it', async () => {
+    order = { ...ORDER, card: true };
+    open();
+    expect(await screen.findByText('Pay $260.00 by card')).toBeInTheDocument();
+});
+
+test('shows no card button without it', async () => {
+    open();
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByText(/by card$/)).not.toBeInTheDocument();
+});
+
+test('back from Stripe it says not to pay again', async () => {
+    render(<MemoryRouter initialEntries={['/order?card=done#order-token']}><Order /></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: 'Confirming your card payment' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /by e-transfer/ })).not.toBeInTheDocument();
 });

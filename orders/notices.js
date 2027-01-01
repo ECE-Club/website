@@ -78,6 +78,8 @@ function toVoid(db, now, readUpTo) {
     const end = when(order.Deadline) + VOID_AFTER_MS;
     // A blank deadline compares false, so such an order is never voided.
     if (!(now.getTime() > end && readUpTo > end)) return;
+    // Stripe may still take the money: wait until it says the session is over.
+    if (String(order['Card Session']).startsWith('cs_')) return;
     const held = db.Payments.some((p) => open(p) && now.getTime() - when(p.Received) < HOLDS_MS && concerns(p, order));
     if (held) return;
     changes.push({ tab: 'Orders', where: { Code: order.Code, Status: order.Status }, set: { Status: 'void' } });

@@ -7,6 +7,7 @@ import {
 } from '../components/checkout/ui';
 import { itemLabel, money } from '../lib/checkout';
 import { PAY_EMAIL } from '../config';
+import callWithRetry from '../lib/retry';
 
 const TITLE = 'Your order';
 const EVERY = 30000;
@@ -53,6 +54,29 @@ function YourOrder({ order }) {
   );
 }
 
+// Stripe's own page takes the card; nothing about it is typed here.
+export function PayByCard({ order, go = (url) => window.location.assign(url) }) {
+  const [sending, setSending] = useState(false);
+  const [problem, setProblem] = useState('');
+  const pay = async () => {
+    setSending(true);
+    const answer = await callWithRetry('card', { token: order.token });
+    if (answer.ok && String(answer.url).startsWith('https://checkout.stripe.com/')) {
+      go(answer.url);
+      return;
+    }
+    setSending(false);
+    setProblem(answer.message || 'Card payment did not open. Please try again.');
+  };
+  return (
+    <Notice kind="info" title="Prefer to pay by card?">
+      It is {money(order.cardTotal)} by card, or {money(order.total)} by e-transfer. Use one or the other, not both.
+      <Button ghost disabled={sending} onClick={pay}>{sending ? 'Opening...' : `Pay ${money(order.cardTotal)} by card`}</Button>
+      {problem && <Text>{problem}</Text>}
+    </Notice>
+  );
+}
+
 function HowToPay({ order, onSent }) {
   const message = `${order.code} ${order.name}`;
   return (
@@ -80,6 +104,7 @@ function HowToPay({ order, onSent }) {
             If the amount, code or name is wrong, your order is held until a club member checks it.
           </Notice>
           <Button onClick={onSent}>I have sent it</Button>
+          {order.card && <PayByCard order={order} />}
         </Column>
         <Column sx={{ flex: { md: 1 } }}>
           <Box sx={{ display: { xs: 'none', md: 'block' } }}><YourOrder order={order} /></Box>
@@ -110,6 +135,17 @@ function Looking({ order, stale, onBack }) {
         Check in your banking app that it was sent, with the right amount and message. Then email us your order code.
       </Notice>
       <Button ghost onClick={onBack}>I have not sent it yet: show payment details</Button>
+    </>
+  );
+}
+
+function CheckingCard({ order }) {
+  return (
+    <>
+      <Steps current={2} kind={order.kind} />
+      <H1>Confirming your card payment</H1>
+      <Notice kind="stop" title="Do not pay again">This page changes in a minute or two.</Notice>
+      <Panel><Row label="Order code" value={<strong>{order.code}</strong>} /></Panel>
     </>
   );
 }
@@ -175,7 +211,9 @@ function Cancelled({ order }) {
 
 function OrderView({ token }) {
   const { answer, stale, load } = useAnswer('view', 'token', token);
-  const [sent, setSent] = useState(false);
+  // Back from Stripe: the payment takes a minute to show, and must not be paid twice.
+  const byCard = new URLSearchParams(useLocation().search).get('card') === 'done';
+  const [sent, setSent] = useState(byCard);
   const order = answer?.ok ? answer.order : null;
   const waiting = order?.status === 'waiting';
 
@@ -191,7 +229,8 @@ function OrderView({ token }) {
   return (
     <Screen title={TITLE} aside={order.saleName} wide={waiting && !sent}>
       {waiting && !sent && <HowToPay order={order} onSent={() => setSent(true)} />}
-      {waiting && sent && <Looking order={order} stale={stale} onBack={() => setSent(false)} />}
+      {waiting && sent && !byCard && <Looking order={order} stale={stale} onBack={() => setSent(false)} />}
+      {waiting && sent && byCard && <CheckingCard order={order} />}
       {order.status === 'paid' && <Paid order={order} />}
       {(order.status === 'void' || order.status === 'refunded') && <Cancelled order={order} />}
     </Screen>
