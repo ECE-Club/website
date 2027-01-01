@@ -83,3 +83,17 @@ test('the Club menu opens, and closes on Escape, a click away or a chosen link',
     expect(expanded()).toBe('false');
     expect(screen.getByTestId('path').textContent).toBe('/articles');
 });
+
+test.each([
+    ['/buy/dance', 'Tickets and merch'],
+    ['/order', 'Your order'],
+    ['/ticket', 'Your ticket'],
+])('%s has its own header and is hidden from search engines', async (path, title) => {
+    window.fetch = jest.fn(() => new Promise(() => {}));
+    Object.defineProperty(window, 'crypto', { configurable: true, value: { randomUUID: () => 'token' } });
+    renderAt(path);
+    expect(screen.queryByText('Page not found')).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
+    expect(document.title).toBe(`${title} | ECE Club`);
+    expect(document.querySelector('meta[name="robots"]').content).toBe('noindex');
+});

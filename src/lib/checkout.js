@@ -1,0 +1,118 @@
+// The rules of the checkout form. The script checks everything again and sets the real price.
+
+export const itemKey = ({ name, option }) => `${name}|${option}`;
+export const itemLabel = ({ name, item = name, option }) => (option ? `${item}, ${option}` : item);
+export const money = (amount) => `$${amount.toFixed(2)}`;
+
+// The most of this item that fits, given what else is chosen
+export function roomFor(sale, counts, item) {
+  const others = sale.items.filter((other) => itemKey(other) !== itemKey(item))
+    .reduce((sum, other) => sum + (counts[itemKey(other)] || 0), 0);
+  return Math.max(0, Math.min(sale.maxPerOrder - others, (sale.left ?? Infinity) - others, item.left ?? Infinity));
+}
+
+// One line per ticket or unit chosen. `id` stays the same when other counts change.
+export function chosenLines(sale, counts) {
+  const taken = {};
+  return sale.items.flatMap((item) => {
+    const key = itemKey(item);
+    const count = Math.min(counts[key] || 0, roomFor(sale, taken, item));
+    taken[key] = count;
+    return Array.from({ length: count }, (_, n) => ({ id: `${key}#${n}`, item }));
+  });
+}
+
+// What an e-transfer pays, before any discount code
+export function totals(sale, lines) {
+  const price = lines.reduce((sum, { item }) => sum + item.price, 0);
+  const each = sale.discountPer === 'item' ? lines.map(({ item }) => item.price) : [price];
+  const discount = each.reduce((sum, amount) => sum + Math.min(amount, sale.etransferDiscount || 0), 0);
+  return { price, discount, total: price - discount };
+}
+
+// The first ticket takes the buyer's name and email until it is changed. Merch is all the buyer's.
+export function filledLines(sale, form) {
+  return chosenLines(sale, form.counts).map((line, index) => {
+    const typed = form.people[line.id] || {};
+    const follows = sale.kind === 'merch' || index === 0;
+    return {
+      ...line,
+      person: typed.person ?? (follows ? form.name : ''),
+      email: typed.email ?? (follows ? form.email : ''),
+      answers: typed.answers || {},
+    };
+  });
+}
+
+// The same shapes the script accepts. Anything else it refuses without saying which box is wrong.
+const EMAIL = /^[^\s@<>(),;:"\\]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
+const PHONE = /^\+?[\d ().-]{7,20}$/;
+const UOFT = /[@.]utoronto\.ca$/i;
+
+function emailError(value, uoft) {
+  if (!value.trim()) return 'Enter an email address';
+  // "@mail.utoronto" looks like a whole address, but the .ca is missing
+  if (!EMAIL.test(value.trim()) || /utoronto$/i.test(value.trim())) {
+    return 'This looks incomplete. Check the ending, such as utoronto.ca';
+  }
+  return uoft && !UOFT.test(value.trim()) ? 'Use your U of T email. It ends in utoronto.ca' : '';
+}
+
+// { fieldId: { name, message } } for everything wrong with the details step
+export function detailErrors(sale, form) {
+  const errors = {};
+  const check = (id, name, message) => { if (message) errors[id] = { name, message }; };
+  const required = (id, name, value, message) => check(id, name, value?.trim() ? '' : message);
+
+  // first and last, with any middle names between; the script checks the same
+  const fullName = (id, name, value = '') => check(id, name,
+    value.split(/\s+/).filter((word) => /\p{L}/u.test(word)).length >= 2 ? '' : 'Enter a first and last name');
+
+  if (form.buyerType === 'guest') {
+    fullName('hostName', 'host’s name', form.hostName);
+    check('hostEmail', 'host’s email', emailError(form.hostEmail, true));
+  }
+  fullName('name', 'name', form.name);
+  check('email', 'email', emailError(form.email, form.buyerType === 'staff'));
+  const digits = form.phone.replace(/\D/g, '').length;
+  const phone = form.phone.trim();
+  check('phone', 'phone', (digits < 10 || digits > 15 ? 'Enter all 10 digits'
+    : !PHONE.test(phone) && 'Use only digits, spaces and ( ) . -, such as 416-555-0142') || '');
+
+  filledLines(sale, form).forEach((line, index) => {
+    if (sale.kind === 'ticket') {
+      fullName(`${line.id}-person`, 'ticket holder’s name', line.person);
+      check(`${line.id}-email`, 'ticket holder’s email', emailError(line.email));
+    }
+    sale.questions.forEach((question, q) => {
+      required(`${line.id}-answer${q}`, question.toLowerCase(), line.answers[question], 'Answer this, or write None');
+    });
+  });
+  return errors;
+}
+
+export function orderRequest(sale, form, captcha) {
+  const guest = form.buyerType === 'guest';
+  return {
+    token: form.token,
+    slug: sale.slug,
+    buyerType: form.buyerType,
+    name: form.name.trim(),
+    email: form.email.trim(),
+    phone: form.phone.trim(),
+    hostName: guest ? form.hostName.trim() : '',
+    hostEmail: guest ? form.hostEmail.trim() : '',
+    discountCode: form.discountCode.trim(),
+    captcha,
+    lines: filledLines(sale, form).map(({ item, person, email, answers }) => ({
+      item: item.name,
+      option: item.option,
+      person: person.trim(),
+      email: email.trim(),
+      answers: Object.fromEntries(sale.questions.map((question) => [question, (answers[question] || '').trim()])),
+    })),
+  };
+}
+
+// The script refuses anything over 8192 bytes without saying why
+export const tooLong = (request) => new Blob([JSON.stringify({ ...request, action: 'order' })]).size > 8000;
