@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box } from '@mui/material';
-import { chosenLines, itemKey, itemLabel, money, roomFor, totals } from '../../lib/checkout';
+import { chosenLines, demand, itemKey, itemLabel, money, roomFor, totals } from '../../lib/checkout';
 import { BLUE, Button, Column, H1, H2, LINE, MUTE, Notice, PALE, Panel, RED, Row, Text, WHITE, totalRow } from './ui';
 
 const price = (amount) => (Number.isInteger(amount) ? `$${amount}` : money(amount));
@@ -121,6 +121,7 @@ function Summary({ sale, lines }) {
 function Choose({ sale, counts, onCount, onNext }) {
   const lines = chosenLines(sale, counts);
   const merch = sale.kind === 'merch';
+  const pace = demand(sale, new Date());
   const sizes = merch && sale.items.every((item) => item.option);
   const names = [...new Set(sale.items.map((item) => item.name))];
   return (
@@ -150,6 +151,7 @@ function Choose({ sale, counts, onCount, onNext }) {
           <Notice kind="stop" title="Pickup only. We do not ship.">Collect it on campus.</Notice>
         </>
       )}
+      {pace.length > 0 && <Notice kind="info" title={pace[0]}>{pace[1]}</Notice>}
       <Button disabled={lines.length === 0} onClick={onNext}>Continue to details</Button>
     </>
   );

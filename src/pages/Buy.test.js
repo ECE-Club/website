@@ -1,7 +1,7 @@
 import React from 'react';
 import '@testing-library/jest-dom';
-import { act, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import Buy from './Buy';
 import Order from './Order';
 import * as config from '../config';
@@ -47,13 +47,16 @@ beforeEach(() => {
 
 afterEach(() => jest.useRealTimers());
 
+let browserBack;
 function Where() {
     const { pathname, hash } = useLocation();
+    const navigate = useNavigate();
+    browserBack = () => act(() => navigate(-1));
     return <output data-testid="where">{pathname + hash}</output>;
 }
 
-const open = () => render(
-    <MemoryRouter initialEntries={[`/buy/${sale.slug}`]}>
+const open = (hash = '') => render(
+    <MemoryRouter initialEntries={['/before', `/buy/${sale.slug}${hash}`]} initialIndex={1}>
         <Routes>
             <Route path="/buy/:slug" element={<Buy />} />
             <Route path="*" element={null} />
@@ -304,7 +307,7 @@ test('shows why an order was refused', async () => {
     agree();
     press(PLACE);
     expect(await screen.findByText('Only 1 ticket is left.')).toBeInTheDocument();
-    expect(where()).toBe('/buy/dance');
+    expect(where()).toBe('/buy/dance#pay');
 });
 
 test('two taps make one order', async () => {
@@ -326,8 +329,9 @@ test('a refresh keeps the token and the typed details', async () => {
     agree();
     press(PLACE);
     first.unmount();
-    open();
+    open('#pay');
     await screen.findByRole('heading', { name: 'Check your order' });
+    await waitFor(() => expect(button(PLACE)).toBeEnabled());
     await act(async () => { press(PLACE); });
     expect(sent(1)).toEqual(sent(0));
     expect(sent(1).token).toBe('uuid-1');
@@ -520,4 +524,101 @@ test('asks for shorter answers instead of sending too much', async () => {
     press(PLACE);
     expect(await screen.findByText(/too long to send/)).toBeInTheDocument();
     expect(sendOrder).not.toHaveBeenCalled();
+});
+
+test('the browser Back button goes back one step and keeps what was typed', async () => {
+    open();
+    await toPayment();
+    expect(where()).toBe('/buy/dance#pay');
+    browserBack();
+    expect(screen.getByRole('heading', { name: 'Your details' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Full name')).toHaveValue('John Doe');
+    browserBack();
+    expect(screen.getByText('1 × Standard ticket')).toBeInTheDocument();
+    browserBack();
+    expect(where()).toBe('/before');
+});
+
+test('the Back on the page and in the browser agree', async () => {
+    open();
+    await toPayment();
+    press('Back');
+    expect(where()).toBe('/buy/dance#details');
+    browserBack();
+    expect(where()).toBe('/buy/dance');
+});
+
+test('a refresh stays on the same step', async () => {
+    const first = open();
+    await toPayment();
+    first.unmount();
+    open('#pay');
+    expect(await screen.findByRole('heading', { name: 'Check your order' })).toBeInTheDocument();
+});
+
+test('the address cannot skip the details', async () => {
+    open('#pay');
+    expect(await screen.findByRole('heading', { name: 'Get your tickets' })).toBeInTheDocument();
+    expect(where()).toBe('/buy/dance');
+});
+
+test('a refresh while the order was being placed opens it once it is saved', async () => {
+    sendOrder.mockReturnValue(new Promise(() => {}));
+    const first = open();
+    await toPayment();
+    agree();
+    press(PLACE);
+    first.unmount();
+    open('#pay');
+    await screen.findByText('/order#order-token');
+    expect(sendOrder).toHaveBeenCalledTimes(1);
+});
+
+test('Back from a placed order offers that order, not the payment step', async () => {
+    open();
+    await toPayment();
+    agree();
+    press(PLACE);
+    await screen.findByText('/order#order-token');
+    browserBack();
+    expect(await screen.findByRole('heading', { name: 'You already have an order' })).toBeInTheDocument();
+});
+
+// The clock starts when the tickets are chosen
+async function toPaymentOnTheClock() {
+    const first = open();
+    await screen.findByRole('heading', { level: 1 });
+    jest.useFakeTimers();
+    await toPayment();
+    return first;
+}
+const pass = (minutes) => act(async () => { jest.advanceTimersByTime(minutes * 60000); });
+
+test('gives 8 minutes, which a refresh does not extend, then empties the order and leaves', async () => {
+    const first = await toPaymentOnTheClock();
+    expect(screen.getByRole('timer')).toHaveTextContent('8:00');
+    await pass(3);
+    expect(screen.getByRole('timer')).toHaveTextContent('5:00');
+    first.unmount();
+    open('#pay');
+    await act(async () => {});
+    expect(screen.getByRole('timer')).toHaveTextContent('5:00');
+    await pass(4.5);
+    expect(screen.getByRole('alert')).toHaveTextContent('Less than a minute');
+    await pass(0.5);
+    expect(where()).toBe('/dinnerdance');
+    expect(sendOrder).not.toHaveBeenCalled();
+    expect(JSON.parse(sessionStorage.getItem('checkout:dance'))).toMatchObject({ counts: {}, name: '', until: 0 });
+});
+
+test('an order being sent when the time runs out is not thrown away', async () => {
+    let reply;
+    sendOrder.mockReturnValue(new Promise((resolve) => { reply = resolve; }));
+    await toPaymentOnTheClock();
+    agree();
+    press(PLACE);
+    await pass(9);
+    expect(where()).toBe('/buy/dance#pay');
+    await act(async () => { reply({ ok: true, order: ORDER }); });
+    expect(where()).toBe('/order#order-token');
 });

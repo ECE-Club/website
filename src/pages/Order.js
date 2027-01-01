@@ -88,6 +88,7 @@ function HowToPay({ order, onSent }) {
   return (
     <>
       <Steps current={2} kind={order.kind} />
+      <Text sx={{ fontWeight: 700, color: BLUE }}>Your order {order.code} is placed. Now pay for it to keep it.</Text>
       <H1>Send {money(owed(order))} by e-transfer</H1>
       {order.paid > 0 && (
         <Notice kind="info" title={`We have received ${money(order.paid)}`}>Send the remaining {money(owed(order))}.</Notice>

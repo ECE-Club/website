@@ -88,7 +88,7 @@ JavaScript runs in the visitor's browser. The other languages run on two free pu
 - **Images:** put the picture in `public/imgs` and write its path, such as `/imgs/event_icons/PingPong.webp`. Shrink them first: about 480 px wide for an event picture, 1600 px for a photo, and always under 300 KB. The club's originals are in Event Photos on the shared drive.
 - **Photos** (Events): pictures of what happened, shown under the summary. Separate several with commas.
 - **Available** (Merch): `yes` shows the Buy button.
-- **Dinner Dance status:** `tba`, `announced`, `on-sale`, `sold-out` or `closed`. The ticket button is grey until the status is `on-sale` and `ticket link` starts with `https:`. Put the start time in `date` (`2027-02-12 20:00`), and the number of tickets in `capacity`. The homepage banner counts down to that time and goes away after it. After the date, the page thanks people for coming by itself.
+- **Dinner Dance status:** `tba`, `announced`, `on-sale`, `sold-out` or `closed`. The ticket button is grey until the status is `on-sale` and `ticket link` starts with `https:`. Put the start time in `date` (`2027-02-12 20:00`). The homepage banner counts down to that time and goes away after it. After the date, the page thanks people for coming by itself.
 
 Only post photos of people who agreed to it.
 

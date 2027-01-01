@@ -1,10 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Box, Button, ButtonBase, Dialog, Typography } from '@mui/material';
+import React, { useEffect, useRef } from 'react';
+import { Box, Button, Typography } from '@mui/material';
 import { ExpandMore } from '@mui/icons-material';
 import ExternalLink from './ExternalLink';
+import Photos from './Photos';
 import { TraceItem } from './Trace';
 import { HEADER_HEIGHT } from './Navbar';
-import { AMBER, CYAN, INK, MUTED, TEXT, body, ghostBtn, itemTitle, mono, paragraph, primaryBtn, textLink } from '../theme';
+import { AMBER, MUTED, TEXT, body, ghostBtn, itemTitle, mono, paragraph, primaryBtn, textLink } from '../theme';
 import { pictures, safeLink } from '../lib/drive';
 import { calendarLink, formatWhen } from '../lib/events';
 
@@ -17,45 +18,6 @@ const pastLink = { ...textLink, fontSize: 16, textTransform: 'none', textDecorat
 
 function LinkButton({ href, sx, children }) {
   return <Button component={ExternalLink} href={href} sx={sx}>{children}</Button>;
-}
-
-function Photos({ title, cell }) {
-  const photos = pictures(cell);
-  const [open, setOpen] = useState(false);
-  const [index, setIndex] = useState(0);
-  if (photos.length === 0) return null;
-
-  const alt = (i) => `${title}, photo ${i + 1}`;
-  const move = (step) => setIndex((i) => (i + step + photos.length) % photos.length);
-
-  return (
-    <>
-      <Box sx={{ display: 'grid', gap: 1.5, mt: 2, gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))' }}>
-        {photos.map((src, i) => (
-          <ButtonBase key={src} onClick={() => { setIndex(i); setOpen(true); }}
-            sx={{ borderRadius: '4px' }}>
-            <Box component="img" src={src} alt={alt(i)} loading="lazy"
-              sx={{ display: 'block', width: '100%', height: 140, objectFit: 'cover', borderRadius: '4px' }} />
-          </ButtonBase>
-        ))}
-      </Box>
-      <Dialog open={open} onClose={() => setOpen(false)} maxWidth="sm"
-        aria-label={`${title} photos`} PaperProps={{ sx: { bgcolor: INK, color: TEXT, m: 2 } }}>
-        <Box component="img" src={photos[index]} alt={alt(index)}
-          sx={{ display: 'block', maxWidth: '100%', maxHeight: '75vh', objectFit: 'contain' }} />
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 1 }}>
-          {photos.length > 1 && (
-            <>
-              <Button onClick={() => move(-1)} sx={{ color: TEXT }}>Previous</Button>
-              <Typography sx={{ ...mono, color: MUTED, fontSize: 13 }}>{index + 1} / {photos.length}</Typography>
-              <Button onClick={() => move(1)} sx={{ color: TEXT }}>Next</Button>
-            </>
-          )}
-          <Button onClick={() => setOpen(false)} sx={{ color: CYAN, ml: 'auto' }}>Close</Button>
-        </Box>
-      </Dialog>
-    </>
-  );
 }
 
 // One event on the trace. `next` marks the one that is coming up first.

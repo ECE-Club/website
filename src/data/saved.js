@@ -193,7 +193,6 @@ const saved = {
     { Name: 'status', Value: 'tba' },
     { Name: 'date', Value: '2027-02-12 20:00' },
     { Name: 'times', Value: '8:00 PM to 12:00 AM, doors at 7:45 PM' },
-    { Name: 'capacity', Value: '200' },
     { Name: 'venue' },
     { Name: 'address' },
     { Name: 'ticket link' },

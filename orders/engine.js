@@ -128,6 +128,16 @@ function heldLines(db, slug) {
   return db.Lines.filter((l) => codes.has(low(l.Order)));
 }
 
+const torontoDate = (value) => new Date(time(value)).toLocaleDateString('en-CA', { timeZone: 'America/Toronto' });
+
+// How many tickets or items are paid for, in all and today. An order of four counts as four.
+function soldCounts(db, slug, now) {
+  const paid = db.Orders.filter((o) => str(o.Sale) === slug && low(o.Status) === 'paid');
+  const count = (orders) => sum(orders.map((o) => linesOf(db, o).length));
+  const today = paid.filter((o) => iso(o['Paid At']) && torontoDate(o['Paid At']) === torontoDate(now));
+  return { sold: count(paid), soldToday: count(today) };
+}
+
 // Whether these lines still fit inside the sale capacity and each item limit.
 function hasRoom(db, sale, lines) {
   const held = heldLines(db, str(sale.Slug));
@@ -164,6 +174,7 @@ function describeSale(db, sale, now) {
     questions: str(sale.Questions).split(';').map(str).filter(Boolean),
     maxPerOrder: Math.min(MAX_PER_ORDER, num(sale['Max Per Order']) || MAX_PER_ORDER),
     left: saleLeft, items,
+    capacity: limit(sale.Capacity) === Infinity ? null : limit(sale.Capacity), ...soldCounts(db, slug, now),
   };
 }
 
@@ -197,7 +208,7 @@ function totals(sale, lines, discount, now, used) {
     if (str(discount.Sale) !== str(sale.Slug) || expired(discount.Expires, now) || used >= limit(discount.Limit)) return no;
     if (str(discount.Item) === '') card -= off(discount, card);
     else {
-      const matching = lines.filter((l) => str(l.Item) === str(discount.Item));
+      const matching = low(discount.Item) === 'all' ? lines : lines.filter((l) => str(l.Item) === str(discount.Item));
       if (!matching.length) return no;
       card -= sum(matching.map((l) => off(discount, num(l.Price))));
     }

@@ -1,25 +1,30 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import Choose from '../components/checkout/Choose';
 import Details from '../components/checkout/Details';
 import Confirm from '../components/checkout/Confirm';
+import Placing from '../components/checkout/Placing';
+import TimeLeft from '../components/checkout/TimeLeft';
 import useAnswer, { keepAnswer } from '../components/checkout/useAnswer';
 import { Button, ButtonLink, H1, Notice, Screen, Steps, Text, Waiting } from '../components/checkout/ui';
-import { chosenLines, orderRequest, tooLong } from '../lib/checkout';
+import { chosenLines, detailErrors, orderRequest, salePage, tooLong } from '../lib/checkout';
 import callWithRetry from '../lib/retry';
 
 const TITLE = 'Tickets and merch';
+const MINUTES = 8;
+// The steps are in the address, so the browser's Back and Forward move between them and a refresh stays put.
+const STEPS = ['', '#details', '#pay'];
 const storageKey = (slug) => `checkout:${slug}`;
 
 // The token is made when checkout opens. With the typed details it survives a refresh,
 // so sending again gets the same order back.
 const fresh = () => ({
-  token: window.crypto.randomUUID(), placed: '', sent: '', step: 0, counts: {}, buyerType: 'student', name: '', email: '', phone: '',
+  token: window.crypto.randomUUID(), placed: '', sent: '', until: 0, counts: {}, buyerType: 'student', name: '', email: '', phone: '',
   hostName: '', hostEmail: '', discountCode: '', agreed: false, people: {},
 });
 
 function useSavedForm(slug) {
-  const [form, setForm] = useState(() => JSON.parse(sessionStorage.getItem(storageKey(slug))) || fresh());
+  const [form, setForm] = useState(() => ({ ...fresh(), ...JSON.parse(sessionStorage.getItem(storageKey(slug))) }));
   const latest = useRef(form);
   // Saved at once, not in an effect: placing an order leaves the page before an effect would run.
   const replace = useCallback((next) => {
@@ -71,15 +76,29 @@ function NotOnSale({ sale, onCheck }) {
   );
 }
 
-function Checkout({ sale, form, update, reload }) {
+function Checkout({ sale, form, update, startOver, reload }) {
   const navigate = useNavigate();
+  const { hash, state } = useLocation();
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState('');
   const [first, setFirst] = useState(null);
   const busy = useRef(false);
   const alive = useRef(true);
-  // nothing chosen, perhaps because it has since sold out: back to the start
-  const step = chosenLines(sale, form.counts).length ? form.step : 0;
+  const asked = Math.max(0, STEPS.indexOf(hash));
+  // nothing chosen, perhaps because it has since sold out: back to the start. No paying before the details are right.
+  const furthest = !chosenLines(sale, form.counts).length ? 0 : Object.keys(detailErrors(sale, form)).length ? 1 : 2;
+  const step = Math.min(asked, furthest);
+
+  // Before the screen is painted, so a quick tap cannot land on the old step
+  useLayoutEffect(() => { if (step !== asked || (hash && !asked)) navigate({ hash: STEPS[step] }, { replace: true }); }, [step, asked, hash, navigate]);
+  const forward = () => {
+    setProblem('');
+    // The clock starts once, and a refresh or going back does not add time.
+    if (!form.until) update({ until: Date.now() + MINUTES * 60000 });
+    navigate({ hash: STEPS[step + 1] }, { state: { stepped: true } });
+  };
+  // The page's own Back does the same as the browser's, unless the step was not reached from the one before.
+  const back = () => (state?.stepped ? navigate(-1) : navigate({ hash: STEPS[step - 1] }, { replace: true }));
 
   useEffect(() => {
     alive.current = true;
@@ -88,9 +107,35 @@ function Checkout({ sale, form, update, reload }) {
   useEffect(() => { window.scrollTo(0, 0); }, [step]);
 
   const open = (answer) => {
-    update({ placed: answer.order.token, sent: '' });
+    update({ placed: answer.order.token, sent: '', until: 0 });
     keepAnswer('view', answer.order.token, answer);
-    navigate(`/order#${answer.order.token}`);
+    // Back from the order does not return to the payment step
+    navigate(`/order#${answer.order.token}`, { replace: true });
+  };
+
+  // An order that was being sent when the page was refreshed or closed may have been saved.
+  const findSent = async () => {
+    busy.current = true;
+    setSending(true);
+    const found = await callWithRetry('view', { token: form.token });
+    busy.current = false;
+    if (!alive.current) return true;
+    setSending(false);
+    if (found.ok) open(found);
+    return found.ok;
+  };
+  const opened = useRef(false);
+  useEffect(() => {
+    if (form.sent && !opened.current) findSent();
+    opened.current = true;
+    // Only when the page opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const timeUp = async () => {
+    if (form.sent && await findSent()) return;
+    startOver();
+    navigate(salePage(sale), { replace: true, state: { timeUp: MINUTES } });
   };
 
   // After a lost reply the order is looked up before anything is sent again
@@ -125,7 +170,10 @@ function Checkout({ sale, form, update, reload }) {
     }
     const answer = await send(request, first ? '' : form.sent);
     busy.current = false;
-    if (!alive.current) return;
+    if (!alive.current) {
+      if (answer.ok && !answer.changed) update({ placed: answer.order.token, sent: '', until: 0 });
+      return;
+    }
     setSending(false);
     if (answer.changed) {
       setFirst(answer);
@@ -143,16 +191,16 @@ function Checkout({ sale, form, update, reload }) {
   return (
     <>
       <Steps current={step} kind={sale.kind} />
+      {form.until > 0 && !sending && <TimeLeft until={form.until} onEnd={timeUp} />}
+      {sending && <Placing />}
       {step === 0 && problem && <Notice kind="stop" title={problem} />}
       {step === 0 && (
-        // the step is reset too, or picking again after a sell-out would jump straight back to paying
-        <Choose sale={sale} counts={form.counts} onCount={(counts) => { setProblem(''); update({ counts, step: 0 }); }}
-          onNext={() => { setProblem(''); update({ step: 1 }); }} />
+        <Choose sale={sale} counts={form.counts} onCount={(counts) => { setProblem(''); update({ counts }); }} onNext={forward} />
       )}
-      {step === 1 && <Details sale={sale} form={form} update={update} onBack={() => update({ step: 0 })} onNext={() => update({ step: 2 })} />}
+      {step === 1 && <Details sale={sale} form={form} update={update} onBack={back} onNext={forward} />}
       {step === 2 && (
         <Confirm sale={sale} form={form} update={update} sending={sending} problem={problem} onPlace={place}
-          onBack={() => update({ step: 1 })} onOpenFirst={first && (() => open(first))} />
+          onBack={back} onOpenFirst={first && (() => open(first))} />
       )}
     </>
   );
@@ -187,7 +235,7 @@ function Sale({ slug }) {
         </>
       )}
       {!offer && sale.state !== 'open' && <NotOnSale sale={sale} onCheck={load} />}
-      {!offer && sale.state === 'open' && <Checkout sale={sale} form={form} update={update} reload={load} />}
+      {!offer && sale.state === 'open' && <Checkout sale={sale} form={form} update={update} startOver={startOver} reload={load} />}
     </Screen>
   );
 }

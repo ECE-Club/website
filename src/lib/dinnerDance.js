@@ -29,8 +29,6 @@ export function timeLeft(value, now) {
   };
 }
 
-export const limitText = ({ capacity }) => (capacity ? `Limited to ${capacity} tickets` : 'Limited tickets');
-
 export function className(value) {
   const year = parseDay(value)?.getUTCFullYear();
   return year ? `${Math.floor((year % 100) / 10)}T${year % 10}` : '';

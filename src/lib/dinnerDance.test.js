@@ -1,4 +1,4 @@
-import { className, dinnerDanceStatus, formatDate, limitText, timeLeft } from './dinnerDance';
+import { className, dinnerDanceStatus, formatDate, timeLeft } from './dinnerDance';
 
 const BEFORE = new Date('2027-01-15T12:00:00-05:00');
 const event = (status, date = '2027-02-12') => ({ status, date });
@@ -49,9 +49,4 @@ test('counts to the start time when the date has one', () => {
   expect(timeLeft('2027-02-12 20:00', noon)).toEqual({ days: 0, hours: 8, min: 0, sec: 0 });
   expect(timeLeft('2027-02-12 8 PM', BEFORE)).toEqual(timeLeft('2027-02-12', BEFORE));
   expect(dinnerDanceStatus(event('on-sale', '2027-02-12 20:00'), new Date('2027-02-12T23:00:00-05:00'))).toBe('on-sale');
-});
-
-test('says how many tickets there are, once that is known', () => {
-  expect(limitText({ capacity: '200' })).toBe('Limited to 200 tickets');
-  expect(limitText({})).toBe('Limited tickets');
 });
