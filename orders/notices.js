@@ -1,6 +1,8 @@
 // Interac notices, overdue orders and the daily note. No Google calls: plain values in, plain changes out.
 // A mail is { id, date, from, subject, text, auth }, where `auth` lists its Authentication-Results headers in order.
 
+if (typeof require !== 'undefined' && typeof freeLockers === 'undefined') Object.assign(globalThis, require('./lockers.js'));
+
 const INTERAC = 'payments.interac.ca';
 const VOID_AFTER_MS = 2 * 3600 * 1000;
 const HOLDS_MS = 48 * 3600 * 1000;
@@ -116,6 +118,29 @@ function repeatedIn(rows, column) {
   return [...groups.values()].filter((group) => group.length > 1);
 }
 
+const bare = (value) => String(value || '').trim().toLowerCase();
+const linesWith = (db, sale, status) => {
+  const codes = new Set(db.Orders.filter((o) => bare(o.Sale) === bare(sale.Slug) && status.includes(bare(o.Status))).map((o) => bare(o.Code)));
+  return db.Lines.filter((l) => codes.has(bare(l.Order)));
+};
+
+// How one sale is going, in the words of its kind.
+function saleLine(db, sale, now) {
+  const kind = bare(sale.Kind) || 'ticket';
+  const paid = db.Orders.filter((o) => bare(o.Sale) === bare(sale.Slug) && bare(o.Status) === 'paid');
+  const count = (orders) => orders.reduce((sum, o) => sum + db.Lines.filter((l) => bare(l.Order) === bare(o.Code)).length, 0);
+  const [all, held] = [count(paid), linesWith(db, sale, ['waiting']).length];
+  const fresh = count(paid.filter((o) => now.getTime() - when(o['Paid At']) < 24 * 3600 * 1000));
+  const facts = [`${all} paid (${fresh} in the last day)`, `${held} held and not paid`];
+  if (kind === 'merch') facts.push(`${paid.filter((o) => !o['Collected At']).length} to collect`);
+  if (kind === 'locker') {
+    Object.values(lockerPeriods(now)).filter((option) => !option.includes(' and ')).forEach((semester) => {
+      facts.push(`${freeLockers(db.Lockers, linesWith(db, sale, ['waiting', 'paid']), semester).length} free for ${semester}`);
+    });
+  } else if (String(sale.Capacity || '').trim()) facts.push(`${Math.max(0, (Number(sale.Capacity) || 0) - all - held)} left`);
+  return `${sale.Name} (${{ merch: 'merch', locker: 'lockers' }[kind] || 'tickets'}, ${bare(sale.Status)}): ${facts.join(', ')}`;
+}
+
 // What an exec needs to know each morning. Rows with a Note have been dealt with.
 // `readTo` is how far the inbox has been read, or 0 before that is switched on.
 function dailyNote(db, now, readTo) {
@@ -124,13 +149,18 @@ function dailyNote(db, now, readTo) {
     ? `Interac mail has not been read since ${new Date(readTo).toLocaleString('en-US', toronto)} (Toronto time).\n\n` : '';
   const problems = db.Payments.filter((p) => !String(p.Note || '').trim() && (open(p) || p.Result === 'duplicate, refund due')
     && (p.Result !== 'unmatched' || now.getTime() - when(p.Received) > HOLDS_MS));
-  const waiting = new Set(db.Orders.filter((o) => String(o.Status).toLowerCase() === 'waiting').map((o) => String(o.Code).trim().toLowerCase()));
-  const held = db.Lines.filter((l) => waiting.has(String(l.Order).trim().toLowerCase())).length;
+  const about = (p) => {
+    const order = p['Order Code'] && db.Orders.find((o) => bare(o.Code) === bare(p['Order Code']));
+    const sale = order && db.Sales.find((s) => bare(s.Slug) === bare(order.Sale));
+    return order ? ` (${sale ? sale.Name : order.Sale}, order ${order.Code}, ${order.Name})` : '';
+  };
+  const sales = db.Sales.filter((s) => ['open', 'paused'].includes(bare(s.Status)));
+  const lockers = db.Sales.filter((s) => bare(s.Kind) === 'locker').flatMap((s) => lockerProblems(db.Lockers, linesWith(db, s, ['waiting', 'paid'])));
   // Never the link itself: anyone holding it can use the ticket.
   const twice = repeatedIn(db.Orders, 'Code').map((orders) => `Code ${orders[0].Code} is used twice in Orders`)
     .concat(repeatedIn(db.Lines, 'Token').map((lines) => `One ticket link is on two lines: ${lines.map((l) => `${l.Order} ${l.Person}`).join(', ')}`));
-  const list = problems.map((p) => `${p.Reference}: ${p.Result}`).concat(twice).join('\n');
-  return `${behind}${list || 'Nothing needs you in Payments.'}\n\nSeats held and not paid: ${held}\n`;
+  const list = problems.map((p) => `${p.Reference}: ${p.Result}${about(p)}`).concat(twice, lockers).join('\n');
+  return `${behind}${list || 'Nothing needs you today.'}\n\n${sales.map((s) => saleLine(db, s, now)).join('\n') || 'No sales are open.'}\n`;
 }
 
 if (typeof module !== 'undefined') module.exports = { readNotice, isGenuine, noticeRows, toVoid, refundsDue, repeatedIn, dailyNote };

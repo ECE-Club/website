@@ -37,4 +37,16 @@ function freeLockers(lockers, held, option) {
   return [...free.filter(half), ...free.filter((name) => !half(name))];
 }
 
-if (typeof module !== 'undefined') module.exports = { lockerPeriods, freeLockers };
+// Mistakes made by hand in the Sheet. `held` is the lines of waiting and paid locker orders.
+function lockerProblems(lockers, held) {
+  const known = lockers.map((l) => `Locker ${String(l.Number).trim()}`);
+  const unknown = held.filter((l) => !known.includes(String(l.Item))).map((l) => `Order ${l.Order} has "${l.Item}", which is not in the Lockers tab`);
+  const given = new Map();
+  held.forEach((l) => semestersOf(l.Option).forEach((semester) => {
+    const place = `${l.Item} for ${semester}`;
+    given.set(place, (given.get(place) || []).concat(l.Order));
+  }));
+  return unknown.concat([...given].filter(([, orders]) => orders.length > 1).map(([place, orders]) => `${place} is given out twice: orders ${orders.join(', ')}`));
+}
+
+if (typeof module !== 'undefined') module.exports = { lockerPeriods, freeLockers, lockerProblems };

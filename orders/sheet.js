@@ -8,6 +8,8 @@ const CHANGE_TABS = [...SALE_TABS, 'Discounts'];
 const MINUTE_TABS = [...SALE_TABS, 'Payments'];
 // The order page also shows what has been paid so far.
 const VIEW_TABS = [...PAGE_TABS, 'Payments'];
+// The last column we write. The formula columns after it are never written.
+const LAST = { Lines: 'Emailed At', Payments: 'Note' };
 // The column a row is only real once it has.
 const KEYS = { Lines: 'Order', Orders: 'Code', Payments: 'Reference' };
 
@@ -83,8 +85,8 @@ function append(tab, rows) {
   for (let tries = 0; tries < 3; tries++) {
     const values = tries ? readTab(tab) : seen[tab];
     const headings = values[0];
-    // The formula columns are last and are never written. Their headings can break, so stop at our own last one.
-    const width = tab === 'Lines' ? headings.indexOf('Emailed At') + 1 : headings.length;
+    // The headings of the formula columns can break, so stop at our own last one.
+    const width = LAST[tab] ? headings.indexOf(LAST[tab]) + 1 : headings.length;
     const formulas = headings.slice(width);
     const start = freeRow(values, KEYS[tab], rows.length, formulas) + 1;
     const spare = start + rows.length - 1 - sheet.getMaxRows();

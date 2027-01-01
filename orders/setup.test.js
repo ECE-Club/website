@@ -19,8 +19,8 @@ test('the Lines lookup columns warn before an edit, once however often setup run
     } }),
   };
   globalThis.SpreadsheetApp = { ProtectionType: { RANGE: 'RANGE' } };
-  protectLookups(sheet);
-  protectLookups(sheet);
+  protectLookups(sheet, ['Sale', 'Status']);
+  protectLookups(sheet, ['Sale', 'Status']);
   delete globalThis.SpreadsheetApp;
   assert.deepEqual(protections.slice(1).map((p) => [p.range, p.warning]), [['B:B', true], ['C:C', true]]);
 });
