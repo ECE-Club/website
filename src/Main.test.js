@@ -58,6 +58,13 @@ test.each([
     expect(screen.getByTestId('path').textContent).toBe(to);
 });
 
+test('says so after the checkout ran out of time', () => {
+    render(<MemoryRouter initialEntries={[{ pathname: '/dinnerdance', state: { timeUp: 8 } }]}><Main /></MemoryRouter>);
+    expect(screen.getByRole('alert')).toHaveTextContent('Your 8 minutes ran out, so nothing was ordered.');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
 test('shows Page not found for an unknown path', () => {
     renderAt('/nope');
     expect(screen.getByText('Page not found')).toBeInTheDocument();

@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, Outlet } from "react-router-dom";
 import { Box } from '@mui/material';
 import Navbar, { HEADER_HEIGHT } from './components/Navbar';
 import circuitBackground from './lib/circuitBackground';
+import TimeUp from './components/TimeUp';
 import ScrollToTop from './components/ScrollToTop';
 import NotFound from './pages/NotFound';
 import Home from './pages/Home';
@@ -26,6 +27,7 @@ function SiteLayout() {
     <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
       <Navbar />
       <Box component="main" sx={{ ...circuitBackground, flexGrow: 1, pt: `${HEADER_HEIGHT}px` }}>
+        <TimeUp />
         <Outlet />
       </Box>
       <Footer />

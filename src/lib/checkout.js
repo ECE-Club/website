@@ -22,6 +22,28 @@ export function chosenLines(sale, counts) {
   });
 }
 
+const DAY = 24 * 3600 * 1000;
+const many = (count) => `${count} ${count === 1 ? 'ticket' : 'tickets'}`;
+
+// True things to say about how a ticket sale is going, from the script's own counts of tickets.
+export function demand({ kind, state, opens, capacity, left, sold = 0, soldToday = 0 }, now) {
+  if (kind !== 'ticket' || state !== 'open') return [];
+  const taken = capacity ? (capacity - left) / capacity : 0;
+  const out = opens && now - new Date(opens) >= 3 * DAY;
+  let pace = '';
+  if (taken >= 0.9) pace = `Only ${many(left)} left`;
+  else if (taken >= 0.6) pace = `Over ${Math.floor(taken * 10) * 10}% of tickets are gone`;
+  else if (out && taken >= 0.25) pace = 'Selling out fast';
+  const count = sold > 0 && `${many(sold)} sold so far${soldToday > 8 ? `, ${soldToday} of them today` : ''}`;
+  return [pace, count].filter(Boolean);
+}
+
+// Where a sale is advertised, to go back to when the time to order runs out
+export const salePage = (sale) => {
+  if (sale.type === 'Dinner Dance') return '/dinnerdance';
+  return sale.kind === 'merch' ? '/merch' : '/events';
+};
+
 // What an e-transfer pays, before any discount code
 export function totals(sale, lines) {
   const price = lines.reduce((sum, { item }) => sum + item.price, 0);

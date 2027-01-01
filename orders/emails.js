@@ -76,7 +76,7 @@ const WORDS = {
       : `Please send ${key(dollarsOf(order.Total))} by e-transfer to ${key(payTo)}.`,
     `Use this message: ${key(`${order.Code} ${order.Name}`)}`,
     `Please pay by ${key(`${deadlineText(order.Deadline)} (Toronto time)`)}, or the order is cancelled.`,
-    ...(paid ? ['If it is cancelled, email us and we will return what you sent.'] : []),
+    ...(paid ? ['If it is cancelled, email us your order code and we will sort it out together.'] : []),
   ], 'See your order', `${site}/order#${order.Token}`],
   balance: ({ order, saleName, payTo, site, paid }) => [`${saleName} order ${order.Code}: ${dollarsOf(order.Total - paid)} left to pay`, 'Just a little more to go', [
     `Thank you, ${firstName(order.Name)}. We have received ${key(dollarsOf(paid))}.`,

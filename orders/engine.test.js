@@ -131,8 +131,29 @@ test('saleView shows what is left, in the agreed shape, without buyers', () => {
     opens: '2027-01-01T00:00:00.000Z', closes: '2027-02-01T00:00:00.000Z', details: '',
     etransferDiscount: 5, discountPer: 'item', card: true, guests: true, questions: ['Meal', 'Table'],
     maxPerOrder: 5, left: 9, items: [{ name: 'Ticket', option: '', price: 130, left: 2 }],
+    capacity: 10, sold: 0, soldToday: 0,
   });
   assert.doesNotMatch(JSON.stringify(out), /John|Pat|example/);
+});
+
+test('saleView counts paid tickets, not orders, in all and today in Toronto', () => {
+  const paid = (Code, at, over) => order({ Token: Code, Code, Status: 'paid', 'Paid At': at, ...over });
+  const seats = (Order, n) => Array.from({ length: n }, () => seat({ Order }));
+  const now = new Date('2027-01-10T12:00:00-05:00');
+  const data = db({
+    Orders: [paid('A', new Date('2027-01-10T00:30:00-05:00')), paid('B', new Date('2027-01-09T23:30:00-05:00')), order({ Code: 'C' }), paid('D', now, { Status: 'refunded' })],
+    Lines: [...seats('A', 4), ...seats('B', 2), ...seats('C', 3), ...seats('D', 1)],
+  });
+  const { sold, soldToday, capacity } = e.saleView(data, 'dance', now).sale;
+  assert.deepEqual([sold, soldToday, capacity], [6, 4, null]);
+});
+
+test('200 tickets sell and the 201st is refused', () => {
+  const lines = Array.from({ length: 199 }, () => seat());
+  const data = db({ Sales: [sale({ Capacity: 200 })], Orders: [order()], Lines: lines });
+  assert.equal(place(data, request({ token: T2, lines: [line(), line()] })).reason, 'sold_out');
+  assert.equal(place(data, request({ token: T2 })).ok, true);
+  assert.equal(e.saleView(data, 'dance', NOW).sale.state, 'sold_out');
 });
 
 // placeOrder
@@ -249,6 +270,7 @@ test('totals: e-transfer is $5 less, per item or per order', () => {
 test('totals: discount codes per item and per order, never below $0', () => {
   assert.deepEqual(money({}, code()), [240, 250]);
   assert.deepEqual(money({}, code({ Item: 'Ticket' })), [230, 240]);
+  assert.deepEqual(money({}, code({ Item: 'all' })), [230, 240]);
   assert.deepEqual(money({}, code({ Off: '50%' })), [120, 130]);
   assert.deepEqual(money({}, code({ Off: '$1,000' })), [0, 0]);
 });

@@ -1,4 +1,4 @@
-import { className, dinnerDanceStatus, formatDate } from './dinnerDance';
+import { className, dinnerDanceStatus, formatDate, timeLeft } from './dinnerDance';
 
 const BEFORE = new Date('2027-01-15T12:00:00-05:00');
 const event = (status, date = '2027-02-12') => ({ status, date });
@@ -36,4 +36,17 @@ test('names the class after the event year', () => {
   expect(className('2027-02-12')).toBe('2T7');
   expect(className('2030-02-08')).toBe('3T0');
   expect(className('')).toBe('');
+});
+
+test('counts the time left until the day begins in Toronto', () => {
+  expect(timeLeft('2027-02-12', new Date('2027-02-10T22:58:57-05:00'))).toEqual({ days: 1, hours: 1, min: 1, sec: 3 });
+  expect(timeLeft('2027-02-12', new Date('2027-02-12T00:00:00-05:00'))).toBeNull();
+  expect(timeLeft('', BEFORE)).toBeNull();
+});
+
+test('counts to the start time when the date has one', () => {
+  const noon = new Date('2027-02-12T12:00:00-05:00');
+  expect(timeLeft('2027-02-12 20:00', noon)).toEqual({ days: 0, hours: 8, min: 0, sec: 0 });
+  expect(timeLeft('2027-02-12 8 PM', BEFORE)).toEqual(timeLeft('2027-02-12', BEFORE));
+  expect(dinnerDanceStatus(event('on-sale', '2027-02-12 20:00'), new Date('2027-02-12T23:00:00-05:00'))).toBe('on-sale');
 });
