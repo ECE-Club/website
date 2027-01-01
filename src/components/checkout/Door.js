@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Box } from '@mui/material';
+import { useLocation, useNavigate } from 'react-router-dom';
+import Scanner from './Scanner';
 import callWithRetry from '../../lib/retry';
 import { itemLabel } from '../../lib/checkout';
 import { BLUE, Button, Column, H1, H2, INK, Icon, Panel, RED, Row, Screen, Text, WHITE, heading } from './ui';
@@ -31,13 +33,25 @@ function CodeForm({ onSaved }) {
 // The page at /ticket#door
 export function DoorSetup() {
   const [saved, setSaved] = useState(() => doorCode() !== '');
+  const { state } = useLocation();
+  const navigate = useNavigate();
+  // "Scan next ticket" comes back here with the camera already wanted
+  const [scanning, setScanning] = useState(() => Boolean(state?.scan));
   return (
     <Screen title="Door check-in" brand="Door check-in">
       <H1>{saved ? 'This phone is ready' : 'Set up this phone'}</H1>
       {saved ? (
         <>
-          <Text>Now scan a ticket with the phone’s camera.</Text>
-          <Button ghost onClick={() => { localStorage.removeItem(STORE); setSaved(false); }}>Stop door check-in on this phone</Button>
+          {scanning ? (
+            <Scanner skip={state?.last} onStop={() => setScanning(false)}
+              onToken={(token) => navigate({ pathname: '/ticket', hash: token })} />
+          ) : (
+            <>
+              <Button onClick={() => setScanning(true)}>Scan tickets</Button>
+              <Text>The phone’s own camera app works too.</Text>
+              <Button ghost onClick={() => { localStorage.removeItem(STORE); setSaved(false); }}>Stop door check-in on this phone</Button>
+            </>
+          )}
         </>
       ) : (
         <>
@@ -73,6 +87,7 @@ export function DoorCheck({ token, answer, onShowTicket }) {
   const ticket = answer.ok ? answer.ticket : null;
   const [result, setResult] = useState(answer.ok ? {} : { reason: answer.reason });
   const [sending, setSending] = useState(false);
+  const navigate = useNavigate();
   // sent again with every retry, so the script knows it is the same check-in
   const [scan] = useState(() => window.crypto.randomUUID());
 
@@ -126,6 +141,11 @@ export function DoorCheck({ token, answer, onShowTicket }) {
             </Panel>
           </Box>
         )}
+        <Box sx={{ width: '100%', maxWidth: 440, bgcolor: WHITE, borderRadius: '10px' }}>
+          <Button ghost disabled={sending} onClick={() => navigate({ pathname: '/ticket', hash: 'door' }, { state: { scan: true, last: token } })}>
+            Scan next ticket
+          </Button>
+        </Box>
         <Box component="button" type="button" onClick={onShowTicket}
           sx={{ border: 0, background: 'none', color: WHITE, textDecoration: 'underline', font: '400 16px Inter, sans-serif', cursor: 'pointer', p: 1 }}>
           Show the ticket instead
