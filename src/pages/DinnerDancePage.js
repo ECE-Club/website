@@ -14,7 +14,7 @@ import useEvents from '../hooks/useEvents';
 import { useLinks } from '../hooks/useSiteContent';
 import { pictures, safeLink } from '../lib/drive';
 import { splitEvents } from '../lib/events';
-import { className, formatDate } from '../lib/dinnerDance';
+import { className, formatDate, limitText } from '../lib/dinnerDance';
 
 function Instagram() {
   const link = safeLink(useLinks().instagram);
@@ -35,7 +35,7 @@ const greyedOut = { '&.Mui-disabled': { bgcolor: LINE, borderColor: LINE, color:
 
 const TBA = 'To be announced';
 
-const EXPECT = ['A three-course meal', 'Dancing', 'A night out with ECE'];
+const EXPECT = ['Great views', 'Drinks', 'Dancing all night', 'Memories with your ECE friends'];
 
 function Section({ title, children }) {
   return (
@@ -63,13 +63,15 @@ function Details({ settings }) {
 const NO_TICKETS = [{ Name: 'Dinner Dance ticket', Price: 'Price to be announced' }];
 
 // The button stays grey until the status is on-sale and there is a link to buy from.
-function TicketBox({ status, link, date, tickets }) {
+function TicketBox({ status, settings, tickets }) {
+  const { date } = settings;
+  const link = safeLink(settings['ticket link']);
   const canBuy = status === 'on-sale' && link.startsWith('https:');
   const shown = status === 'on-sale' && !canBuy ? 'announced' : status;
   return (
     <Card component="section" aria-label="Tickets" sx={{ p: { xs: 2.5, md: 3 } }}>
       <Typography component="h2" sx={sectionTitle}>Get your tickets</Typography>
-      {!['sold-out', 'closed'].includes(shown) && <Typography sx={{ ...paragraph, color: AMBER }}>Limited tickets</Typography>}
+      {!['sold-out', 'closed'].includes(shown) && <Typography sx={{ ...paragraph, color: AMBER }}>{limitText(settings)}</Typography>}
       <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, my: 2, borderTop: `1px solid ${LINE}` }}>
         {(tickets.length ? tickets : NO_TICKETS).map((ticket) => (
           <Box component="li" key={ticket.Name} sx={{ py: 1.5, borderBottom: `1px solid ${LINE}`, overflowWrap: 'anywhere' }}>
@@ -144,7 +146,7 @@ export default function DinnerDancePage() {
         <Box sx={{ display: 'grid', gap: 3, alignItems: 'start', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' } }}>
           {ready && <Details settings={settings} />}
           {coming
-            ? <TicketBox status={status} link={safeLink(settings['ticket link'])} date={settings.date} tickets={tickets} />
+            ? <TicketBox status={status} settings={settings} tickets={tickets} />
             : <Typography component="div" sx={paragraph}>{MESSAGES[status]}</Typography>}
         </Box>
       </TraceItem>

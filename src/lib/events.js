@@ -5,7 +5,7 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
 // "2027-01-20" or "2027-01-20 18:00", on a Toronto clock.
-function parseWhen(value = '') {
+export function parseWhen(value = '') {
   const match = /^(\d{4}-\d{2}-\d{2})(?: +(\d{1,2}):(\d{2}))?$/.exec(value.trim());
   const date = match && parseDay(match[1]);
   if (!date) return null;
