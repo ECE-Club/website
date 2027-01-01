@@ -46,25 +46,29 @@ const deadlineText = (value) => inToronto(value, { weekday: 'long', month: 'long
 const clock = (value) => inToronto(value, { hour: 'numeric', minute: '2-digit' });
 
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+// Marks the words to show bold and larger. Control characters, so nothing a buyer types can do it.
+const key = (value) => `\u0001${value}\u0002`;
+const marked = (html) => html.replace(/\u0001/g, '<strong style="font-size:17px">').replace(/\u0002/g, '</strong>');
+const unmarked = (text) => text.replace(/[\u0001\u0002]/g, '');
 const firstName = (name) => String(name).trim().split(/\s+/)[0];
 
 // Subject, headline, words and the one button for each kind.
 const WORDS = {
   placed: ({ order, saleName, payTo, site }) => [`Your ${saleName} order ${order.Code}`, `Almost there, ${firstName(order.Name)}!`, [
     'Thank you so much for your order. We have saved it for you.',
-    `To confirm it, please send ${dollarsOf(order.Total)} by e-transfer to ${payTo}, in one transfer, with this message: ${order.Code} ${order.Name}`,
+    `To confirm it, please send ${key(dollarsOf(order.Total))} by e-transfer to ${key(payTo)}, in one transfer, with this message: ${key(`${order.Code} ${order.Name}`)}`,
   ], 'See your order', `${site}/order#${order.Token}`],
   reminder: ({ order, saleName, payTo, site, paid }) => [`A friendly reminder about your ${saleName} order ${order.Code}`, 'A friendly reminder', [
     `Hi ${firstName(order.Name)}, we would hate for you to miss out.`,
-    paid ? `We have received ${dollarsOf(paid)}, thank you. Please send the remaining ${dollarsOf(order.Total - paid)} to ${payTo}.`
-      : `Please send ${dollarsOf(order.Total)} by e-transfer to ${payTo}.`,
-    `Use this message: ${order.Code} ${order.Name}`,
-    `Please pay by ${deadlineText(order.Deadline)} (Toronto time), or the order is cancelled.`,
+    paid ? `We have received ${key(dollarsOf(paid))}, thank you. Please send the remaining ${key(dollarsOf(order.Total - paid))} to ${key(payTo)}.`
+      : `Please send ${key(dollarsOf(order.Total))} by e-transfer to ${key(payTo)}.`,
+    `Use this message: ${key(`${order.Code} ${order.Name}`)}`,
+    `Please pay by ${key(`${deadlineText(order.Deadline)} (Toronto time)`)}, or the order is cancelled.`,
     ...(paid ? ['If it is cancelled, email us and we will return what you sent.'] : []),
   ], 'See your order', `${site}/order#${order.Token}`],
   balance: ({ order, saleName, payTo, site, paid }) => [`${saleName} order ${order.Code}: ${dollarsOf(order.Total - paid)} left to pay`, 'Just a little more to go', [
-    `Thank you, ${firstName(order.Name)}. We have received ${dollarsOf(paid)}.`,
-    `Whenever you are ready, please send the remaining ${dollarsOf(order.Total - paid)} to ${payTo} with this message: ${order.Code} ${order.Name}`,
+    `Thank you, ${firstName(order.Name)}. We have received ${key(dollarsOf(paid))}.`,
+    `Whenever you are ready, please send the remaining ${key(dollarsOf(order.Total - paid))} to ${key(payTo)} with this message: ${key(`${order.Code} ${order.Name}`)}`,
   ], 'See your order', `${site}/order#${order.Token}`],
   ticket: ({ line, saleName, site }) => [`Your ticket for ${saleName}`, 'Your ticket is here', [
     `Hi ${firstName(line.Person)}, we are so happy you are coming!`,
@@ -102,6 +106,13 @@ function detailRows({ kind, order, line, sale, saleName }) {
   return rows;
 }
 
+// What to send, set large, on the emails that ask for money.
+const payBox = ({ kind, order, paid }, payTo) => (['placed', 'reminder', 'balance'].includes(kind) ? `<div style="background:#eaf2ff;border-left:5px solid #c39a35;border-radius:8px;padding:14px 18px;margin:6px 0;text-align:left">
+<div style="font-size:12px;letter-spacing:2px;color:#4a5b7c">AMOUNT TO SEND</div>
+<div style="font-size:36px;font-weight:bold;line-height:1.3">${dollarsOf(order.Total - (paid || 0))}</div>
+<div style="font-size:15px">To <strong style="font-size:18px">${escapeHtml(payTo)}</strong></div>
+<div style="font-size:15px">Message <strong style="font-size:18px">${escapeHtml(`${order.Code} ${order.Name}`)}</strong></div></div>` : '');
+
 const dateTile = (starts) => (starts ? `<div style="display:inline-block;text-align:center;border:1px solid #c5d3ea;border-top:5px solid #c39a35;border-radius:10px;padding:8px 24px;margin:6px 0">
 <div style="font-size:42px;font-weight:bold;line-height:1.1">${inToronto(starts, { day: 'numeric' })}</div>
 <div style="font-size:13px;font-weight:bold;letter-spacing:3px">${inToronto(starts, { month: 'long' }).toUpperCase()}</div></div>` : '');
@@ -114,13 +125,13 @@ function emailText(email, site, payTo) {
   const rows = detailRows(email);
   const values = {
     site: escapeHtml(site), title: escapeHtml(title), link: escapeHtml(link), button, payTo: escapeHtml(payTo), code: escapeHtml(email.order.Code),
-    intro: paragraphs.map((p) => `<p style="margin:0 0 10px">${escapeHtml(p)}</p>`).join(''),
+    intro: paragraphs.map((p) => `<p style="margin:0 0 10px">${marked(escapeHtml(p))}</p>`).join('') + payBox(email, payTo),
     date: dateTile(email.sale && email.sale['Event Starts']),
-    rows: rows.map(([name, value]) => `<tr><td style="color:#4a5b7c;width:30%;border-bottom:1px solid #eaf2ff">${name}</td><td style="border-bottom:1px solid #eaf2ff">${escapeHtml(value)}</td></tr>`).join(''),
+    rows: rows.map(([name, value]) => `<tr><td style="color:#4a5b7c;width:30%;border-bottom:1px solid #eaf2ff">${name}</td><td style="border-bottom:1px solid #eaf2ff;font-weight:bold${['Date', 'Time', 'Total'].includes(name) ? ';font-size:16px' : ''}">${escapeHtml(value)}</td></tr>`).join(''),
   };
   const html = LAYOUT.replace(/\{\{(\w+)\}\}/g, (all, key) => values[key]);
   const details = rows.map((row) => row.join(': ')).join('\n');
-  return { to, subject, html, body: `${title}\n\n${paragraphs.join('\n\n')}\n\n${details}\n\n${button}: ${link}\n\n${help}\n` };
+  return { to, subject, html, body: `${title}\n\n${unmarked(paragraphs.join('\n\n'))}\n\n${details}\n\n${button}: ${link}\n\n${help}\n` };
 }
 
 if (typeof module !== 'undefined') module.exports = { emailsOwed, emailText };
