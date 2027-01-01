@@ -42,13 +42,19 @@ export function demand({ kind, state, opens, capacity, left, sold = 0, soldToday
 export const salePage = (sale) => {
   if (sale.type === 'Dinner Dance') return '/dinnerdance';
   if (sale.type === 'Iron Ring') return '/ironring';
+  if (sale.kind === 'locker') return '/lockers';
   return sale.kind === 'merch' ? '/merch' : '/events';
 };
 
+// Questions whose answer has a set form: [label, form, what to say when it is wrong, hint]
+const FORMS = [
+  [/^student number/i, /^\d{8,10}$/, 'Enter the student number on your TCard, digits only', 'The digits on your TCard.'],
+  [/^utorid/i, /^[a-z][a-z0-9]{2,9}$/i, 'Enter your UTORid: letters and numbers, with no spaces or @', 'The name you sign in to ACORN and Quercus with. Never give us your password.'],
+];
 // A question is a label, with its choices after a colon if it has any: School year: 2T7, 2T8, Guest
 export function readQuestion(text) {
   const [label, choices = ''] = text.split(':').map((part) => part.trim());
-  return { text, label, isAge: /^age\b/i.test(label), choices: choices.split(',').map((choice) => choice.trim()).filter(Boolean) };
+  return { text, label, isAge: /^age\b/i.test(label), form: FORMS.find(([name]) => name.test(label)), choices: choices.split(',').map((choice) => choice.trim()).filter(Boolean) };
 }
 // A choice called Guest means everyone else is at U of T, and gives that email.
 export const asksGuest = ({ choices }) => choices.includes('Guest');
@@ -62,7 +68,8 @@ export function emailRule(sale, answers) {
 // Only merch asks who is buying. Each ticket holder says it for themselves.
 export const buyerTypeOf = (sale, form) => (sale.kind === 'merch' ? form.buyerType : '');
 
-function answerError({ choices, isAge }, answer, item) {
+function answerError({ choices, isAge, form }, answer, item) {
+  if (form) return form[1].test(answer) ? '' : form[2];
   if (!answer) return choices.length ? 'Choose one' : isAge ? 'Enter an age' : 'Answer this, or write None';
   if (isAge && !/^\d{1,2}$/.test(answer)) return 'Enter the age as a number';
   return isAge && /19\+/.test(item.name) && Number(answer) < 19 ? 'This ticket is for ages 19 and over. Go back to choose another' : '';
@@ -76,11 +83,11 @@ export function totals(sale, lines) {
   return { price, discount, total: price - discount };
 }
 
-// The first ticket takes the buyer's name and email until it is changed. Merch is all the buyer's.
+// The first ticket takes the buyer's name and email until it is changed. Merch and a locker are the buyer's.
 export function filledLines(sale, form) {
   return chosenLines(sale, form.counts).map((line, index) => {
     const typed = form.people[line.id] || {};
-    const follows = sale.kind === 'merch' || index === 0;
+    const follows = sale.kind !== 'ticket' || index === 0;
     return {
       ...line,
       person: typed.person ?? (follows ? form.name : ''),
@@ -119,7 +126,7 @@ export function detailErrors(sale, form) {
     check('hostEmail', 'host’s email', emailError(form.hostEmail, true));
   }
   fullName('name', 'name', form.name);
-  check('email', 'email', emailError(form.email, buyerType === 'staff'));
+  check('email', 'email', emailError(form.email, buyerType === 'staff' || sale.kind === 'locker'));
   const digits = form.phone.replace(/\D/g, '').length;
   const phone = form.phone.trim();
   check('phone', 'phone', (digits < 10 || digits > 15 ? 'Enter all 10 digits'
@@ -134,7 +141,7 @@ export function detailErrors(sale, form) {
       if (rule !== 'optional' || line.email.trim()) check(`${line.id}-email`, 'ticket holder’s email', emailError(line.email, rule === 'uoft'));
     }
     questions.forEach((question, q) => {
-      check(`${line.id}-answer${q}`, question.label.toLowerCase(), answerError(question, answerTo(question), line.item));
+      check(`${line.id}-answer${q}`, question.form ? question.label : question.label.toLowerCase(), answerError(question, answerTo(question), line.item));
     });
   });
   return errors;

@@ -158,7 +158,7 @@ function BeingChecked({ order }) {
       <Panel>
         <H2>What happens now</H2>
         <Box component="ol" sx={{ m: 0, pl: '22px', lineHeight: 1.6 }}>
-          <li>{order.kind === 'merch' ? 'Your order is' : 'Your tickets are'} held for you.</li>
+          <li>{order.kind === 'ticket' ? 'Your tickets are' : 'Your order is'} held for you.</li>
           <li>A club member will check the payment.</li>
           <li>We will then email you what to do next.</li>
         </Box>
@@ -184,14 +184,22 @@ function CheckingCard({ order }) {
 
 function Paid({ order }) {
   const merch = order.kind === 'merch';
+  const locker = order.kind === 'locker';
   const count = order.lines.length;
   return (
     <>
       <Steps current={3} kind={order.kind} />
-      <Notice kind="ok" title={merch ? 'Payment received. Your order is ready.' : `Payment received. Your ${count === 1 ? 'ticket is' : 'tickets are'} ready.`}>
+      <Notice kind="ok" title={locker ? 'Payment received. The locker is yours.' : merch ? 'Payment received. Your order is ready.' : `Payment received. Your ${count === 1 ? 'ticket is' : 'tickets are'} ready.`}>
         {order.total > 0 ? `We received your ${money(order.total)}.` : 'There was nothing to pay.'}
       </Notice>
-      {merch ? (
+      {locker && order.lines.map((line) => (
+        <Panel key={line.token}>
+          <Box component="h1" sx={{ m: 0, fontSize: 44, lineHeight: 1.1 }}>{line.item}</Box>
+          <Text>ECE Common Room (BA1120), {line.option}</Text>
+          <Text>Bring your own lock, and keep the combination or key safe: we do not have a copy. Please empty the locker and take your lock off when your rental ends.</Text>
+        </Panel>
+      ))}
+      {!locker && (merch ? (
         <>
           <H1>Your pickup code</H1>
           {order.collectedAt && <Text>This order has been collected.</Text>}
@@ -215,7 +223,7 @@ function Paid({ order }) {
             </Panel>
           ))}
         </>
-      )}
+      ))}
       <Notice kind="info" title="Is something wrong?">Email {PAY_EMAIL} with your order code, {order.code}.</Notice>
     </>
   );

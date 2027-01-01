@@ -70,7 +70,10 @@ function readTab(tab) {
 function readTabs(tabs) {
   // Drops what Google remembers from an earlier read in this run.
   SpreadsheetApp.flush();
-  return Object.fromEntries(tabs.map((tab) => [tab, toRows(readTab(tab))]));
+  const db = Object.fromEntries(tabs.map((tab) => [tab, toRows(readTab(tab))]));
+  // Read only when a locker sale asks for it, so nobody else waits for it.
+  let lockers;
+  return Object.defineProperty(db, 'Lockers', { get: () => (lockers = lockers || toRows(readTab('Lockers'))) });
 }
 
 // Adds rows to Orders, Lines or Payments. The first try uses the cells already read. The rows are checked just before

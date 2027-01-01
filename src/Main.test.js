@@ -32,6 +32,7 @@ const PAGES = [
     ['/dinnerdance', /^ECE Dinner Dance.* \| ECE Club$/],
     ['/ironring', /^ECE Iron Ring After Party.* \| ECE Club$/],
     ['/articles', /^Articles \| ECE Club$/],
+    ['/lockers', /^ECE Lockers \| ECE Club$/],
     ['/merch', /^Merch \| ECE Club$/],
     ['/puzzles', /^Daily Puzzles \| ECE Club$/],
     ['/terminal', /^Terminal \| ECE Club$/],

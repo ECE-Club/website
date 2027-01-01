@@ -15,6 +15,8 @@ const timeOf = (value) => (value instanceof Date ? value.getTime() : Date.parse(
 // As the engine joins Lines to Orders, so rows typed by hand are found.
 const sameCode = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
 
+const isTicketOrder = (order) => !['merch', 'locker'].includes(String(order.Kind).toLowerCase());
+
 function emailsOwed(db, now) {
   const owed = [];
   // A code or ticket link used twice could send one person's order to another. dailyNote lists them.
@@ -42,7 +44,7 @@ function emailsOwed(db, now) {
       else if (paid && sent.includes('reminder') && !sent.includes(balance)) add('balance', [balance]);
     }
     if (status === 'paid') {
-      if (String(order.Kind).toLowerCase() !== 'merch') lines.filter((l) => l.Token && !l['Emailed At'] && !twice.has(l)).forEach((l) => add('ticket', [], l));
+      if (isTicketOrder(order)) lines.filter((l) => l.Token && !l['Emailed At'] && !twice.has(l)).forEach((l) => add('ticket', [], l));
       once('paid');
     }
     if (status === 'void') once('void');
@@ -86,7 +88,15 @@ const WORDS = {
     `Hi ${firstName(line.Person)}, we are so happy you are coming!`,
     'Please have your QR code open at the door, and bring your TCard or photo ID.',
   ], 'Open your ticket', `${site}/ticket#${line.Token}`],
-  paid: ({ order, saleName, site }) => {
+  paid: ({ order, lines, saleName, site }) => {
+    if (String(order.Kind).toLowerCase() === 'locker') {
+      const [line] = lines;
+      return [`Your locker number: ${line.Item}`, `You have ${line.Item}!`, [
+        `Hi ${firstName(order.Name)}, we have received your payment. Thank you!`,
+        `${key(line.Item)} in the ECE Common Room (BA1120) is yours for ${key(line.Option)}. Please use only this locker.`,
+        'Bring your own lock, and keep the combination or key safe: we do not have a copy. Please empty the locker and take your lock off when your rental ends.',
+      ], 'See your locker', `${site}/order#${order.Token}`];
+    }
     const merch = String(order.Kind).toLowerCase() === 'merch';
     return [`Paid: ${saleName} order ${order.Code}`, merch ? 'Thank you, it is yours!' : 'You are in!', [
       `Hi ${firstName(order.Name)}, we have received your payment. Thank you!`,
@@ -105,7 +115,7 @@ const WORDS = {
 
 // The details table. Event rows appear once the sale has them filled in.
 function detailRows({ kind, order, line, sale, saleName, charged }) {
-  const rows = [[order.Kind === 'merch' ? 'Order' : 'Event', saleName]];
+  const rows = [[isTicketOrder(order) ? 'Event' : 'Order', saleName]];
   const starts = sale && dateOf(sale['Event Starts']);
   if (starts) {
     const ends = dateOf(sale['Event Ends']);
@@ -133,7 +143,7 @@ const dateTile = (starts) => (dateOf(starts) ? `<div style="display:inline-block
 // For a ticket, or a paid ticket order: the event, with that person's ticket or order in it.
 function calendarFor({ kind, order, line, sale, saleName }, link) {
   const mine = kind === 'ticket';
-  if (!mine && !(kind === 'paid' && String(order.Kind).toLowerCase() !== 'merch')) return null;
+  if (!mine && !(kind === 'paid' && isTicketOrder(order))) return null;
   return eventEntry({
     sale, saleName, link, uid: mine ? line.Token : order.Token,
     title: mine ? `Ticket for ${line.Person}: ${line.Item}${line.Option ? `, ${line.Option}` : ''}` : `Order for ${order.Name}`,

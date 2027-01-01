@@ -9,6 +9,7 @@ const HEADINGS = {
   Lines: 'Token, Order, Item, Option, Price, Person, Email, Answers, Admitted, Used At, Emailed At, Sale, Status',
   Payments: 'Ready, Reference, Method, Amount, Sender, Message, Received, Approved Order, Result, Order Code, Note',
   Discounts: 'Code, Sale, Item, Off, Limit, Expires',
+  Lockers: 'Number, Blocked Until, Note',
 };
 // Plain text, so codes, phone numbers and references keep their zeros and nothing runs as a formula.
 const TEXT_COLUMNS = {
@@ -26,14 +27,15 @@ const DATE_COLUMNS = {
   Lines: ['Used At', 'Emailed At'],
   Payments: ['Received'],
   Discounts: ['Expires'],
+  Lockers: ['Blocked Until'],
 };
 const DROPDOWNS = {
   Sales: {
-    Kind: ['ticket', 'merch'], Status: ['draft', 'open', 'paused'], 'Discount Per': ['item', 'order'],
+    Kind: ['ticket', 'merch', 'locker'], Status: ['draft', 'open', 'paused'], 'Discount Per': ['item', 'order'],
     Card: ['yes'], Guests: ['yes'],
   },
   Items: { Show: ['yes', 'no'] },
-  Orders: { Kind: ['ticket', 'merch'], 'Buyer Type': ['student', 'staff', 'guest'], Status: ['waiting', 'paid', 'void', 'refunded'] },
+  Orders: { Kind: ['ticket', 'merch', 'locker'], 'Buyer Type': ['student', 'staff', 'guest'], Status: ['waiting', 'paid', 'void', 'refunded'] },
   Payments: { Method: ['e-transfer', 'cash', 'sponsor', 'card'] },
 };
 const CHECKBOXES = { Lines: 'Admitted', Payments: 'Ready' };

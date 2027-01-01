@@ -28,6 +28,8 @@ function Details({ sale, form, update, onBack, onNext }) {
   const tickets = sale.kind === 'ticket';
   const buyerType = buyerTypeOf(sale, form);
   const questions = sale.questions.map((text, q) => ({ ...readQuestion(text), q }));
+  const locker = sale.kind === 'locker';
+  const uoft = locker || buyerType === 'staff';
   const mixed = new Set(lines.map(({ item }) => item)).size > 1;
   const thing = !tickets ? 'order' : lines.length > 1 ? 'tickets' : 'ticket';
 
@@ -74,11 +76,11 @@ function Details({ sale, form, update, onBack, onNext }) {
       <Field {...field('name')} label="Full name" maxLength={80} autoComplete="name"
         hint="First and last name. A middle name is optional. Use the letters A to Z, without accents. If you pay by e-transfer, you will put this name in the message." />
       <Field {...field('email')} type="email" maxLength={120} autoComplete="email"
-        label={buyerType === 'staff' ? 'U of T email' : 'Email'}
-        hint={buyerType === 'staff' ? 'It ends in utoronto.ca' : undefined} />
+        label={uoft ? 'U of T email' : 'Email'}
+        hint={uoft ? 'It ends in utoronto.ca' : undefined} />
       <Field {...field('phone')} label="Phone" type="tel" maxLength={30} autoComplete="tel" />
       <Notice kind="warn" title="Check your email address">
-        We use it if there is a problem with your {thing}. Check the spelling.
+        {locker ? 'We send your locker number here.' : `We use it if there is a problem with your ${thing}.`} Check the spelling.
       </Notice>
       {tickets && (
         <Notice kind="warn" title="Names must match ID">
@@ -88,16 +90,16 @@ function Details({ sale, form, update, onBack, onNext }) {
 
       {(tickets || sale.questions.length > 0) && lines.map((line, index) => {
         const [emailLabel, emailHint] = EMAILS[emailRule(sale, line.answers)];
-        const answerField = ({ text, label, choices, isAge, q }) => (
+        const answerField = ({ text, label, choices, isAge, form: set, q }) => (
           <Field key={text} id={`${line.id}-answer${q}`} label={label} maxLength={isAge ? 2 : 300}
             options={choices.length ? choices : undefined} inputMode={isAge ? 'numeric' : undefined}
-            hint={choices.length || isAge ? undefined : 'Write None if you have none.'}
+            hint={set ? set[3] : choices.length || isAge ? undefined : 'Write None if you have none.'}
             value={line.answers[text] || ''} error={errors[`${line.id}-answer${q}`]?.message}
             onChange={(value) => person(line, { answers: { ...line.answers, [text]: value } })} />
         );
         return (
           <Panel key={line.id}>
-            <H2>{tickets ? `Ticket ${index + 1}` : `Item ${index + 1}`}</H2>
+            <H2>{tickets ? `Ticket ${index + 1}` : locker ? 'Your locker' : `Item ${index + 1}`}</H2>
             {(mixed || !tickets) && <Text>{itemLabel(line.item)}</Text>}
             {tickets && (
               <>

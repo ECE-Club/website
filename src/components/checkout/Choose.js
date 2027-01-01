@@ -1,9 +1,9 @@
 import React from 'react';
 import { Box } from '@mui/material';
 import { chosenLines, demand, itemKey, itemLabel, money, roomFor, totals } from '../../lib/checkout';
-import { BLUE, Button, Column, H1, H2, LINE, MUTE, Notice, PALE, Panel, RED, Row, Text, WHITE, totalRow } from './ui';
+import { BLUE, Button, Column, H1, H2, LINE, MUTE, Notice, PALE, Panel, RED, RadioCard, Row, Text, WHITE, totalRow } from './ui';
 
-const price = (amount) => (Number.isInteger(amount) ? `$${amount}` : money(amount));
+export const price = (amount) => (Number.isInteger(amount) ? `$${amount}` : money(amount));
 const soldOut = <Box component="span" sx={{ fontWeight: 700, color: RED }}>Sold out</Box>;
 
 function Stepper({ label, count, max, onChange }) {
@@ -27,18 +27,17 @@ function Stepper({ label, count, max, onChange }) {
 // taken off a unit price when an order holds one.
 const takenOffEach = (sale) => !sale.card && (sale.discountPer === 'item' || sale.maxPerOrder === 1);
 const byEtransfer = (sale, item) => item.price - Math.min(item.price, sale.etransferDiscount || 0);
-const shownPrice = (sale, item) => (takenOffEach(sale) ? byEtransfer(sale, item) : item.price);
+export const shownPrice = (sale, item) => (takenOffEach(sale) ? byEtransfer(sale, item) : item.price);
 
 function PriceNotice({ sale }) {
   if (!sale.card || !(sale.etransferDiscount > 0)) return null;
-  const merch = sale.kind === 'merch';
   const each = sale.discountPer === 'item';
   const items = sale.items.filter((item) => item.left !== 0 && item.price > 0);
   // sizes of one product cost the same, so they share a line
   const lines = [...new Set(items.map((item) => `${item.name}: ${price(item.price)}, or ${price(byEtransfer(sale, item))} by e-transfer.`))];
   if (!lines.length) return null;
   return (
-    <Notice kind="info" title={`Save ${price(sale.etransferDiscount)} ${each ? (merch ? 'an item' : 'a ticket') : 'an order'} by e-transfer`}>
+    <Notice kind="info" title={`Save ${price(sale.etransferDiscount)} ${each ? (sale.kind === 'ticket' ? 'a ticket' : 'an item') : 'an order'} by e-transfer`}>
       {lines.map((line) => <Box key={line} component="span" sx={{ display: 'block' }}>{line}</Box>)}
     </Notice>
   );
@@ -101,6 +100,21 @@ function Product({ sale, counts, name, items, onCount }) {
   );
 }
 
+// One locker an order, for one or both semesters
+function Semesters({ sale, counts, onCount }) {
+  return (
+    <Column component="fieldset" sx={{ border: 0, m: 0, p: 0, gap: '10px' }}>
+      <Box component="legend" sx={{ fontWeight: 700, fontSize: 18, p: 0, mb: '10px' }}>When do you need it?</Box>
+      {sale.items.map((item) => (
+        <RadioCard key={item.option} name="semester" title={item.option} aside={price(shownPrice(sale, item))} disabled={item.left === 0}
+          checked={counts[itemKey(item)] > 0} onChange={() => onCount({ [itemKey(item)]: 1 })}>
+          {item.left === 0 ? soldOut : `${item.left} left`}
+        </RadioCard>
+      ))}
+    </Column>
+  );
+}
+
 function Summary({ sale, lines }) {
   const { price: full, discount, total } = totals(sale, lines);
   const chosen = new Map();
@@ -121,28 +135,33 @@ function Summary({ sale, lines }) {
 function Choose({ sale, counts, onCount, onNext }) {
   const lines = chosenLines(sale, counts);
   const merch = sale.kind === 'merch';
+  const locker = sale.kind === 'locker';
   const pace = demand(sale, new Date());
   const sizes = merch && sale.items.every((item) => item.option);
   const names = [...new Set(sale.items.map((item) => item.name))];
   return (
     <>
       <Column sx={{ gap: '8px' }}>
-        <H1>{merch ? sale.name : 'Get your tickets'}</H1>
+        <H1>{sale.kind === 'ticket' ? 'Get your tickets' : sale.name}</H1>
         {sale.details && <Text sx={{ whiteSpace: 'pre-line' }}>{sale.details}</Text>}
       </Column>
-      {!merch && (
+      {sale.kind === 'ticket' && (
         <Notice kind="warn" title="Everyone needs their own ticket">
           Buying for friends or family? Add one ticket for each person. Each name must match their TCard or photo ID.
         </Notice>
       )}
-      {sizes
+      {locker && <Semesters sale={sale} counts={counts} onCount={onCount} />}
+      {!locker && (sizes
         ? names.map((name) => (
           <Product key={name} sale={sale} counts={counts} onCount={onCount} name={name}
             items={sale.items.filter((item) => item.name === name)} />
         ))
-        : sale.items.map((item) => <TicketItem key={itemKey(item)} sale={sale} counts={counts} item={item} onCount={onCount} />)}
+        : sale.items.map((item) => <TicketItem key={itemKey(item)} sale={sale} counts={counts} item={item} onCount={onCount} />))}
       <PriceNotice sale={sale} />
       {lines.length > 0 && <Summary sale={sale} lines={lines} />}
+      {locker && (
+        <Notice kind="info" title="We choose the locker">You get its number as soon as your payment arrives. Bring your own lock.</Notice>
+      )}
       {merch && (
         <>
           <Notice kind="warn" title="Check your size first." />

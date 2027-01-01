@@ -2,6 +2,8 @@
 // `db` is the tabs as arrays of rows keyed by column heading. A change is
 // { tab, row } to add a row, or { tab, where, set } to change the first row with the `where` values.
 
+if (typeof require !== 'undefined' && typeof freeLockers === 'undefined') Object.assign(globalThis, require('./lockers.js'));
+
 const MAX_BYTES = 8192;
 const MAX_PER_ORDER = 5;
 const HOURS_TO_PAY = 48;
@@ -118,9 +120,16 @@ const findByCode = (db, code) => db.Orders.find((o) => str(o.Code) !== '' && low
 const linesOf = (db, order) => db.Lines.filter((l) => str(order.Code) !== '' && low(l.Order) === low(order.Code));
 const holds = (order) => ['waiting', 'paid'].includes(low(order.Status));
 const sameItem = (line, item) => str(line.Item) === str(item.Name) && str(line.Option) === str(item.Option);
+const isLocker = (sale) => Boolean(sale) && low(sale.Kind) === 'locker';
 const kindOf = (order, sale) => low(order.Kind || (sale && sale.Kind)) || 'ticket';
 // A forgotten price must not give tickets away. A typed 0 is free on purpose.
-const itemsOf = (db, slug) => db.Items.filter((i) => str(i.Sale) === slug && str(i.Price) !== '' && !isNaN(num(i.Price)) && low(i.Show) !== 'no');
+function itemsOf(db, slug, now) {
+  const items = db.Items.filter((i) => str(i.Sale) === slug && str(i.Price) !== '' && !isNaN(num(i.Price)) && low(i.Show) !== 'no');
+  if (!isLocker(findSale(db, slug))) return items;
+  // Fall, Winter and Both become this year's semesters, and those that are over are left out.
+  const periods = lockerPeriods(now);
+  return items.filter((i) => periods[str(i.Option)]).map((i) => ({ ...i, Option: periods[str(i.Option)] }));
+}
 
 // The lines that hold a seat: those of waiting and paid orders.
 function heldLines(db, slug) {
@@ -144,6 +153,8 @@ function answerProblem(asked, person) {
     if (!answer) return 'Please answer every question.';
     if (choices.length && !choices.includes(answer)) return `Please choose an answer for ${label}.`;
     if (choices.includes('Guest') && answer !== 'Guest' && !isUofT(person.email)) return 'Everyone at U of T must use their U of T email.';
+    if (/^student number/i.test(label) && !/^\d{8,10}$/.test(answer)) return 'Please give the student number in digits only.';
+    if (/^utorid/i.test(label) && !/^[a-z][a-z0-9]{2,9}$/i.test(answer)) return 'That does not look like a UTORid. It is letters and numbers, with no spaces or @.';
     if (/^age\b/i.test(label)) {
       if (!/^\d{1,2}$/.test(answer)) return 'Please give each age as a number.';
       if (/19\+/.test(person.item) && Number(answer) < 19) return 'That ticket is for ages 19 and over.';
@@ -163,6 +174,7 @@ function soldCounts(db, slug, now) {
 // Whether these lines still fit inside the sale capacity and each item limit.
 function hasRoom(db, sale, lines) {
   const held = heldLines(db, str(sale.Slug));
+  if (isLocker(sale)) return lines.every((l) => freeLockers(db.Lockers, held, l.Option).includes(str(l.Item)));
   if (held.length + lines.length > limit(sale.Capacity)) return false;
   return db.Items.filter((i) => str(i.Sale) === str(sale.Slug)).every((item) => {
     const wanted = lines.filter((l) => sameItem(l, item)).length;
@@ -173,28 +185,41 @@ function hasRoom(db, sale, lines) {
 const etransferOff = (sale) => num(sale['E-transfer Discount']) || 0;
 const perOrder = (sale) => low(sale['Discount Per']) === 'order' || (str(sale['Discount Per']) === '' && low(sale.Kind) === 'merch');
 
+// Nothing is sold from April 24 to August 31, unless the sale's own Opens is inside that break.
+// Returns when sales start again, or null outside the break.
+function summerBreak(sale, now) {
+  const today = torontoDate(now);
+  const year = today.slice(0, 4);
+  const inside = (day) => day >= `${year}-04-24` && day <= `${year}-08-31`;
+  if (!inside(today) || (iso(sale.Opens) && inside(torontoDate(sale.Opens)))) return null;
+  return new Date(`${year}-09-01T04:00:00Z`);
+}
+
 function describeSale(db, sale, now) {
   const slug = str(sale.Slug);
   const held = heldLines(db, slug);
   const left = (cap, used) => (cap === Infinity ? null : Math.max(0, cap - used));
   const saleLeft = left(limit(sale.Capacity), held.length);
-  const items = itemsOf(db, slug).map((item) => ({
+  const locker = isLocker(sale);
+  const items = itemsOf(db, slug, now).map((item) => ({
     name: str(item.Name), option: str(item.Option), price: num(item.Price),
-    left: left(limit(item.Limit), held.filter((l) => sameItem(l, item)).length),
+    left: locker ? freeLockers(db.Lockers, held, item.Option).length : left(limit(item.Limit), held.filter((l) => sameItem(l, item)).length),
   }));
+  const back = summerBreak(sale, now);
   let state = 'open';
   // A typo in a date must not open or keep open a sale.
   if (low(sale.Status) === 'paused' || unreadable(sale.Opens) || unreadable(sale.Closes)) state = 'paused';
   else if (now.getTime() < time(sale.Opens)) state = 'early';
-  else if (now.getTime() > time(sale.Closes)) state = 'closed';
+  else if (now.getTime() > time(sale.Closes) || (back && back.getTime() > time(sale.Closes))) state = 'closed';
+  else if (back) state = 'early';
   else if (saleLeft === 0 || items.every((item) => item.left === 0)) state = 'sold_out';
   return {
     slug, name: str(sale.Name), type: str(sale.Type), kind: low(sale.Kind) || 'ticket', state,
-    opens: iso(sale.Opens), closes: iso(sale.Closes), details: str(sale.Details),
+    opens: iso(state === 'early' && back ? back : sale.Opens), closes: iso(sale.Closes), details: str(sale.Details),
     etransferDiscount: etransferOff(sale), discountPer: perOrder(sale) ? 'order' : 'item',
     card: low(sale.Card) === 'yes', guests: low(sale.Guests) === 'yes',
     questions: str(sale.Questions).split(';').map(str).filter(Boolean),
-    maxPerOrder: Math.min(MAX_PER_ORDER, num(sale['Max Per Order']) || MAX_PER_ORDER),
+    maxPerOrder: locker ? 1 : Math.min(MAX_PER_ORDER, num(sale['Max Per Order']) || MAX_PER_ORDER),
     left: saleLeft, items,
     capacity: limit(sale.Capacity) === Infinity ? null : limit(sale.Capacity), ...soldCounts(db, slug, now),
   };
@@ -293,7 +318,8 @@ function orderView(db, token) {
       checking: (low(order.Status) || 'waiting') === 'waiting' && beingChecked(db, order),
       collectedAt: iso(order['Collected At']),
       lines: linesOf(db, order).map((l) => ({
-        token: paid ? str(l.Token) : '', item: str(l.Item), option: str(l.Option), price: num(l.Price), person: str(l.Person),
+        // The locker number is given once it is paid for.
+        token: paid ? str(l.Token) : '', item: kindOf(order, sale) === 'locker' && !paid ? 'Locker' : str(l.Item), option: str(l.Option), price: num(l.Price), person: str(l.Person),
       })),
     },
   };
@@ -309,19 +335,22 @@ function placeOrder(db, request, now, random) {
   if (info.state === 'sold_out') return refuse('sold_out', 'Sorry, this is sold out.');
   if (info.state !== 'open') return refuse('not_open', 'This sale is not open.');
   if (request.buyerType === 'guest' && !info.guests) return invalid('This sale is not open to guests.');
+  if (info.kind === 'locker' && !isUofT(request.email)) return invalid('Lockers are for people at U of T. Please use your U of T email.');
   if (request.lines.length > info.maxPerOrder) return refuse('limit', `One order can hold at most ${info.maxPerOrder}.`);
   const waiting = db.Orders.filter((o) => low(o.Status) === 'waiting' && low(o.Email) === low(request.email));
   if (waiting.length >= MAX_WAITING) return refuse('too_many', 'You already have unpaid orders. Please pay for them first.');
 
   const lines = [];
   for (const wanted of request.lines) {
-    const item = itemsOf(db, info.slug).find((i) => str(i.Name) === wanted.item && str(i.Option) === wanted.option);
+    const item = itemsOf(db, info.slug, now).find((i) => str(i.Name) === wanted.item && str(i.Option) === wanted.option);
     if (!item) return invalid('One of the items is no longer for sale. Please reload the page.');
     const answers = info.questions.map((q) => ({ ...readQuestion(q), answer: str(wanted.answers[q]) }));
     const problem = answerProblem(answers, wanted);
     if (problem) return invalid(problem);
     lines.push({
-      Item: str(item.Name), Option: str(item.Option), Price: num(item.Price), Person: wanted.person,
+      // A locker order is given its locker here. With none left, hasRoom below refuses it.
+      Item: info.kind === 'locker' ? str(freeLockers(db.Lockers, heldLines(db, info.slug), item.Option)[0]) : str(item.Name),
+      Option: str(item.Option), Price: num(item.Price), Person: wanted.person,
       Email: wanted.email, Answers: answers.map(({ label, answer }) => `${label}: ${answer}`).join('; '),
     });
   }
@@ -466,14 +495,14 @@ function fillBlanks(db, now, random) {
 
 // Tickets and the door
 
-// A ticket's token is a line's. Merch is picked up with the order's token.
+// A ticket's token is a line's. Merch is picked up with the order's token. A locker has a number and no QR code.
 function findTicket(db, token) {
   const line = db.Lines.find((l) => str(l.Token) !== '' && low(l.Token) === low(token));
   const order = line ? findByCode(db, line.Order) : findOrder(db, token);
   if (!order) return null;
   const sale = findSale(db, order.Sale);
   const kind = kindOf(order, sale);
-  if ((kind === 'merch') === Boolean(line)) return null;
+  if (kind === 'locker' || (kind === 'merch') === Boolean(line)) return null;
   const items = (line ? [line] : linesOf(db, order)).map((l) => ({ item: str(l.Item), option: str(l.Option) }));
   return {
     order, line,
