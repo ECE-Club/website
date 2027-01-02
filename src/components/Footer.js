@@ -3,7 +3,6 @@ import { Box, Container } from '@mui/material';
 import ExternalLink from './ExternalLink';
 import { useLinks } from '../hooks/useSiteContent';
 import { safeLink } from '../lib/drive';
-import { GA_ID } from '../config';
 import { INK, LINE, MUTED, TEXT, body, display, textLink } from '../theme';
 
 const row = { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 4, rowGap: 2 };
@@ -32,7 +31,6 @@ function Footer() {
         </Box>
         <Box sx={{ borderTop: `1px solid ${LINE}`, pt: 3 }}>
           Site maintained by the ECE Club.
-          {GA_ID && ' We count visits with Google Analytics, which uses cookies. We do not send it your name, email or order.'}
         </Box>
       </Container>
     </Box>
