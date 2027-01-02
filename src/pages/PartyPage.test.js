@@ -180,6 +180,18 @@ test('shows the photos of past dinner dances from this year and older ones on th
   expect(screen.getByRole('dialog', { name: 'Dinner Dance 2T6 photos' })).toBeInTheDocument();
 });
 
+test('asks for songs until the Dinner Dance is over, and not for the Iron Ring', () => {
+  const ask = () => screen.queryByRole('button', { name: 'Request a song' });
+  renderWith({ Status: 'announced', Date: '2027-02-12' });
+  expect(ask()).toBeInTheDocument();
+  cleanup();
+  renderWith({ Status: 'announced', Date: '2027-01-14' });
+  expect(ask()).not.toBeInTheDocument();
+  cleanup();
+  render(<PartyPage party={IRON_RING} />, { wrapper: MemoryRouter });
+  expect(ask()).not.toBeInTheDocument();
+});
+
 test('reads setting names in any case', () => {
   renderWith({ status: 'on-sale', date: '2027-02-12', 'ticket link': LINK });
   expect(getTickets()).toHaveAttribute('href', LINK);

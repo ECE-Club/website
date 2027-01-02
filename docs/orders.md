@@ -27,6 +27,7 @@ To put an event, product or party on the site, start with [Running the website](
 - **More time to pay:** Change Deadline. Overdue orders show in red.
 - **Cancel:** Check the bank first, then set Status to `void`.
 - **Refund:** Send the money back first, then set Status to `refunded`.
+- **Song requests:** The form on the Dinner Dance page adds a row to Songs. Set Playlist to `yes` or `no`, then filter on `yes` for the playlist. Rows can be deleted at any time. Clear the tab, except its headings, before the next Dinner Dance.
 - **Under attack:** Set the sale's Status to `paused`, filter the waiting orders and set the fake ones to `void`. If it goes on, sell through a Google Form or Zeffy.
 
 ## Working by hand, with the script off

@@ -100,6 +100,13 @@ function append(tab, rows) {
   throw new Error(`${tab} kept changing`);
 }
 
+// Google adds each row whole, so two people at once need no lock. Songs has no formula or checkbox columns to get in the way.
+function addSong(row) {
+  const sheet = sheetOf('Songs');
+  const [headings] = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues();
+  sheet.appendRow(headings.map((heading) => asText(heading in row ? row[heading] : '')));
+}
+
 // Changes the first row that has the `where` values. Rows are never remembered by number.
 function update(tab, where, set) {
   const sheet = sheetOf(tab);

@@ -88,6 +88,15 @@ test('readRequest refuses bad values', () => {
   for (const over of bad) assert.equal(read(orderBody(over)).reason, 'invalid', JSON.stringify(over));
 });
 
+test('readRequest takes any song title but no blanks, links or long text', () => {
+  const song = { action: 'song', token: '11111111-1111-4111-8111-111111111111', song: '1999', artist: 'Prince', captcha: 'x' };
+  ['1999', '22', 'Señorita', '(I Can\'t Get No) Satisfaction', '가나다', '???'].forEach((title) => assert.equal(read({ ...song, song: title }).ok, true, title));
+  ['', '  ', 'https://example.com', 'spam.com', 'a'.repeat(101), 'two\nlines'].forEach((title) => {
+    assert.equal(read({ ...song, song: title }).ok, false, title);
+    assert.equal(read({ ...song, artist: title }).ok, false, title);
+  });
+});
+
 test('readRequest passes real names, staff and guests', () => {
   for (const name of ['José Silva', "Sean O'Neil", '李 明', 'John Doe Jr.', 'Mary-Jane St. Cyr', 'Ana Maria de la Cruz']) {
     assert.equal(read(orderBody({ name })).ok, true, name);

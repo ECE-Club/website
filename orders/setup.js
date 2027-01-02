@@ -10,6 +10,7 @@ const HEADINGS = {
   Payments: 'Ready, Reference, Method, Amount, Sender, Message, Received, Approved Order, Result, Order Code, Note, Sale',
   Discounts: 'Code, Sale, Item, Off, Limit, Expires',
   Lockers: 'Number, Blocked Until, Note, Rented By',
+  Songs: 'Requested, Song, Artist, Playlist',
 };
 // Plain text, so codes, phone numbers and references keep their zeros and nothing runs as a formula.
 const TEXT_COLUMNS = {
@@ -20,6 +21,7 @@ const TEXT_COLUMNS = {
   Lines: ['Token', 'Order', 'Item', 'Option', 'Person', 'Email', 'Answers'],
   Payments: ['Reference', 'Sender', 'Message', 'Approved Order', 'Order Code', 'Note'],
   Discounts: ['Code', 'Sale', 'Item', 'Off'],
+  Songs: ['Song', 'Artist'],
 };
 const DATE_COLUMNS = {
   Sales: ['Opens', 'Closes', 'Event Starts', 'Event Ends'],
@@ -28,6 +30,7 @@ const DATE_COLUMNS = {
   Payments: ['Received'],
   Discounts: ['Expires'],
   Lockers: ['Blocked Until'],
+  Songs: ['Requested'],
 };
 const DROPDOWNS = {
   Sales: {
@@ -37,6 +40,7 @@ const DROPDOWNS = {
   Items: { Show: ['yes', 'no'] },
   Orders: { Kind: ['ticket', 'merch', 'locker', 'rsvp'], 'Buyer Type': ['student', 'staff', 'guest'], Status: ['waiting', 'paid', 'void', 'refunded'] },
   Payments: { Method: ['e-transfer', 'cash', 'sponsor', 'card'] },
+  Songs: { Playlist: ['yes', 'no'] },
 };
 const CHECKBOXES = { Lines: 'Admitted', Payments: 'Ready' };
 // Every blank row of Lines is read with each order, because its formulas and checkboxes make it look used.

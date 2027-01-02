@@ -49,6 +49,8 @@ const isEmail = (v) => v.length <= 254 && /^[^\s@<>(),;:"\\]+@[A-Za-z0-9-]+(\.[A
 const isPhone = (v) => /^\+?[\d ().-]{7,20}$/.test(v) && v.replace(/\D/g, '').length >= 7;
 const isUofT = (v) => /[@.](utoronto\.ca|toronto\.edu)$/i.test(v);
 const isToken = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+// Not isName: a song can be called 1999.
+const isTitle = (v) => v.length <= 100 && !/\p{Cc}/u.test(v) && !LINK.test(v);
 const optional = (check) => (v) => v === '' || check(v);
 const required = (check) => (v) => v !== '' && check(v);
 
@@ -65,6 +67,7 @@ const FIELDS = {
   view: { token: isToken },
   card: { token: isToken },
   ticket: { token: isToken },
+  song: { token: isToken, song: required(isTitle), artist: required(isTitle), captcha: isText(4000) },
   checkin: { token: isToken, door: isText(100), scan: isToken, sale: isText(80) },
 };
 
