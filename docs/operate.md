@@ -91,7 +91,7 @@ Each page follows one row in Sales, found by its Slug: `dinner-dance-2027` or `i
 1. **Sales:** fill in Event Starts, Event Ends, Venue and Capacity. Put anything else people should know in Details, such as `Doors at 7:45 PM.`
 2. **Items:** one row for each kind of ticket, with its Price. What it includes goes in Details. A ticket with `19+` in its name can only be bought by people aged 19 or over.
 3. Set Status to `announced` to show it all with a grey button.
-4. Put the day sales start in Opens, then set Status to `open`. The Buy button and the homepage banner turn on by themselves.
+4. Put the day sales start in Opens, then set Status to `open`. The countdowns on the homepage and the party's page count to that day, then to the party, and the Buy button turns on by itself.
 
 Discount and class rep codes are in the Discounts tab: see the [orders guide](orders.md#everyday-jobs).
 

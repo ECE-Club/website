@@ -1,4 +1,4 @@
-import { className, partyYear, partyStatus, formatDate, timeLeft } from './party';
+import { className, nextMoment, partySettings, partyYear, partyStatus, formatDate, timeLeft } from './party';
 
 const BEFORE = new Date('2027-01-15T12:00:00-05:00');
 const event = (status, date = '2027-02-12') => ({ status, date });
@@ -49,6 +49,21 @@ test('counts to the start time when the date has one', () => {
   expect(timeLeft('2027-02-12 20:00', noon)).toEqual({ days: 0, hours: 8, min: 0, sec: 0 });
   expect(timeLeft('2027-02-12 8 PM', BEFORE)).toEqual(timeLeft('2027-02-12', BEFORE));
   expect(partyStatus(event('on-sale', '2027-02-12 20:00'), new Date('2027-02-12T23:00:00-05:00'))).toBe('on-sale');
+});
+
+test('counts to the day tickets go on sale, then to the party', () => {
+  const settings = { date: '2027-02-12 20:00', opens: '2027-01-12' };
+  const at = (time, status = 'announced') => nextMoment({ status, settings }, new Date(time));
+  expect(at('2027-01-11T23:59:59-05:00')).toEqual({ date: '2027-01-12', opens: true });
+  expect(at('2027-01-12T00:00:00-05:00')).toEqual({ date: '2027-02-12 20:00', opens: false });
+  expect(at('2027-01-05T12:00:00-05:00', 'closed').opens).toBe(false);
+  expect(nextMoment({ status: 'tba', settings: { date: '2027-02-12' } }, BEFORE)).toEqual({ date: '2027-02-12', opens: false });
+});
+
+test('the opening day comes from the sale only while it waits to open', () => {
+  const opens = '2027-01-12T05:00:00.000Z';
+  expect(partySettings({ slug: 'a', state: 'early', opens }).opens).toBe('2027-01-12');
+  expect(partySettings({ slug: 'a', state: 'paused', opens }).opens).toBe('');
 });
 
 test.each([['2027-01-01', 2027], ['2027-04-30', 2027], ['2027-05-01', 2028], ['2027-12-31', 2028], ['2028-02-01', 2028]])('on %s the next party is in %i', (day, year) => {
