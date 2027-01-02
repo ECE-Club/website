@@ -32,7 +32,6 @@ function Footer() {
         </Box>
         <Box sx={{ borderTop: `1px solid ${LINE}`, pt: 3 }}>
           Site maintained by the ECE Club.
-          {GA_ID && ' We count visits with Google Analytics, which uses cookies. We do not send it your name, email or order.'}
         </Box>
       </Container>
     </Box>
