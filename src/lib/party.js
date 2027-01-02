@@ -20,9 +20,10 @@ const clock = (value) => new Date(value).toLocaleTimeString('en-US', { timeZone:
 const SALE_STATUS = { open: 'on-sale', sold_out: 'sold-out', early: 'announced' };
 
 // What the order Sheet says about a party, in the words of the saved table. Blanks are left out.
-export function partySettings({ slug, state, starts, ends, venue, details }) {
+export function partySettings({ slug, state, opens, starts, ends, venue, details }) {
   return {
     status: SALE_STATUS[state] || 'closed',
+    opens: state === 'early' && opens ? torontoText(opens) : '',
     'ticket link': `https://ece.skule.ca/buy/${slug}`,
     ...(starts && { date: torontoText(starts), times: ends ? `${clock(starts)} to ${clock(ends)}` : clock(starts) }),
     ...(venue && { venue, address: '' }),
@@ -47,6 +48,12 @@ export function timeLeft(value, now) {
   return {
     days: Math.floor(seconds / 86400), hours: Math.floor(seconds / 3600) % 24, min: Math.floor(seconds / 60) % 60, sec: seconds % 60,
   };
+}
+
+// What the site counts down to: the day tickets go on sale, and after that the party.
+export function nextMoment({ status, settings }, now) {
+  const waiting = ['tba', 'announced'].includes(status) && timeLeft(settings.opens, now);
+  return waiting ? { date: settings.opens, opens: true } : { date: settings.date, opens: false };
 }
 
 export const yearOf = (value) => parseDay(value)?.getUTCFullYear();

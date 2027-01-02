@@ -24,6 +24,14 @@ test('counts down every second', () => {
   expect(screen.getByRole('heading')).toHaveTextContent('until ECE Dinner Dance 2T7');
 });
 
+test('counts down to the day tickets go on sale first', () => {
+  jest.setSystemTime(new Date('2027-01-11T23:59:58-05:00'));
+  renderWith({ status: 'announced', date: '2027-02-12 20:00', opens: '2027-01-12' });
+  expect(screen.getByRole('timer')).toHaveTextContent('00days00hours00min02sec');
+  expect(screen.getByRole('heading')).toHaveTextContent('until ECE Dinner Dance 2T7 tickets go on sale');
+  expect(screen.getByRole('region')).toHaveTextContent('Friday, February 12, 2027. Limited tickets available, on sale Tuesday, January 12, 2027.');
+});
+
 test('says today on the day', () => {
   jest.setSystemTime(new Date('2027-02-12T09:00:00-05:00'));
   renderWith({ status: 'on-sale', date: '2027-02-12' });

@@ -11,6 +11,7 @@ import ViewIcon from '@mui/icons-material/LocationCity';
 import MusicIcon from '@mui/icons-material/MusicNote';
 import DrinkIcon from '@mui/icons-material/LocalBar';
 import CameraIcon from '@mui/icons-material/PhotoCamera';
+import CnTower from '../components/CnTower';
 import Countdown from '../components/Countdown';
 import useAnswer from '../components/checkout/useAnswer';
 import ExternalLink from '../components/ExternalLink';
@@ -25,7 +26,7 @@ import { useLinks } from '../hooks/useSiteContent';
 import { demand } from '../lib/checkout';
 import { pictures, safeLink } from '../lib/drive';
 import { splitEvents } from '../lib/events';
-import { className, formatDate, yearOf } from '../lib/party';
+import { className, formatDate, nextMoment, timeLeft, yearOf } from '../lib/party';
 
 function Instagram() {
   const link = safeLink(useLinks().instagram);
@@ -137,6 +138,23 @@ function Facts({ party, settings }) {
 
 const greyedOut = { '&.Mui-disabled': { bgcolor: LINE, borderColor: LINE, color: MUTED } };
 
+const plainBox = {
+  bgcolor: INK, border: `1px solid ${LINE}`, borderTop: `4px solid ${AMBER}`, borderRadius: '16px', p: { xs: 2.5, md: 3.5 },
+  boxShadow: '0 24px 60px rgba(0, 0, 0, 0.45)',
+};
+
+// A party at the CN Tower sells its tickets inside one.
+function TicketFrame({ venue, children }) {
+  const tower = /\bcn tower\b/i.test(venue);
+  return (
+    <Box component="section" id="tickets" aria-label="Tickets" sx={{
+      ...(tower ? {} : plainBox), position: { md: 'sticky' }, top: HEADER_HEIGHT + 24, scrollMarginTop: `${HEADER_HEIGHT + 24}px`,
+    }}>
+      {tower ? <CnTower>{children}</CnTower> : children}
+    </Box>
+  );
+}
+
 function TicketBox({ party, status, settings, tickets }) {
   const wanted = buyLink(status, settings);
   const { answer } = useAnswer('sale', 'slug', ownSlug(wanted));
@@ -144,12 +162,11 @@ function TicketBox({ party, status, settings, tickets }) {
   const pace = answer?.ok ? demand(answer.sale, new Date()) : [];
   const link = soldOut ? '' : wanted;
   const shown = soldOut ? 'sold-out' : status === 'on-sale' && !link ? 'announced' : status;
+  const next = nextMoment({ status: shown, settings }, new Date());
+  const opens = next.opens && next.date;
   const big = { ...primaryBtn, fontSize: 18, py: 1.5, mt: 2.5, borderRadius: '10px' };
   return (
-    <Box component="section" id="tickets" aria-label="Tickets" sx={{
-      bgcolor: INK, border: `1px solid ${LINE}`, borderTop: `4px solid ${AMBER}`, borderRadius: '16px', p: { xs: 2.5, md: 3.5 },
-      boxShadow: '0 24px 60px rgba(0, 0, 0, 0.45)', position: { md: 'sticky' }, top: HEADER_HEIGHT + 24, scrollMarginTop: `${HEADER_HEIGHT + 24}px`,
-    }}>
+    <TicketFrame venue={settings.venue}>
       <Typography component="h2" sx={sectionTitle}>Get your tickets</Typography>
       <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 2, display: 'grid', gap: 1.5 }}>
         {(tickets.length ? tickets : [{ Name: `${party.short} ticket`, Price: 'Price to be announced' }]).map((ticket) => (
@@ -171,8 +188,8 @@ function TicketBox({ party, status, settings, tickets }) {
       {link
         ? <BuyButton fullWidth link={link} sx={big} />
         : <Button fullWidth disabled aria-describedby="ticket-status" sx={{ ...big, ...greyedOut }}>Buy tickets</Button>}
-      {!link && <Typography component="div" id="ticket-status" sx={{ ...paragraph, mt: 1.5, textAlign: 'center' }}>{MESSAGES[shown]}</Typography>}
-    </Box>
+      {!link && <Typography component="div" id="ticket-status" sx={{ ...paragraph, mt: 1.5, textAlign: 'center' }}>{opens ? `Tickets go on sale ${formatDate(opens)}.` : MESSAGES[shown]}</Typography>}
+    </TicketFrame>
   );
 }
 
@@ -203,6 +220,7 @@ export default function PartyPage({ party }) {
   const parties = ofParty(party, past);
   const ready = !['loading', 'failed'].includes(status);
   const coming = ready && status !== 'over';
+  const next = nextMoment({ status, settings }, now);
   const title = [party.name, className(year)].filter(Boolean).join(' ');
   usePageInfo({ title, description: party.about });
 
@@ -220,7 +238,12 @@ export default function PartyPage({ party }) {
           {!coming && <Typography component="div" sx={{ ...paragraph, color: TEXT, fontSize: 20, mt: 2 }}>{MESSAGES[status]}</Typography>}
           {coming && (
             <>
-              {formatDate(settings.date) && <Box sx={{ ...rise(240), mt: 3 }}><Countdown date={settings.date} size={40} /></Box>}
+              {formatDate(next.date) && (
+                <Box sx={{ ...rise(240), mt: 3 }}>
+                  <Countdown date={next.date} size={40} />
+                  {timeLeft(next.date, now) && <Typography sx={{ ...body, color: TEXT, fontWeight: 600, fontSize: 18, mt: 1 }}>{next.opens ? 'until tickets go on sale' : `until the ${party.short}`}</Typography>}
+                </Box>
+              )}
               <Box sx={{ ...rise(360), mt: 4 }}>
                 <Button href="#tickets" sx={{ ...primaryBtn, fontSize: 18, px: 4, py: 1.5, borderRadius: '10px' }}>See tickets</Button>
               </Box>

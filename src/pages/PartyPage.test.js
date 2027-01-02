@@ -71,6 +71,24 @@ test.each([
   expect(greyButton()).toBeDisabled();
 });
 
+test('says when tickets go on sale, and counts down to it', () => {
+  renderWith({ Status: 'announced', Date: '2027-02-12', Opens: '2027-01-20' });
+  expect(screen.getByText('until tickets go on sale')).toBeInTheDocument();
+  expect(screen.getByRole('timer')).toHaveTextContent('04days12hours');
+  expect(screen.getByText('Tickets go on sale Wednesday, January 20, 2027.')).toBeInTheDocument();
+  expect(greyButton()).toBeDisabled();
+});
+
+test('the tickets are inside a CN Tower only when the party is there', () => {
+  renderWith({ Status: 'announced', Venue: 'CN Tower Observation Level' });
+  const box = () => screen.getByRole('region', { name: 'Tickets' });
+  expect(box().querySelectorAll('svg')).toHaveLength(2);
+  expect(box()).toHaveTextContent('Get your tickets');
+  cleanup();
+  renderWith({ Status: 'announced', Venue: 'Test Hall' });
+  expect(box().querySelectorAll('svg')).toHaveLength(0);
+});
+
 test('says the price is not known yet', () => {
   renderWith({ Status: 'tba', Date: '2027-02-12' });
   expect(screen.getByText('Price to be announced')).toBeInTheDocument();
