@@ -1,4 +1,4 @@
-# Builds main and puts the finished site on the `deploy` branch, which the web server collects.
+# Builds main, updates the order script, and puts the finished site on the `deploy` branch, which the web server collects.
 name: Publish
 
 on:
@@ -37,8 +37,32 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  publish:
+  # Before the site, so the site never offers something the script does not know yet.
+  script:
     needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Its secrets can be read only from main
+    environment: script
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm run test:orders
+      - run: npm ci --ignore-scripts --prefix .github/clasp
+      - name: Update the order script
+        env:
+          CLASP_LOGIN: ${{ secrets.CLASP_LOGIN }}
+          TEST_SCRIPT_ID: ${{ secrets.TEST_SCRIPT_ID }}
+          TEST_DEPLOYMENT_ID: ${{ secrets.TEST_DEPLOYMENT_ID }}
+          LIVE_SCRIPT_ID: ${{ secrets.LIVE_SCRIPT_ID }}
+        run: bash .github/deploy-script.sh
+
+  publish:
+    needs: [build, script]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

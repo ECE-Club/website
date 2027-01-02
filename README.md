@@ -62,7 +62,7 @@ The guide for webmasters and execs. The site is [ece.skule.ca](https://ece.skule
 7. **Nothing is sold or booked from April 29 to September 2,** unless the row's Opens date is inside that time.
 8. **No daily email at about 7 am means the script has stopped.** See [When something goes wrong](docs/orders.md#when-something-goes-wrong).
 9. **This repository is public.** Never put a password, key, private link or personal detail in it.
-10. **Merging updates the website, not the script.** Changes in `orders` go live only when the script is [deployed](#the-order-script).
+10. **Merging updates the website and the order script.** A change in `orders` is live payment code minutes after the merge. See [The order script](#the-order-script).
 11. **Started on your computer, the site still talks to the live script.** An order placed there is a real order.
 12. **The club account is `ece@skule.ca`.** E-transfers go there, and it owns the Sheet, the script and the emails.
 
@@ -73,7 +73,7 @@ Sign in to the Google ones as `ece@skule.ca`. Passwords are passed on through a 
 | Website | What we do there | Link |
 |---|---|---|
 | The site | What visitors see | [ece.skule.ca](https://ece.skule.ca) |
-| Order Sheet | Events, RSVPs, sales, orders, payments | [Search Drive for "Online Order Bookkeeping"](https://drive.google.com/drive/search?q=%22Online%20Order%20Bookkeeping%22) |
+| Order Sheet | Events, RSVPs, sales, orders, payments | [Search Drive for "ECE Club Website"](https://drive.google.com/drive/search?q=%22ECE%20Club%20Website%22) |
 | Shared drive | Pictures, the team sheet, past events | [drive.google.com](https://drive.google.com/drive/shared-drives) |
 | Club Gmail | Interac notices, questions, the daily and weekly emails | [mail.google.com](https://mail.google.com) |
 | Apps Script | The order script, its keys, timers and errors | [script.google.com](https://script.google.com/home) |
@@ -393,7 +393,11 @@ Started on your computer, the site talks to the **live** order script. Do not pl
 
 ### The order script
 
-Merging does **not** update the script. Do this after the merge, signed in as the club account. First with the **test** script, then again with the **live** one.
+Merging to `main` updates the script, if `orders` changed: first the **test** script, then the **live** one, then the site. If one stops answering, it is put back and the site is not published. New tabs and columns appear in the Sheet within about 2 minutes. How it signs in: [Publishing](docs/handover.md#how-publishing-is-set-up).
+
+Two things still need a person: a new permission in `appsscript.json` (run `authorize` in the editor and allow it), and trying a real order, because of the security check.
+
+**By hand,** if the Publish run warns or fails. Signed in as the club account, first with the **test** script, then again with the **live** one:
 
 1. On an up-to-date `main`, run `npm run test:orders`.
 2. In the `orders` folder, make a file `.clasp.json` with `{"scriptId":"..."}`. The ID is in the script editor under Project Settings. Git ignores this file. **Check that it is the right script: test or live.**

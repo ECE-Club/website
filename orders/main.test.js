@@ -12,7 +12,7 @@ const ORDER = {
 };
 
 // `onRead(tab)` runs after each whole-tab read, to act as a person typing at that moment.
-function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500, card = '', turnstile = { success: true }, onWrite = () => {}, onLock = () => {}, folder = null } = {}) {
+function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500, card = '', turnstile = { success: true }, onWrite = () => {}, onLock = () => {}, folder = null, setup = '' } = {}) {
   const stripe = {};
   const asked = {};
   const log = [];
@@ -93,9 +93,10 @@ function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500, card 
   // Each run starts with fresh globals, as on Google.
   const run = (name, ...args) => {
     log.length = 0;
-    return new Function(...Object.keys(services), `${CODE}\nreturn { doPost, everyMinute, daily, HEADINGS };`)(...Object.values(services))[name](...args);
+    return new Function(...Object.keys(services), `${CODE}\n${setup}\nreturn { doPost, everyMinute, daily, HEADINGS };`)(...Object.values(services))[name](...args);
   };
-  const { HEADINGS } = new Function(`${CODE}\nreturn { HEADINGS };`)();
+  const { HEADINGS, TABS } = new Function(`${CODE}\nreturn { HEADINGS, TABS: tabPlan() };`)();
+  properties.TABS = properties.TABS ?? TABS;
   Object.entries(HEADINGS).forEach(([tab, headings]) => { tabs[tab] = [headings.split(', ')]; });
   const add = (tab, row) => tabs[tab].push(tabs[tab][0].map((h) => row[h] ?? ''));
   const rows = (tab) => tabs[tab].slice(1).map((r) => Object.fromEntries(tabs[tab][0].map((h, i) => [h, r[i]])));
@@ -179,6 +180,21 @@ test('a check-in finds its row again when the tab moved after it was read', () =
   assert.equal(g.post(scan).ok, true);
   assert.equal(g.rows('Lines').find((l) => l.Token === TOKEN).Admitted, true);
   assert.equal(g.post({ ...scan, scan: '33333333-3333-4333-8333-333333333333' }).reason, 'used');
+});
+
+test('an update that changes the tabs runs setup once', () => {
+  const g = google({ props: { TABS: 'old' }, setup: 'setup = () => MailApp.sendEmail({ subject: "ran" });' });
+  g.minute();
+  g.minute();
+  assert.deepEqual(g.sent.map((m) => m.subject), ['ran']);
+});
+
+test('a setup that fails is reported and not tried every minute', () => {
+  const g = google({ props: { TABS: 'old' }, setup: 'setup = () => { throw new Error("no column Item"); };' });
+  g.minute();
+  g.minute();
+  assert.equal(g.sent.length, 1);
+  assert.match(g.sent[0].body, /no column Item/);
 });
 
 test('the every-minute run takes no lock when there is nothing to do', () => {
