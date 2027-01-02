@@ -81,15 +81,18 @@ function setup() {
 
 function setupTab(book, tab) {
   const sheet = book.getSheetByName(tab) || book.insertSheet(tab);
+  delete shapes[tab];
   const headings = HEADINGS[tab].split(', ');
   if (sheet.getLastRow() === 0) sheet.getRange(1, 1, 1, headings.length).setValues([headings]).setFontWeight('bold');
   // Lines is left to fail: its formula columns must stay last.
   if (tab !== 'Lines') headings.forEach((heading) => addHeading(sheet, heading));
-  delete headingsOf[tab];
   headings.forEach((heading) => columnOf(sheet, heading));
   sheet.setFrozenRows(1);
-  const spare = ROWS - sheet.getMaxRows();
-  if (spare > 0) sheet.insertRowsAfter(sheet.getMaxRows(), spare);
+  const shape = shapeOf(sheet);
+  if (shape.rows < ROWS) {
+    sheet.insertRowsAfter(shape.rows, ROWS - shape.rows);
+    shape.rows = ROWS;
+  }
 
   (TEXT_COLUMNS[tab] || []).forEach((h) => below(sheet, h).setNumberFormat('@'));
   (DATE_COLUMNS[tab] || []).forEach((h) => below(sheet, h).setNumberFormat('yyyy-mm-dd hh:mm'));
@@ -105,25 +108,30 @@ function setupTab(book, tab) {
 
 // A Sheet made before a heading existed gets it after the last column.
 function addHeading(sheet, heading) {
-  const last = sheet.getLastColumn();
-  if (sheet.getRange(1, 1, 1, last).getValues()[0].includes(heading)) return;
+  const { headings } = shapeOf(sheet);
+  if (headings.includes(heading)) return;
+  const last = headings.length;
   if (last === sheet.getMaxColumns()) sheet.insertColumnAfter(last);
   sheet.getRange(1, last + 1).setValue(heading).setFontWeight('bold');
+  headings.push(heading);
 }
 
-// Each tab's headings, read once in a run: a read after a write waits for every formula to be worked out again.
-const headingsOf = {};
+// Each tab's headings and number of rows, read once in a run: a read after a write waits for every formula to be worked out again.
+const shapes = {};
+function shapeOf(sheet) {
+  const tab = sheet.getName();
+  shapes[tab] = shapes[tab] || { headings: sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0], rows: sheet.getMaxRows() };
+  return shapes[tab];
+}
 
 function columnOf(sheet, heading) {
-  const tab = sheet.getName();
-  headingsOf[tab] = headingsOf[tab] || sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-  const column = headingsOf[tab].indexOf(heading) + 1;
-  if (!column) throw new Error(`Tab ${tab} has no column ${heading}`);
+  const column = shapeOf(sheet).headings.indexOf(heading) + 1;
+  if (!column) throw new Error(`Tab ${sheet.getName()} has no column ${heading}`);
   return column;
 }
 
 // A column without its heading.
-const below = (sheet, heading) => sheet.getRange(2, columnOf(sheet, heading), sheet.getMaxRows() - 1, 1);
+const below = (sheet, heading) => sheet.getRange(2, columnOf(sheet, heading), shapeOf(sheet).rows - 1, 1);
 
 // Lines and Payments show each order's sale, so people can filter. The script never writes these.
 function lookupFormulas(page, key, headings, letter) {
@@ -201,7 +209,7 @@ function protectLookups(lines, headings) {
 // Replaces only our own rule, so rules that execs added stay.
 function redRows(sheet, formula) {
   const ours = (rule) => rule.getBooleanCondition() && rule.getBooleanCondition().getCriteriaValues()[0] === formula;
-  const range = sheet.getRange(2, 1, sheet.getMaxRows() - 1, sheet.getLastColumn());
+  const range = sheet.getRange(2, 1, shapeOf(sheet).rows - 1, shapeOf(sheet).headings.length);
   const red = SpreadsheetApp.newConditionalFormatRule()
     .whenFormulaSatisfied(formula)
     .setBackground('#f4c7c3')
@@ -234,7 +242,7 @@ function colourRows(sheet, letter) {
   };
   Object.entries(cells).forEach(([tab, cell]) => {
     const page = sheet(tab);
-    const range = page.getRange(2, 1, page.getMaxRows() - 1, page.getLastColumn());
+    const range = page.getRange(2, 1, shapeOf(page).rows - 1, shapeOf(page).headings.length);
     const ours = (rule) => rule.getBooleanCondition()
       && String(rule.getBooleanCondition().getCriteriaValues()[0]).includes('N("type colour")');
     const added = typeColours(names, cell).map(({ formula, colour }) =>

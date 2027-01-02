@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Box, Container, IconButton } from '@mui/material';
-import { Menu as MenuIcon, Close as CloseIcon, ExpandMore } from '@mui/icons-material';
+import MenuIcon from '@mui/icons-material/Menu';
+import CloseIcon from '@mui/icons-material/Close';
+import ExpandMore from '@mui/icons-material/ExpandMore';
 import { CYAN, INK, LINE, MUTED, SOFT, TEXT, body, display } from '../theme';
 
 export const HEADER_HEIGHT = 64;
