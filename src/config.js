@@ -20,7 +20,7 @@ const placeholderSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400
 export const PLACEHOLDER = `data:image/svg+xml,${encodeURIComponent(placeholderSvg)}`;
 
 // Google Analytics measurement ID, such as G-ABC123. Public by design. Empty switches visitor counting off.
-export const GA_ID = '';
+export const GA_ID = 'G-4M474Z12Q5';
 
 // Ordering. All public by design: the browser needs them. Secrets stay in the script's properties.
 export const ORDERS_URL = 'https://script.google.com/macros/s/AKfycbxon6KgPSYmecqj9rWIInsKpRFIhdDVwG7HSL3LER2GXmkA91nfV3JHG4-GqVqpavy9Pw/exec'; // the Apps Script web app's address

@@ -8,7 +8,7 @@ No Google Cloud console is needed. Use an account the club will keep.
 
 1. Open [analytics.google.com](https://analytics.google.com) and make an account and a property. Time zone Toronto, currency Canadian dollar.
 2. Add a **Web** data stream for `https://ece.skule.ca`.
-3. In the stream, open the settings of **Enhanced measurement**. Under Page views, Advanced, turn **off** "Page changes based on browser history events". Turn **off** Form interactions. **Never turn these on:** the first counts pages twice and could send the private codes in order links.
+3. In the stream, open the settings of **Enhanced measurement**. Under Page views, Advanced, turn **off** "Page changes based on browser history events". Turn **off** Form interactions. Leave both off: the first counts pages twice, and the second watches the order forms.
 4. Under Admin, Data retention, choose 14 months.
 5. Copy the **Measurement ID** (`G-...`) into `GA_ID` in `src/config.js` and publish. It is not a secret.
 6. Visit the site and look at Reports, Realtime. Then add a second person under Admin, Access management.
