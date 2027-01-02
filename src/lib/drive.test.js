@@ -5,7 +5,7 @@ test('TABS lists the headings of every tab in both sheets', () => {
   expect(Object.keys(TABS)).toEqual([
     'Years', 'Links', 'Resources', 'Courses', 'Coding Problems',
     'Settings', 'Team', 'Events', 'Dinner Dance', 'Dinner Dance Tickets', 'Iron Ring', 'Iron Ring Tickets',
-    'Merch', 'Careers', 'Articles', 'You Said We Did',
+    'Merch', 'Careers', 'You Said We Did',
   ]);
   expect(TABS.Years).toEqual(['Year', 'Sheet ID', 'Current']);
 });

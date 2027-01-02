@@ -14,7 +14,6 @@ import Resources from './pages/Resources'
 import Footer from './components/Footer';
 import Events from './pages/Events';
 import PartyPage from './pages/PartyPage';
-import Articles from './pages/Articles';
 import Lockers from './pages/Lockers';
 import Merch from './pages/Merch';
 import Puzzles from './pages/Puzzles';
@@ -65,7 +64,7 @@ function Main() {
       <Route path="dinnerdance" element={<PartyPage key="dance" party={DANCE} />} />
       <Route path="ironring" element={<PartyPage key="ring" party={IRON_RING} />} />
       <Route path="dinnerdance2t3" element={<Navigate to="/dinnerdance" replace />} />
-      <Route path="articles" element={<Articles />} />
+      <Route path="articles" element={<Navigate to="/" replace />} />
       <Route path="lockers" element={<Lockers />} />
       <Route path="merch" element={<Merch />} />
       <Route path="puzzles" element={<Puzzles />} />

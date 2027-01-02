@@ -31,7 +31,6 @@ const PAGES = [
     ['/events', /^Events \| ECE Club$/],
     ['/dinnerdance', /^ECE Dinner Dance.* \| ECE Club$/],
     ['/ironring', /^ECE Iron Ring After Party.* \| ECE Club$/],
-    ['/articles', /^Articles \| ECE Club$/],
     ['/lockers', /^ECE Lockers \| ECE Club$/],
     ['/merch', /^Merch \| ECE Club$/],
     ['/puzzles', /^Daily Puzzles \| ECE Club$/],
@@ -52,6 +51,7 @@ test('the sitemap lists every page', () => {
 test.each([
     ['/index.html', '/'],
     ['/aboutus', '/'],
+    ['/articles', '/'],
     ['/academics', '/resources'],
     ['/eventsandmentorship', '/events'],
     ['/dinnerdance2t3', '/dinnerdance'],
@@ -88,9 +88,9 @@ test('the Club menu opens, and closes on Escape, a click away or a chosen link',
 
     fireEvent.click(club);
     // the first match is the desktop menu; the phone menu comes after it
-    fireEvent.click(screen.getAllByRole('link', { name: 'Articles' })[0]);
+    fireEvent.click(screen.getAllByRole('link', { name: 'Resources' })[0]);
     expect(expanded()).toBe('false');
-    expect(screen.getByTestId('path').textContent).toBe('/articles');
+    expect(screen.getByTestId('path').textContent).toBe('/resources');
 });
 
 test.each([

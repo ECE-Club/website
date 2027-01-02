@@ -12,7 +12,7 @@ const eventFile = (event) => file(
 );
 
 // The site's content as text files, for the terminal. Each key is a path in the home folder.
-export function siteFiles({ links, events, resources, dance, merch, articles }, now) {
+export function siteFiles({ links, events, resources, dance, merch }, now) {
   const { upcoming, past } = splitEvents(events, now);
   const { date, venue, address, times } = settings(dance);
   const tba = 'to be announced';
@@ -36,7 +36,6 @@ export function siteFiles({ links, events, resources, dance, merch, articles }, 
       'ECE Dinner Dance', `Date: ${formatDate(date) || tba}`, `Venue: ${venue || tba}`, `Address: ${address || tba}`, `Times: ${times || tba}`,
     ),
     'resources.txt': list(resources.filter(isShown), (row) => [row.Title, row.Description, safeLink(row.Link)]),
-    'articles.txt': list(articles.filter(isShown), (row) => [row.Title, row.Description, safeLink(row.Link)]),
     'merch.txt': list(merch.filter((row) => row.Name), (row) => [
       row.Name, row.Price, row.Sizes && `Sizes: ${row.Sizes}`, row.Available?.toLowerCase() === 'yes' ? safeLink(row.Link) : 'Sales are closed.',
     ]),

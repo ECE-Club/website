@@ -1,6 +1,6 @@
 # Changing content
 
-**Coming events, RSVPs, merch, parties and lockers are not changed here.** They are rows in the order Sheet: see [Running the website](operate.md). This guide is for what is kept in the code: the team page, articles, links, announcements, past events and puzzles.
+**Coming events, RSVPs, merch, parties and lockers are not changed here.** They are rows in the order Sheet: see [Running the website](operate.md). This guide is for what is kept in the code: the team page, links, announcements, past events and puzzles.
 
 Content is kept apart from the pages, as tables with named columns. Dates sort themselves: an event moves from Upcoming to Past on its own.
 
@@ -57,7 +57,6 @@ To take an event down, add `Show: 'no',`.
 | Email, Instagram, Discord, Linktree | Links |
 | Resources page | Resources |
 | Merch page: details and size guide of saved products | Merch. Price, sizes and Checkout come from the order Sheet |
-| Articles page | Articles |
 | Coding puzzle | No tab: the list in `src/data/codingProblems.js` |
 | Dinner Dance and Iron Ring, until their row in the order Sheet is announced | Dinner Dance, Dinner Dance Tickets, Iron Ring, Iron Ring Tickets |
 | Meet the Team | The team's own Google Sheet, see "Change the team page" above |
