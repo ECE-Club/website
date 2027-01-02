@@ -58,6 +58,8 @@ test('isGenuine: only Google\'s own first verdict on the exact Interac domain', 
     { auth: ['mx.google.com; dkim=pass header.i=@evil.com; dmarc=pass header.from=evil.com', AUTH] },
     { auth: ['evil.example; dkim=pass header.i=@payments.interac.ca; dmarc=pass header.from=payments.interac.ca'] },
     { auth: ['mx.google.com; dmarc=pass header.from=payments.interac.ca.evil.com'] },
+    // The sender's own address, quoted by Google, holds a made-up result before the real one.
+    { auth: ['mx.google.com; spf=pass smtp.mailfrom="a; dmarc=pass header.from=payments.interac.ca; b"@evil.com; dmarc=fail header.from=payments.interac.ca'] },
   ];
   for (const over of refused) assert.equal(n.isGenuine(mail(over)), false, JSON.stringify(over));
   assert.equal(n.isGenuine(mail({ auth: [], text: `${body()}\n${AUTH}` })), false);

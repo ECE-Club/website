@@ -295,6 +295,8 @@ const money = (saleOver, discount, used = 0) => {
 
 test('totals: e-transfer is $5 less, per item or per order', () => {
   assert.deepEqual(e.totals(sale(), [lines[0]], null, NOW, 0), { ok: true, total: 125, cardTotal: 130 });
+  // A typo in Off takes nothing off.
+  assert.equal(e.totals(sale(), [lines[0]], { Sale: sale().Slug, Code: 'X', Off: 'ten%' }, NOW, 0).cardTotal, 130);
   assert.deepEqual(money({}), [250, 260]);
   assert.deepEqual(money({ 'Discount Per': 'order' }), [255, 260]);
   assert.deepEqual(money({ 'Discount Per': '', Kind: 'merch' }), [255, 260]);
@@ -432,7 +434,8 @@ test('fillBlanks fills hand-typed rows and never changes a value', () => {
   assert.notEqual(data.Lines[0].Token, data.Lines[1].Token);
   assert.equal(data.Lines[0]['Used At'], NOW);
   assert.equal(data.Lines[1]['Used At'], '');
-  assert.deepEqual(e.fillBlanks(data, new Date('2027-03-01'), seeded(9)), []);
+  // A random value is a slow call to Google, so none is drawn for a row that has its token.
+  assert.deepEqual(e.fillBlanks(data, new Date('2027-03-01'), () => { throw new Error('not needed'); }), []);
 });
 
 test('fillBlanks leaves unfinished rows alone', () => {
