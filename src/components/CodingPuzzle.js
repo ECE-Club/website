@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Box, Button, Typography } from '@mui/material';
 import Card from './Card';
 import usePuzzleProgress from '../hooks/usePuzzleProgress';
+import { track } from '../lib/track';
 import useLanguage from '../hooks/useLanguage';
 import { problemFor } from '../lib/codingProblem';
 import { LANGUAGES, stubFor } from '../lib/codePrograms';
@@ -95,6 +96,7 @@ function CodingPuzzle({ day }) {
     if (!solved && !saved.gaveUp) {
       if (!window.confirm('Show the solution? Today will then not count towards your streak.')) return;
       setPlay({ ...saved, gaveUp: true });
+      track('coding_puzzle_gave_up');
     }
     setSolutionOpen(!solutionOpen);
   };

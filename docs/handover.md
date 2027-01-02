@@ -12,6 +12,7 @@ The outgoing team gives the new Communications Director and webmasters:
 - [ ] The team's Google Sheet. It must sit in the shared drive, not in one person's own Drive
 - [ ] The club Google account (`ece@skule.ca`). It owns the order Sheet, its script, the e-transfer inbox and the emails
 - [ ] The Cloudflare login, for the security check on orders
+- [ ] Administrator access to Google Analytics. Then make the [weekly emails](visitors.md#the-weekly-email) again: they stop after 12 months, or when the person who made them leaves
 - [ ] The Plesk login for the web server, through a password manager. Never by chat, email or a document, and change the password each year
 - [ ] A copy of the server's `httpdocs/.htaccess`, kept in the shared drive. It is not in this repository
 

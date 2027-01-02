@@ -1,4 +1,5 @@
 import React from 'react';
+import { track } from '../lib/track';
 
 // Without this, one mistake in any part leaves a blank page. Plain HTML, so that it cannot fail itself.
 export default class ErrorBoundary extends React.Component {
@@ -6,6 +7,10 @@ export default class ErrorBoundary extends React.Component {
 
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+
+  componentDidCatch() {
+    track('page_crashed');
   }
 
   render() {

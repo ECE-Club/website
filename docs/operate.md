@@ -28,6 +28,7 @@ Nearly all of it is done in one Google Sheet, **Online Order Bookkeeping**, in t
 | Rent out lockers | [Lockers](#lockers) |
 | Deal with a payment, refund or wrong name | [Orders guide](orders.md#everyday-jobs) |
 | Change the team page, articles, links or past events | [Changing content](content.md) |
+| See how many people visit, and what they do | [Visitors](visitors.md) |
 | Hand over to next year's team | [Yearly handover](handover.md) |
 
 ## Events and RSVPs

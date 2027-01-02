@@ -6,8 +6,10 @@ import Buy from './Buy';
 import Order from './Order';
 import * as config from '../config';
 import { callOrders } from '../lib/orders';
+import { track } from '../lib/track';
 
 jest.mock('../lib/orders', () => ({ callOrders: jest.fn() }));
+jest.mock('../lib/track', () => ({ track: jest.fn() }));
 jest.mock('../config', () => ({ __esModule: true, PAY_EMAIL: 'ece@skule.ca', CAPTCHA_SITE_KEY: '' }));
 
 const item = (name, option, price, left = null) => ({ name, option, price, left });
@@ -682,6 +684,27 @@ test('the typed details are not kept on the computer once the order is placed', 
     press(PLACE);
     await screen.findByText(/order-token/);
     expect(JSON.parse(sessionStorage.getItem('checkout:dance'))).toMatchObject({ placed: 'order-token', name: '', email: '', people: {} });
+});
+
+test('counts each step and the order once, without personal details', async () => {
+    track.mockClear();
+    open();
+    await toPayment();
+    agree();
+    press(PLACE);
+    await waitFor(() => expect(where()).toBe('/order#order-token'));
+    expect(track.mock.calls).toEqual([['checkout_opened'], ['checkout_details'], ['checkout_payment'], ['order_placed']]);
+});
+
+test('counts a refused order with its reason', async () => {
+    track.mockClear();
+    sendOrder.mockResolvedValue({ ok: false, reason: 'captcha', message: 'Try the check again.' });
+    open();
+    await toPayment();
+    agree();
+    press(PLACE);
+    await screen.findByText('Try the check again.');
+    expect(track).toHaveBeenLastCalledWith('order_failed', { reason: 'captcha' });
 });
 
 test('works with the browser\'s storage blocked', async () => {

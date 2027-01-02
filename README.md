@@ -274,13 +274,14 @@ Browsers block anything that is not on the list in [public/.htaccess](public/.ht
 | Google Apps Script and the order Sheet | Events, RSVPs, tickets, merch, lockers, payments and their emails | The pages show their saved words, and nobody can RSVP or order. Work from the Sheet by hand, see [orders](docs/orders.md#working-by-hand-with-the-script-off) | `ORDERS_URL` in [src/config.js](src/config.js), code in [orders](orders) |
 | Cloudflare Turnstile | The security check on orders and RSVPs | Nobody can order or RSVP | `CAPTCHA_SITE_KEY` in [src/config.js](src/config.js), its secret in the script's properties |
 | Google Sheets | The members on Meet the Team | That page shows an error. Other pages work | `TEAM_SHEET_URL` in [src/config.js](src/config.js) |
+| Google Analytics | Counts visits, see [visitors](docs/visitors.md) | Nothing visitors notice. Those visits are not counted | `GA_ID` in [src/config.js](src/config.js), what is counted in [src/lib/track.js](src/lib/track.js) |
 | Google Fonts | The site's fonts | Text shows in a standard font | [public/index.html](public/index.html), names in [src/theme.js](src/theme.js) |
 | Compiler Explorer | Runs Python, C++ and Java for the coding puzzle | Wandbox is used instead | [src/lib/codeServices.js](src/lib/codeServices.js) |
 | Wandbox | Backup for Compiler Explorer | Nothing, unless both are down. Then only JavaScript works | [src/lib/codeServices.js](src/lib/codeServices.js) |
 
 The site also has plain links to other places, such as Google Forms, Instagram, Discord and Google Calendar. If one is down, only that link fails.
 
-Puzzle answers, streaks and the chosen language are kept in localStorage, the browser's own storage. The club never receives them. Clearing browser data resets them.
+Puzzle answers, streaks and the chosen language are kept in localStorage, the browser's own storage. The club never receives them, only counts of how many people started or solved a puzzle. Clearing browser data resets them.
 
 ## Google Drive
 
