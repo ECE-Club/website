@@ -42,9 +42,9 @@ function sale(slug) {
   const answer = saleView(readTabs(SALE_TABS), slug, new Date(now));
   if (!answer.ok) return answer;
   if (!setting('STRIPE_KEY')) answer.sale.card = false;
-  // Kept 15 seconds, and never past the moment the sale opens. The order itself always reads the Sheet.
+  // Kept 30 seconds, and never past the moment the sale opens. The order itself always reads the Sheet.
   const wait = Date.parse(answer.sale.opens) - now;
-  const keep = wait > 0 ? Math.min(15, Math.floor(wait / 1000)) : 15;
+  const keep = wait > 0 ? Math.min(30, Math.floor(wait / 1000)) : 30;
   if (keep > 0) cache.put(`sale:${slug}`, JSON.stringify(answer), keep);
   return answer;
 }

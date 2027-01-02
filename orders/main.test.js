@@ -441,10 +441,10 @@ test('one captcha answer is good for one decision, and for retries of an order t
   assert.equal(down.asked.captchas, 1);
 });
 
-test('the sale page is kept for 15 seconds, and never past the moment it opens', () => {
+test('the sale page is kept for 30 seconds, and never past the moment it opens', () => {
   const g = google();
   const first = g.post({ action: 'sale', slug: 'dance' });
-  assert.equal(g.kept['sale:dance'], 15);
+  assert.equal(g.kept['sale:dance'], 30);
   assert.deepEqual(g.post({ action: 'sale', slug: 'dance' }), first);
   assert.equal(count(g.log, 'read'), 0);
 
