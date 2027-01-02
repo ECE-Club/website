@@ -3,7 +3,6 @@ import { Box, Container } from '@mui/material';
 import ExternalLink from './ExternalLink';
 import { useLinks } from '../hooks/useSiteContent';
 import { safeLink } from '../lib/drive';
-import { GA_ID } from '../config';
 import { INK, LINE, MUTED, TEXT, body, display, textLink } from '../theme';
 
 const row = { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 4, rowGap: 2 };
