@@ -1,4 +1,4 @@
-import { calendarLink, findAnnouncements, formatWhen, parseEvent, splitEvents } from './events';
+import { calendarLink, findAnnouncements, formatWhen, parseEvent, splitEvents, withSales } from './events';
 
 const row = (cells) => ({ Title: 'Test event', Start: '2027-01-20', Show: 'yes', ...cells });
 const event = (cells) => parseEvent(row(cells));
@@ -104,5 +104,24 @@ describe('calendar link', () => {
     expect(params({ Start: '2027-01-31' }).dates).toBe('20270131/20270201');
     expect(params({ Start: '2027-01-20', End: '2027-01-22' }).dates).toBe('20270120/20270123');
     expect(params({ Start: '2027-01-20 18:00', End: '2027-01-22' }).dates).toBe('20270120/20270123');
+  });
+});
+
+describe('withSales', () => {
+  const sale = (over) => ({ slug: 'talk', name: 'PEY Talk', type: 'Events', kind: 'rsvp', state: 'open', starts: '2027-01-20T23:00:00.000Z', ends: '2027-01-21T05:00:00.000Z', venue: 'BA1120', details: '', image: '/imgs/a.webp, /imgs/b.webp', ...over });
+
+  test('adds the Sheet events, with Toronto times and the extra pictures as photos', () => {
+    const [event] = splitEvents(withSales([], [sale(), sale({ slug: 'x', starts: '' }), sale({ slug: 'm', kind: 'merch' })]), new Date('2027-01-15T12:00:00Z')).upcoming;
+    expect(event).toMatchObject({ title: 'PEY Talk', startDay: '2027-01-20', endDay: '2027-01-21', location: 'BA1120', image: '/imgs/a.webp', photos: '/imgs/b.webp' });
+    expect(event.sale.slug).toBe('talk');
+  });
+
+  test('an event in both is shown once, with the blanks of the Sheet filled in', () => {
+    const saved = [
+      { Title: 'pey talk', Start: '2027-01-19', Description: 'Saved words', Show: 'yes' },
+      { Title: 'ECE Dinner Dance 2T7', Start: '2027-02-12 20:00', Type: 'Dinner Dance', Description: 'A night out', Show: 'yes' },
+    ];
+    const rows = withSales(saved, [sale(), sale({ slug: 'dinner-dance-2027', name: 'The Dance', kind: 'ticket', type: 'Dinner Dance', details: 'Doors at 7:45 PM.', starts: '2027-02-13T01:00:00.000Z' })]);
+    expect(rows.map((row) => [row.Title, row.Start, row.Description])).toEqual([['PEY Talk', '2027-01-20 18:00', 'Saved words'], ['The Dance', '2027-02-12 20:00', 'A night out']]);
   });
 });

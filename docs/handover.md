@@ -10,6 +10,8 @@ The outgoing team gives the new Communications Director and webmasters:
 - [ ] The login of the ECE-Club GitHub account, with its recovery email and two-step codes, through a password manager. It is the only admin, and the only account that can merge into `main`
 - [ ] Edit access to the club's Google shared drive
 - [ ] The team's Google Sheet. It must sit in the shared drive, not in one person's own Drive
+- [ ] The club Google account (`ece@skule.ca`). It owns the order Sheet, its script, the e-transfer inbox and the emails
+- [ ] The Cloudflare login, for the security check on orders
 - [ ] The Plesk login for the web server, through a password manager. Never by chat, email or a document, and change the password each year
 - [ ] A copy of the server's `httpdocs/.htaccess`, kept in the shared drive. It is not in this repository
 
@@ -24,7 +26,12 @@ Only an admin can manage access and branch rules. No access should depend on one
 
 ## 3. Start the year's content
 
-- [ ] Update `src/data/saved.js`: links, merch, and the new Dinner Dance date. Leave past events where they are. See [Changing content](content.md)
+- [ ] Read [Running the website](operate.md) together, and add one event as `draft`, then `announced`, then back to `draft`
+- [ ] In the order Sheet, add rows for the new Dinner Dance and Iron Ring with the new year in the Slug, as `draft`
+- [ ] Set last year's merch to `draft`
+- [ ] Change the door code: `DOOR_CODE` in the script's properties
+- [ ] Before September, cut the locks left on lockers and check the Lockers tab
+- [ ] Update the links in `src/data/saved.js`. Leave past events where they are. See [Changing content](content.md)
 - [ ] Open every link on the Contact and Resources pages, and check the locker notice is still true
 
 ## 4. Publish once

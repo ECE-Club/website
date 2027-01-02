@@ -47,7 +47,7 @@ function Holder({ ticket, token }) {
   const picture = useRef(null);
   const merch = ticket.kind === 'merch';
   const paid = ticket.status === 'paid';
-  const status = NOT_VALID[ticket.status] || (ticket.usedAt ? (merch ? 'Collected' : 'Used') : 'Paid');
+  const status = NOT_VALID[ticket.status] || (ticket.usedAt ? (merch ? 'Collected' : 'Used') : ticket.kind === 'rsvp' ? 'On the list' : 'Paid');
 
   const save = () => savePicture({
     saleName: ticket.saleName,

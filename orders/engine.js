@@ -60,6 +60,7 @@ const ORDER_FIELDS = {
 const LINE_FIELDS = { item: required(isText(80)), option: isText(80), person: isFullName, email: optional(isEmail) };
 const FIELDS = {
   sale: { slug: required(isText(80)) },
+  list: {},
   order: ORDER_FIELDS,
   view: { token: isToken },
   card: { token: isToken },
@@ -121,9 +122,14 @@ const linesOf = (db, order) => db.Lines.filter((l) => str(order.Code) !== '' && 
 const holds = (order) => ['waiting', 'paid'].includes(low(order.Status));
 const sameItem = (line, item) => str(line.Item) === str(item.Name) && str(line.Option) === str(item.Option);
 const isLocker = (sale) => Boolean(sale) && low(sale.Kind) === 'locker';
+const isRsvp = (sale) => Boolean(sale) && low(sale.Kind) === 'rsvp';
+// Every RSVP asks these. The sale's own Questions come after them.
+const RSVP_ASKS = ['First name', 'Last name', 'UTORid', 'Student number'];
 const kindOf = (order, sale) => low(order.Kind || (sale && sale.Kind)) || 'ticket';
 // A forgotten price must not give tickets away. A typed 0 is free on purpose.
 function itemsOf(db, slug, now) {
+  // An RSVP is free and needs no row in Items.
+  if (isRsvp(findSale(db, slug))) return [{ Sale: slug, Name: 'RSVP', Option: '', Price: 0 }];
   const items = db.Items.filter((i) => str(i.Sale) === slug && str(i.Price) !== '' && !isNaN(num(i.Price)) && low(i.Show) !== 'no');
   if (!isLocker(findSale(db, slug))) return items;
   // Fall, Winter and Both become this year's semesters, and those that are over are left out.
@@ -155,6 +161,7 @@ function answerProblem(asked, person) {
     if (choices.includes('Guest') && answer !== 'Guest' && !isUofT(person.email)) return 'Everyone at U of T must use their U of T email.';
     if (/^student number/i.test(label) && !/^\d{8,10}$/.test(answer)) return 'Please give the student number in digits only.';
     if (/^utorid/i.test(label) && !/^[a-z][a-z0-9]{2,9}$/i.test(answer)) return 'That does not look like a UTORid. It is letters and numbers, with no spaces or @.';
+    if (/^(first|last) name$/i.test(label) && !isName(answer)) return 'Please give your first and last name.';
     if (/^age\b/i.test(label)) {
       if (!/^\d{1,2}$/.test(answer)) return 'Please give each age as a number.';
       if (/19\+/.test(person.item) && Number(answer) < 19) return 'That ticket is for ages 19 and over.';
@@ -195,6 +202,16 @@ function summerBreak(sale, now) {
   return new Date(`${year}-09-03T04:00:00Z`);
 }
 
+// What one person is asked, without asking anything twice
+function questionsOf(sale) {
+  const own = str(sale.Questions).split(';').map(str).filter(Boolean);
+  if (!isRsvp(sale)) return own;
+  return RSVP_ASKS.concat(own.filter((q) => !RSVP_ASKS.some((asked) => low(asked) === low(readQuestion(q).label))));
+}
+
+// What was answered to one question, from the Answers cell
+const answerTo = (line, label) => low(str(line.Answers).split('; ').find((a) => a.startsWith(`${label}: `))).slice(label.length + 2);
+
 function describeSale(db, sale, now) {
   const slug = str(sale.Slug);
   const held = heldLines(db, slug);
@@ -203,13 +220,17 @@ function describeSale(db, sale, now) {
   const locker = isLocker(sale);
   const items = itemsOf(db, slug, now).map((item) => ({
     name: str(item.Name), option: str(item.Option), price: num(item.Price),
+    details: str(item.Details),
     left: locker ? freeLockers(db.Lockers, held, item.Option).length : left(limit(item.Limit), held.filter((l) => sameItem(l, item)).length),
   }));
   const back = summerBreak(sale, now);
   let state = 'open';
   // A typo in a date must not open or keep open a sale.
   if (low(sale.Status) === 'paused' || unreadable(sale.Opens) || unreadable(sale.Closes)) state = 'paused';
-  else if (now.getTime() < time(sale.Opens)) state = 'early';
+  // Shown on the site, until someone sets it to open.
+  else if (low(sale.Status) === 'announced' || now.getTime() < time(sale.Opens)) state = 'early';
+  // Nobody can say they are coming to something that is over.
+  else if (isRsvp(sale) && expired(sale['Event Ends'] || sale['Event Starts'], now)) state = 'closed';
   else if (now.getTime() > time(sale.Closes) || (back && back.getTime() > time(sale.Closes))) state = 'closed';
   else if (back) state = 'early';
   else if (saleLeft === 0 || items.every((item) => item.left === 0)) state = 'sold_out';
@@ -218,18 +239,26 @@ function describeSale(db, sale, now) {
     opens: iso(state === 'early' && back ? back : sale.Opens), closes: iso(sale.Closes), details: str(sale.Details),
     etransferDiscount: etransferOff(sale), discountPer: perOrder(sale) ? 'order' : 'item',
     card: low(sale.Card) === 'yes', guests: low(sale.Guests) === 'yes',
-    questions: str(sale.Questions).split(';').map(str).filter(Boolean),
-    maxPerOrder: locker ? 1 : Math.min(MAX_PER_ORDER, num(sale['Max Per Order']) || MAX_PER_ORDER),
+    starts: iso(sale['Event Starts']), ends: iso(sale['Event Ends']), venue: str(sale.Venue), image: str(sale.Image),
+    questions: questionsOf(sale),
+    maxPerOrder: locker || isRsvp(sale) ? 1 : Math.min(MAX_PER_ORDER, num(sale['Max Per Order']) || MAX_PER_ORDER),
     left: saleLeft, items,
     capacity: limit(sale.Capacity) === Infinity ? null : limit(sale.Capacity), ...soldCounts(db, slug, now),
   };
 }
 
+const isVisible = (sale) => ['announced', 'open', 'paused'].includes(low(sale.Status));
+
 // Draft and unknown sales look the same.
 function saleView(db, slug, now) {
   const sale = findSale(db, slug);
-  if (!sale || !['open', 'paused'].includes(low(sale.Status))) return notFound();
+  if (!sale || !isVisible(sale)) return notFound();
   return { ok: true, sale: describeSale(db, sale, now) };
+}
+
+// Every event, party and item the site shows. Lockers have their own page.
+function listView(db, now) {
+  return { ok: true, sales: db.Sales.filter((s) => str(s.Slug) && isVisible(s) && !isLocker(s)).map((s) => describeSale(db, s, now)) };
 }
 
 // Money
@@ -333,9 +362,10 @@ function placeOrder(db, request, now, random) {
   const sale = findSale(db, request.slug);
   const info = view.sale;
   if (info.state === 'sold_out') return refuse('sold_out', 'Sorry, this is sold out.');
-  if (info.state !== 'open') return refuse('not_open', 'This sale is not open.');
+  if (info.state !== 'open') return refuse('not_open', isRsvp(sale) ? 'RSVPs for this event are not open.' : 'This sale is not open.');
   if (request.buyerType === 'guest' && !info.guests) return invalid('This sale is not open to guests.');
   if (info.kind === 'locker' && !isUofT(request.email)) return invalid('Lockers are for people at U of T. Please use your U of T email.');
+  if (isRsvp(sale) && ![request.email, request.lines[0].email].every(isUofT)) return invalid('Please use your U of T email.');
   if (request.lines.length > info.maxPerOrder) return refuse('limit', `One order can hold at most ${info.maxPerOrder}.`);
   const waiting = db.Orders.filter((o) => low(o.Status) === 'waiting' && low(o.Email) === low(request.email));
   if (waiting.length >= MAX_WAITING) return refuse('too_many', 'You already have unpaid orders. Please pay for them first.');
@@ -351,8 +381,15 @@ function placeOrder(db, request, now, random) {
       // A locker order is given its locker here. With none left, hasRoom below refuses it.
       Item: info.kind === 'locker' ? str(freeLockers(db.Lockers, heldLines(db, info.slug), item.Option)[0]) : str(item.Name),
       Option: str(item.Option), Price: num(item.Price), Person: wanted.person,
-      Email: wanted.email, Answers: answers.map(({ label, answer }) => `${label}: ${answer}`).join('; '),
+      Email: wanted.email,
+      // The RSVPs tab finds each answer by the ; between them
+      Answers: answers.map(({ label, answer }) => `${label}: ${answer.replace(/;/g, ',')}`).join('; '),
     });
+  }
+  if (isRsvp(sale)) {
+    const [me] = lines;
+    const same = (other) => low(other.Email) === low(me.Email) || ['UTORid', 'Student number'].some((label) => answerTo(other, label) === answerTo(me, label));
+    if (heldLines(db, info.slug).some(same)) return refuse('already', 'You are already on the list for this event. Look for our email, or write to us to change it.');
   }
   if (!hasRoom(db, sale, lines)) return refuse('sold_out', 'Sorry, there are not enough left.');
 
@@ -574,7 +611,7 @@ const pendingPayments = (db) => db.Payments.filter((p) => ticked(p.Ready) && !st
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    readRequest, saleView, placeOrder, totals, newCode, readMessage, nameMatches, matchPayment, fillBlanks,
+    readRequest, saleView, listView, placeOrder, totals, newCode, readMessage, nameMatches, matchPayment, fillBlanks,
     apply, sameRow, orderView, ticketView, checkIn, doorRefusal, isStale, runBatch, pendingPayments,
   };
 }

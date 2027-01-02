@@ -3,8 +3,8 @@
 
 const HEADINGS = {
   Types: 'Name',
-  Sales: 'Slug, Name, Type, Kind, Status, Opens, Closes, Capacity, Hours To Pay, Max Per Order, E-transfer Discount, Discount Per, Card, Guests, Questions, Details, Event Starts, Event Ends, Venue',
-  Items: 'Sale, Name, Option, Price, Limit, Show',
+  Sales: 'Slug, Name, Type, Kind, Status, Opens, Closes, Capacity, Hours To Pay, Max Per Order, E-transfer Discount, Discount Per, Card, Guests, Questions, Details, Event Starts, Event Ends, Venue, Image',
+  Items: 'Sale, Name, Option, Price, Limit, Show, Details',
   Orders: 'Token, Code, Type, Sale, Kind, Buyer Type, Name, Email, Phone, Host Name, Host Email, Discount Code, Total, Card Total, Status, Created, Deadline, Paid At, Paid Reference, Collected At, Card Session, Emails Sent, Note',
   Lines: 'Token, Order, Item, Option, Price, Person, Email, Answers, Admitted, Used At, Emailed At, Sale, Status',
   Payments: 'Ready, Reference, Method, Amount, Sender, Message, Received, Approved Order, Result, Order Code, Note, Sale',
@@ -14,8 +14,8 @@ const HEADINGS = {
 // Plain text, so codes, phone numbers and references keep their zeros and nothing runs as a formula.
 const TEXT_COLUMNS = {
   Types: ['Name'],
-  Sales: ['Slug', 'Name', 'Questions', 'Details', 'Venue'],
-  Items: ['Sale', 'Name', 'Option'],
+  Sales: ['Slug', 'Name', 'Questions', 'Details', 'Venue', 'Image'],
+  Items: ['Sale', 'Name', 'Option', 'Details'],
   Orders: ['Token', 'Code', 'Sale', 'Name', 'Email', 'Phone', 'Host Name', 'Host Email', 'Discount Code', 'Paid Reference', 'Card Session', 'Note'],
   Lines: ['Token', 'Order', 'Item', 'Option', 'Person', 'Email', 'Answers'],
   Payments: ['Reference', 'Sender', 'Message', 'Approved Order', 'Order Code', 'Note'],
@@ -31,11 +31,11 @@ const DATE_COLUMNS = {
 };
 const DROPDOWNS = {
   Sales: {
-    Kind: ['ticket', 'merch', 'locker'], Status: ['draft', 'open', 'paused'], 'Discount Per': ['item', 'order'],
+    Kind: ['ticket', 'merch', 'locker', 'rsvp'], Status: ['draft', 'announced', 'open', 'paused'], 'Discount Per': ['item', 'order'],
     Card: ['yes'], Guests: ['yes'],
   },
   Items: { Show: ['yes', 'no'] },
-  Orders: { Kind: ['ticket', 'merch', 'locker'], 'Buyer Type': ['student', 'staff', 'guest'], Status: ['waiting', 'paid', 'void', 'refunded'] },
+  Orders: { Kind: ['ticket', 'merch', 'locker', 'rsvp'], 'Buyer Type': ['student', 'staff', 'guest'], Status: ['waiting', 'paid', 'void', 'refunded'] },
   Payments: { Method: ['e-transfer', 'cash', 'sponsor', 'card'] },
 };
 const CHECKBOXES = { Lines: 'Admitted', Payments: 'Ready' };
@@ -60,6 +60,7 @@ function setup() {
   lookupFormulas(sheet('Payments'), 'Order Code', ['Sale'], letter);
   lockerNames(sheet('Lockers'), letter);
   summaryTab(book, letter);
+  rsvpTab(book, letter);
   protectLookups(sheet('Lines'), ['Sale', 'Status']);
   protectLookups(sheet('Payments'), ['Sale']);
   protectLookups(sheet('Lockers'), ['Rented By']);
@@ -161,6 +162,24 @@ function summaryTab(book, letter) {
   Object.entries(columns).forEach(([heading, formula], i) => {
     page.getRange(1, sales.length + 1 + i).setFormula(`={"${heading}";MAP($A$2:$A,LAMBDA(s,IF(s="","",${formula})))}`);
   });
+  page.getRange('1:1').setFontWeight('bold');
+  page.setFrozenRows(1);
+}
+
+// Everyone who is coming to each event, one row each. Formulas only: a cancelled RSVP leaves it by itself.
+function rsvpTab(book, letter) {
+  const page = book.getSheetByName('RSVPs') || book.insertSheet('RSVPs');
+  const lines = (heading) => `Lines!${letter('Lines', heading)}$2:${letter('Lines', heading)}`;
+  const answer = (label) => `IFERROR(REGEXEXTRACT(${lines('Answers')},"${label}: ([^;]*)"),"")`;
+  const columns = {
+    Event: lines('Sale'), 'First name': answer('First name'), 'Last name': answer('Last name'), UTORid: answer('UTORid'), Email: lines('Email'),
+    'Student number': answer('Student number'),
+    'Other answers': `REGEXREPLACE(${lines('Answers')},"^First name: .*?Student number: [^;]*(; )?","")`,
+    'Checked in': `IF(${lines('Admitted')},"yes","")`, Order: lines('Order'),
+  };
+  const headings = Object.keys(columns);
+  const rows = `FILTER({${Object.values(columns).join(',')}},${lines('Item')}="RSVP",${lines('Status')}="paid")`;
+  page.getRange('A1').setFormula(`=ARRAYFORMULA({${headings.map((h) => `"${h}"`).join(',')};IFERROR(${rows},{${headings.map(() => '""').join(',')}})})`);
   page.getRange('1:1').setFontWeight('bold');
   page.setFrozenRows(1);
 }

@@ -1,6 +1,6 @@
 // The parties with their own page. Their details and prices are the tabs of the same name.
 export const DANCE = {
-  tab: 'Dinner Dance', type: 'dinner dance', name: 'ECE Dinner Dance', short: 'Dinner Dance', path: '/dinnerdance', month: 'February',
+  tab: 'Dinner Dance', type: 'dinner dance', name: 'ECE Dinner Dance', short: 'Dinner Dance', path: '/dinnerdance', sale: 'dinner-dance', month: 'February',
   about: "The ECE Club's yearly dinner dance at the University of Toronto: date, venue, tickets and photos from past years.",
   tickets: 'Limited tickets available', ticketNote: 'Each ticket is for one person, in their own name. Guests are welcome and need a ticket too.',
   expect: [
@@ -12,7 +12,7 @@ export const DANCE = {
 };
 
 export const IRON_RING = {
-  tab: 'Iron Ring', type: 'iron ring', name: 'ECE Iron Ring After Party', short: 'Iron Ring', path: '/ironring', month: 'March',
+  tab: 'Iron Ring', type: 'iron ring', name: 'ECE Iron Ring After Party', short: 'Iron Ring', path: '/ironring', sale: 'iron-ring', month: 'March',
   about: "The ECE Club's party for graduating students after the Iron Ring ceremony: date, place, tickets and photos from past years.",
   tickets: 'Tickets', ticketNote: 'Each ticket is for one person, in their own name.',
   expect: [

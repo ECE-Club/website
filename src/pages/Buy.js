@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Choose from '../components/checkout/Choose';
 import Details from '../components/checkout/Details';
 import Confirm from '../components/checkout/Confirm';
@@ -224,6 +224,8 @@ function Sale({ slug }) {
 
   if (!answer?.ok) return <Waiting title={TITLE} answer={answer} onRetry={load} />;
   const { sale } = answer;
+  // An RSVP has its own form
+  if (sale.kind === 'rsvp') return <Navigate to={`/rsvp/${sale.slug}`} replace />;
   return (
     <Screen title={sale.name} aside={sale.name}>
       {offer && (

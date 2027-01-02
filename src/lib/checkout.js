@@ -48,6 +48,7 @@ export const salePage = (sale) => {
 
 // Questions whose answer has a set form: [label, form, what to say when it is wrong, hint]
 const FORMS = [
+  [/^(first|last) name$/i, /\p{L}/u, 'Enter your name', 'As on your TCard.'],
   [/^student number/i, /^\d{8,10}$/, 'Enter the student number on your TCard, digits only', 'The digits on your TCard.'],
   [/^utorid/i, /^[a-z][a-z0-9]{2,9}$/i, 'Enter your UTORid: letters and numbers, with no spaces or @', 'The name you sign in to ACORN and Quercus with. Never give us your password.'],
 ];
@@ -68,7 +69,7 @@ export function emailRule(sale, answers) {
 // Only merch asks who is buying. Each ticket holder says it for themselves.
 export const buyerTypeOf = (sale, form) => (sale.kind === 'merch' ? form.buyerType : '');
 
-function answerError({ choices, isAge, form }, answer, item) {
+export function answerError({ choices, isAge, form }, answer, item) {
   if (form) return form[1].test(answer) ? '' : form[2];
   if (!answer) return choices.length ? 'Choose one' : isAge ? 'Enter an age' : 'Answer this, or write None';
   if (isAge && !/^\d{1,2}$/.test(answer)) return 'Enter the age as a number';
@@ -102,7 +103,7 @@ const EMAIL = /^[^\s@<>(),;:"\\]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
 const PHONE = /^\+?[\d ().-]{7,20}$/;
 const UOFT = /[@.]utoronto\.ca$/i;
 
-function emailError(value, uoft) {
+export function emailError(value, uoft) {
   if (!value.trim()) return 'Enter an email address';
   // "@mail.utoronto" looks like a whole address, but the .ca is missing
   if (!EMAIL.test(value.trim()) || /utoronto$/i.test(value.trim())) {

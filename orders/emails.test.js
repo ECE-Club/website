@@ -152,3 +152,15 @@ test('emailText: each kind of order says what was bought, in its own words', () 
   assert.match(mail('paid', 'locker', 'paid', locker), /Locker: Locker 16, ECE Common Room \(BA1120\)\nFor: Winter 2027/);
   assert.match(mail('refunded', 'locker', 'refunded', locker), /your locker is no longer yours\. Please empty it/);
 });
+
+test('an RSVP gets one email with its QR code, and a cancelled one never mentions money', () => {
+  const data = db({ Status: 'paid', Kind: 'rsvp', Total: 0 }, { Sales: [{ Slug: 'd', Name: 'PEY Talk', 'Event Starts': '2027-01-20T23:00:00Z' }] });
+  assert.deepEqual(owed(data), ['ticket']);
+  const mail = m.emailText(m.emailsOwed(data, NOW)[0], 'https://site.test', 'pay@club.test');
+  assert.equal(mail.subject, 'You are on the list: PEY Talk');
+  assert.match(mail.body, /ticket#tok-l/);
+  assert.match(mail.ics, /RSVP of John Doe/);
+  const cancelled = m.emailText(m.emailsOwed(db({ Status: 'void', Kind: 'rsvp' }), NOW)[0], 'https://site.test', 'pay@club.test');
+  assert.doesNotMatch(`${mail.body}${cancelled.body.replace(/Total: .*/, '')}`, /pay(ment)?\b(?!@)|money/i);
+  assert.doesNotMatch(cancelled.body, /Total/);
+});

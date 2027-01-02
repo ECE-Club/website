@@ -131,14 +131,14 @@ function saleLine(db, sale, now) {
   const count = (orders) => orders.reduce((sum, o) => sum + db.Lines.filter((l) => bare(l.Order) === bare(o.Code)).length, 0);
   const [all, held] = [count(paid), linesWith(db, sale, ['waiting']).length];
   const fresh = count(paid.filter((o) => now.getTime() - when(o['Paid At']) < 24 * 3600 * 1000));
-  const facts = [`${all} paid (${fresh} in the last day)`, `${held} held and not paid`];
+  const facts = kind === 'rsvp' ? [`${all} coming (${fresh} in the last day)`] : [`${all} paid (${fresh} in the last day)`, `${held} held and not paid`];
   if (kind === 'merch') facts.push(`${paid.filter((o) => !o['Collected At']).length} to collect`);
   if (kind === 'locker') {
     Object.values(lockerPeriods(now)).filter((option) => !option.includes(' and ')).forEach((semester) => {
       facts.push(`${freeLockers(db.Lockers, linesWith(db, sale, ['waiting', 'paid']), semester).length} free for ${semester}`);
     });
   } else if (String(sale.Capacity || '').trim()) facts.push(`${Math.max(0, (Number(sale.Capacity) || 0) - all - held)} left`);
-  return `${sale.Name} (${{ merch: 'merch', locker: 'lockers' }[kind] || 'tickets'}, ${bare(sale.Status)}): ${facts.join(', ')}`;
+  return `${sale.Name} (${{ merch: 'merch', locker: 'lockers', rsvp: 'RSVP' }[kind] || 'tickets'}, ${bare(sale.Status)}): ${facts.join(', ')}`;
 }
 
 // What an exec needs to know each morning. Rows with a Note have been dealt with.
