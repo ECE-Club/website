@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom';
 import { act, render, screen } from '@testing-library/react';
 import useSales from './useSales';
+import useAnswer from '../components/checkout/useAnswer';
 import { callOrders } from '../lib/orders';
 
 jest.mock('../lib/orders', () => ({ callOrders: jest.fn() }));
@@ -19,6 +20,22 @@ test('a failure is asked again, then one answer serves everything on the page', 
   render(<><Show /><Show /></>);
   expect(await screen.findAllByText('ready 2')).toHaveLength(2);
   expect(callOrders).toHaveBeenCalledTimes(2);
+});
+
+test('a sale page opens at once with what the site already knows, then shows the newest numbers', async () => {
+  jest.useFakeTimers().setSystemTime(new Date('2099-01-05T12:00:00-05:00'));
+  callOrders.mockResolvedValue({ ok: true, sales: [{ slug: 'dance', left: 9 }] });
+  const { unmount } = render(<Show />);
+  await act(async () => {});
+  unmount();
+  const Page = () => { const { answer } = useAnswer('sale', 'slug', 'dance'); return <p>{answer ? `${answer.sale.left} left` : 'loading'}</p>; };
+  let reply;
+  callOrders.mockReturnValue(new Promise((done) => { reply = done; }));
+  render(<Page />);
+  expect(screen.getByText('9 left')).toBeInTheDocument();
+  await act(async () => reply({ ok: true, sale: { slug: 'dance', left: 4 } }));
+  expect(screen.getByText('4 left')).toBeInTheDocument();
+  jest.useRealTimers();
 });
 
 test('a sale opens by itself at its time for people already on the page', async () => {

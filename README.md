@@ -308,7 +308,7 @@ sequenceDiagram
 | Action | Needs | Gives |
 |---|---|---|
 | `list` | Nothing | Everything on the site except lockers. Kept for 1 minute |
-| `sale` | Its Slug | One sale. Kept for 15 seconds |
+| `sale` | Its Slug | One sale. Kept for 30 seconds |
 | `order` | The security check | Places an order or an RSVP |
 | `view`, `card` | The order's link | The order, or a card payment page |
 | `ticket` | The ticket's link | The ticket |

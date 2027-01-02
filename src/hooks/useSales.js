@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { callOrders } from '../lib/orders';
+import { keepAnswer } from '../components/checkout/useAnswer';
 
 const KEEP_MS = 60 * 1000;
 const NONE = [];
@@ -42,6 +43,8 @@ export default function useSales() {
     ask();
     return () => { current = false; clearTimeout(timer); };
   }, []);
+  // A sale's own page opens at once with this, while it asks for the newest numbers.
+  useEffect(() => { answer.sales.forEach((sale) => keepAnswer('sale', sale.slug, { ok: true, sale })); }, [answer]);
   // Buttons turn on for people who are already waiting on the page. The order script still decides who can buy.
   useEffect(() => {
     const now = Date.now();
