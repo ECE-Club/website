@@ -16,6 +16,7 @@ import Countdown from '../components/Countdown';
 import ExternalLink from '../components/ExternalLink';
 import { HEADER_HEIGHT } from '../components/Navbar';
 import Photos from '../components/Photos';
+import SongRequest from '../components/SongRequest';
 import { AMBER, CYAN, INK, LINE, MUTED, NAVY, TEXT, body, display, itemTitle, paragraph, primaryBtn, sectionTitle } from '../theme';
 import useContent from '../hooks/useContent';
 import useEvents from '../hooks/useEvents';
@@ -269,6 +270,7 @@ export default function PartyPage({ party }) {
                 </Box>
               ))}
             </Box>
+            {coming && party.songs && <SongRequest />}
           </section>
         </Box>
 

@@ -29,6 +29,7 @@ function handle(text) {
   if (request.action === 'card') return startCard(request.token);
   if (request.action === 'ticket') return ticketView(readTabs(PAGE_TABS), request.token);
   if (request.action === 'order') return order(request);
+  if (request.action === 'song') return song(request);
   return doorRefusal(request.door, setting('DOOR_CODE')) || checkin(request);
 }
 
@@ -87,6 +88,17 @@ function order(request) {
   const answer = queue(request.token, request);
   // One captcha answer is for one decision. Kept only for a retry of an order that may not have been saved.
   if (!answer.ok && !['busy', 'error'].includes(answer.reason)) CacheService.getScriptCache().remove(`c:${request.token}`);
+  return answer;
+}
+
+// A song request for the party's playlist. It takes no turn in the queue, so orders never wait for songs.
+function song(request) {
+  const before = saved(request.token);
+  if (before) return before;
+  if (!isHuman(request.token, request.captcha)) return failure('captcha', 'Please complete the security check again.');
+  addSong({ Requested: new Date(), Song: request.song, Artist: request.artist });
+  const answer = { ok: true };
+  CacheService.getScriptCache().put(`r:${request.token}`, JSON.stringify(answer), CACHE_SECONDS);
   return answer;
 }
 

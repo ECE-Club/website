@@ -1,6 +1,6 @@
 // The parties with their own page. Their details and prices are the tabs of the same name.
 export const DANCE = {
-  tab: 'Dinner Dance', type: 'dinner dance', name: 'ECE Dinner Dance', short: 'Dinner Dance', path: '/dinnerdance', sale: 'dinner-dance', month: 'February',
+  tab: 'Dinner Dance', type: 'dinner dance', name: 'ECE Dinner Dance', short: 'Dinner Dance', path: '/dinnerdance', sale: 'dinner-dance', month: 'February', songs: true,
   about: "The ECE Club's yearly dinner dance at the University of Toronto: date, venue, tickets and photos from past years.",
   tickets: 'Limited tickets available', ticketNote: 'Each ticket is for one person, in their own name. Guests are welcome and need a ticket too.',
   expect: [

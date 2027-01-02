@@ -21,9 +21,12 @@ function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500, card 
   const sent = [];
   const cached = {};
   const kept = {};
+  const raw = [];
   const plain = (v) => (typeof v === 'string' ? v.replace(/^'/, '') : v);
   const sheet = (name) => ({
     getMaxRows: () => 1000,
+    getLastColumn: () => tabs[name][0].length,
+    appendRow: (cells) => { log.push(`add ${name}`); raw.push(cells); tabs[name].push(cells.map(plain)); },
     getDataRange: () => ({ getValues: () => {
       log.push(`read ${name}`);
       const values = tabs[name].map((row) => row.slice());
@@ -98,7 +101,7 @@ function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500, card 
   const rows = (tab) => tabs[tab].slice(1).map((r) => Object.fromEntries(tabs[tab][0].map((h, i) => [h, r[i]])));
   add('Sales', { Slug: 'dance', Name: 'Dance', Type: 'Dance', Kind: 'ticket', Status: 'open', Card: card });
   add('Items', { Sale: 'dance', Name: 'Ticket', Price: 130 });
-  return { tabs, asked, stripe, log, cached, kept, add, rows, sent, properties, post: (body) => run('doPost', { postData: { contents: JSON.stringify(body) } }), minute: () => run('everyMinute'), daily: () => run('daily') };
+  return { tabs, raw, asked, stripe, log, cached, kept, add, rows, sent, properties, post: (body) => run('doPost', { postData: { contents: JSON.stringify(body) } }), minute: () => run('everyMinute'), daily: () => run('daily') };
 }
 const count = (log, start) => log.filter((l) => l.startsWith(start)).length;
 
@@ -111,6 +114,32 @@ test('an order opens the book once and reads each tab once', () => {
   assert.deepEqual(g.log.filter((l) => l.startsWith('write')), ['write Lines', 'write Orders']);
   assert.equal(g.rows('Orders')[0].Code, answer.order.code);
   assert.equal(g.rows('Lines')[0].Order, answer.order.code);
+});
+
+const SONG = { action: 'song', token: TOKEN, song: '1999', artist: 'Prince', captcha: 'x' };
+
+test('a song is added once however often it is sent, without a lock or reading any order', () => {
+  const g = google();
+  assert.deepEqual(g.post(SONG), { ok: true });
+  assert.deepEqual(g.log, ['open', 'add Songs']);
+  assert.deepEqual(g.post(SONG), { ok: true });
+  const songs = g.rows('Songs');
+  assert.equal(songs.length, 1);
+  assert.ok(songs[0].Requested instanceof Date || !isNaN(Date.parse(songs[0].Requested)));
+  assert.deepEqual([songs[0].Song, songs[0].Artist, songs[0].Playlist], ['1999', 'Prince', '']);
+});
+
+test('a song cannot run as a formula', () => {
+  const g = google();
+  g.post({ ...SONG, song: '=1+1' });
+  assert.equal(g.raw[0][1], "'=1+1");
+});
+
+test('a song without a passed security check is not saved', () => {
+  const g = google({ turnstile: { success: false } });
+  assert.equal(g.post(SONG).reason, 'captcha');
+  assert.equal(google().post({ ...SONG, captcha: '' }).reason, 'captcha');
+  assert.equal(g.rows('Songs').length, 0);
 });
 
 test('a retry after a lost reply never doubles the order, even once the saved answer is gone', () => {
