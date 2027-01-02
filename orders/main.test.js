@@ -12,7 +12,7 @@ const ORDER = {
 };
 
 // `onRead(tab)` runs after each whole-tab read, to act as a person typing at that moment.
-function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500, card = '', turnstile = { success: true }, onWrite = () => {} } = {}) {
+function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500, card = '', turnstile = { success: true }, onWrite = () => {}, onLock = () => {}, folder = null } = {}) {
   const stripe = {};
   const asked = {};
   const log = [];
@@ -20,6 +20,7 @@ function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500, card 
   const properties = { SHEET_ID: 'x', DOOR_CODE: 'door', CAPTCHA_SECRET: 'x', ...props };
   const sent = [];
   const cached = {};
+  const kept = {};
   const plain = (v) => (typeof v === 'string' ? v.replace(/^'/, '') : v);
   const sheet = (name) => ({
     getMaxRows: () => 1000,
@@ -49,11 +50,11 @@ function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500, card 
       deleteProperty: (k) => { delete properties[k]; }, getProperties: () => ({ ...properties }),
     }) },
     CacheService: { getScriptCache: () => ({
-      get: (k) => cached[k] ?? null, put: (k, v) => { cached[k] = v; }, remove: (k) => { delete cached[k]; },
+      get: (k) => cached[k] ?? null, put: (k, v, seconds) => { cached[k] = v; kept[k] = seconds; }, remove: (k) => { delete cached[k]; },
       getAll: (keys) => Object.fromEntries(keys.filter((k) => k in cached).map((k) => [k, cached[k]])),
       putAll: (all) => Object.assign(cached, all),
     }) },
-    LockService: { getScriptLock: () => ({ tryLock: (ms) => { log.push(`lock ${ms}`); return true; }, waitLock: () => {}, releaseLock: () => {} }) },
+    LockService: { getScriptLock: () => ({ tryLock: (ms) => { log.push(`lock ${ms}`); return true; }, waitLock: onLock, releaseLock: () => {} }) },
     MailApp: { getRemainingDailyQuota: () => quota - sent.length, sendEmail: (m) => { sent.push(m); } },
     Gmail: { Users: { Messages: {
       list: () => ({ messages: inbox.map((m) => ({ id: m.id })) }),
@@ -64,7 +65,7 @@ function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500, card 
       },
     } } },
     UrlFetchApp: { fetch: (url, options) => {
-      if (url.includes('turnstile')) asked.options = options;
+      if (url.includes('turnstile')) { asked.options = options; asked.captchas = (asked.captchas || 0) + 1; }
       let body = turnstile;
       const path = url.split('api.stripe.com/v1/checkout/sessions')[1];
       if (path === '') {
@@ -73,13 +74,23 @@ function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500, card 
       } else if (path) body = stripe[path.split('/')[1]];
       return { getContentText: () => JSON.stringify(body), getResponseCode: () => 200 };
     } },
-    Utilities: { getUuid: () => crypto.randomUUID(), newBlob: (bytes, type, name) => ({ name, getDataAsString: () => Buffer.from(bytes).toString() }) },
+    DriveApp: { getFileById: () => {
+      if (!folder) throw new Error('Drive is down');
+      return {
+        getName: () => 'Orders', makeCopy: (name) => { folder.push({ name, trashed: false }); },
+        getParents: () => ({ next: () => ({ getFoldersByName: () => ({ hasNext: () => true, next: () => ({ getFiles: () => {
+          const left = folder.map((f) => ({ getName: () => f.name, getDateCreated: () => Date.parse(f.name.slice(7, 17)) || 0, setTrashed: () => { f.trashed = true; } }));
+          return { hasNext: () => left.length > 0, next: () => left.shift() };
+        } }) }) }) }),
+      };
+    } },
+    Utilities: { formatDate: (date) => date.toISOString().slice(0, 16).replace('T', ' '), getUuid: () => crypto.randomUUID(), newBlob: (bytes, type, name) => ({ name, getDataAsString: () => Buffer.from(bytes).toString() }) },
     ContentService: { MimeType: {}, createTextOutput: (text) => ({ setMimeType: () => JSON.parse(text) }) },
   };
   // Each run starts with fresh globals, as on Google.
   const run = (name, ...args) => {
     log.length = 0;
-    return new Function(...Object.keys(services), `${CODE}\nreturn { doPost, everyMinute, HEADINGS };`)(...Object.values(services))[name](...args);
+    return new Function(...Object.keys(services), `${CODE}\nreturn { doPost, everyMinute, daily, HEADINGS };`)(...Object.values(services))[name](...args);
   };
   const { HEADINGS } = new Function(`${CODE}\nreturn { HEADINGS };`)();
   Object.entries(HEADINGS).forEach(([tab, headings]) => { tabs[tab] = [headings.split(', ')]; });
@@ -87,7 +98,7 @@ function google({ onRead = () => {}, props = {}, inbox = [], quota = 1500, card 
   const rows = (tab) => tabs[tab].slice(1).map((r) => Object.fromEntries(tabs[tab][0].map((h, i) => [h, r[i]])));
   add('Sales', { Slug: 'dance', Name: 'Dance', Type: 'Dance', Kind: 'ticket', Status: 'open', Card: card });
   add('Items', { Sale: 'dance', Name: 'Ticket', Price: 130 });
-  return { tabs, asked, stripe, log, cached, add, rows, sent, properties, post: (body) => run('doPost', { postData: { contents: JSON.stringify(body) } }), minute: () => run('everyMinute') };
+  return { tabs, asked, stripe, log, cached, kept, add, rows, sent, properties, post: (body) => run('doPost', { postData: { contents: JSON.stringify(body) } }), minute: () => run('everyMinute'), daily: () => run('daily') };
 }
 const count = (log, start) => log.filter((l) => l.startsWith(start)).length;
 
@@ -202,7 +213,7 @@ test('an overdue order is voided once the inbox has been read', () => {
 
 test('each email goes once, and new-order emails keep back a reserve', () => {
   const inbox = [];
-  const g = google({ inbox, props: { READ_UP_TO: '1', EMAILS: 'on' } });
+  const g = google({ inbox, props: { READ_UP_TO: String(Date.now()), EMAILS: 'on' } });
   const { order } = g.post(ORDER);
   g.minute();
   assert.deepEqual(g.sent.map((m) => m.to), ['john@example.com']);
@@ -368,4 +379,99 @@ test('a part payment of an order cancelled by hand is flagged for refund', () =>
   g.add('Payments', { Reference: 'R1', Result: 'partial', 'Order Code': 'M-001', Amount: 10 });
   g.minute();
   assert.equal(g.rows('Payments')[0].Result, 'flagged: void, refund due');
+});
+
+test('one captcha answer is good for one decision, and for retries of an order that was not decided', (t) => {
+  t.mock.method(console, 'error', () => {});
+  const g = google();
+  const guess = { ...ORDER, discountCode: 'GUESS' };
+  assert.equal(g.post(guess).reason, 'discount');
+  assert.equal(g.post(guess).reason, 'discount');
+  assert.equal(g.asked.captchas, 2);
+
+  let fails = 3;
+  const down = google({ onRead: () => { if (fails-- > 0) throw new Error('Google failed'); } });
+  assert.equal(down.post(ORDER).reason, 'error');
+  assert.equal(down.post(ORDER).ok, true);
+  assert.equal(down.asked.captchas, 1);
+});
+
+test('the sale page is kept for 15 seconds, and never past the moment it opens', () => {
+  const g = google();
+  const first = g.post({ action: 'sale', slug: 'dance' });
+  assert.equal(g.kept['sale:dance'], 15);
+  assert.deepEqual(g.post({ action: 'sale', slug: 'dance' }), first);
+  assert.equal(count(g.log, 'read'), 0);
+
+  const soon = google();
+  soon.tabs.Sales[1][soon.tabs.Sales[0].indexOf('Opens')] = new Date(Date.now() + 5000);
+  assert.equal(soon.post({ action: 'sale', slug: 'dance' }).sale.state, 'early');
+  assert.ok(soon.kept['sale:dance'] <= 5);
+
+  const draft = google();
+  assert.equal(draft.post({ action: 'sale', slug: 'nothing' }).reason, 'not_found');
+  assert.deepEqual(Object.keys(draft.cached), []);
+});
+
+test('an email that was sent but not noted is noted later, not sent again', (t) => {
+  t.mock.method(console, 'error', () => {});
+  let broken = true;
+  const g = google({ props: { EMAILS: 'on' }, onLock: () => { if (broken) throw new Error('Lock timeout'); } });
+  g.post(ORDER);
+  g.minute();
+  g.minute();
+  assert.equal(g.sent.length, 1);
+  broken = false;
+  g.minute();
+  assert.equal(g.sent.length, 1);
+  assert.equal(g.rows('Orders')[0]['Emails Sent'], 'placed');
+  g.tabs.Orders[1][g.tabs.Orders[0].indexOf('Emails Sent')] = '';
+  g.minute();
+  assert.equal(g.sent.length, 2);
+});
+
+test('cancelled orders cannot use up the emails kept for tickets', () => {
+  const g = google({ props: { EMAILS: 'on' }, quota: 400 });
+  g.add('Orders', { Code: 'M-001', Name: 'A B', Sale: 'dance', Status: 'void', Email: 'void@example.com' });
+  g.add('Orders', { Code: 'M-002', Name: 'C D', Sale: 'dance', Kind: 'ticket', Status: 'paid', Email: 'paid@example.com' });
+  g.minute();
+  assert.deepEqual(g.sent.map((m) => m.to), ['paid@example.com']);
+});
+
+test('a flood of mail is read over several runs, and the mark moves only at the end', () => {
+  const mark = String(Date.now() - 1000);
+  const inbox = Array.from({ length: 450 }, (_, i) => notice('NOCODE', 5, `REF${i}`));
+  const g = google({ inbox, props: { READ_UP_TO: mark } });
+  const after = [200, 400, 450].map((rows) => {
+    g.minute();
+    assert.equal(g.rows('Payments').length, rows);
+    return g.properties.READ_UP_TO === mark;
+  });
+  assert.deepEqual(after, [true, true, false]);
+});
+
+test('the club is told once when payments stop being read', () => {
+  const g = google({ props: { READ_UP_TO: String(Date.now() - 3600 * 1000) }, inbox: { map: () => { throw new Error('Gmail is down'); } } });
+  const error = console.error;
+  console.error = () => {};
+  try { g.minute(); g.minute(); } finally { console.error = error; }
+  assert.deepEqual(g.sent.map((m) => m.subject), ['Payments are not being read']);
+});
+
+test('the morning email says when the backup failed or emails are stuck', (t) => {
+  t.mock.method(console, 'error', () => {});
+  const g = google();
+  g.add('Orders', { Code: 'M-001', Name: 'A B', Sale: 'dance', Status: 'paid', Email: 'a@example.com', Created: new Date(Date.now() - 2 * 3600 * 1000) });
+  g.daily();
+  assert.match(g.sent[0].body, /backup of the Sheet failed: Drive is down/);
+  assert.match(g.sent[0].body, /Emails not sent yet: 1\. The first is for order M-001/);
+});
+
+test('a backup keeps the newest 14 copies and leaves other files alone', () => {
+  const folder = [{ name: 'Before the audit', trashed: false }];
+  for (let day = 10; day < 24; day += 1) folder.push({ name: `Orders 2026-12-${day} 07:00`, trashed: false });
+  const g = google({ folder });
+  g.daily();
+  assert.deepEqual(folder.filter((f) => f.trashed).map((f) => f.name), ['Orders 2026-12-10 07:00']);
+  assert.doesNotMatch(g.sent[0].body, /backup of the Sheet failed/);
 });

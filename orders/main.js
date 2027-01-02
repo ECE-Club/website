@@ -34,8 +34,17 @@ function handle(text) {
 
 // No card price is shown before Stripe is set up.
 function sale(slug) {
-  const answer = saleView(readTabs(SALE_TABS), slug, new Date());
-  if (answer.ok && !setting('STRIPE_KEY')) answer.sale.card = false;
+  const cache = CacheService.getScriptCache();
+  const before = cache.get(`sale:${slug}`);
+  if (before) return JSON.parse(before);
+  const now = Date.now();
+  const answer = saleView(readTabs(SALE_TABS), slug, new Date(now));
+  if (!answer.ok) return answer;
+  if (!setting('STRIPE_KEY')) answer.sale.card = false;
+  // Kept 15 seconds, and never past the moment the sale opens. The order itself always reads the Sheet.
+  const wait = Date.parse(answer.sale.opens) - now;
+  const keep = wait > 0 ? Math.min(15, Math.floor(wait / 1000)) : 15;
+  if (keep > 0) cache.put(`sale:${slug}`, JSON.stringify(answer), keep);
   return answer;
 }
 
@@ -75,7 +84,10 @@ function order(request) {
   if (before) return before;
   if (!isHuman(request.token, request.captcha)) return failure('captcha', 'Please complete the security check again.');
   delete request.captcha;
-  return queue(request.token, request);
+  const answer = queue(request.token, request);
+  // One captcha answer is for one decision. Kept only for a retry of an order that may not have been saved.
+  if (!answer.ok && !['busy', 'error'].includes(answer.reason)) CacheService.getScriptCache().remove(`c:${request.token}`);
+  return answer;
 }
 
 // A captcha answer works once, so a passed one is remembered for this order's retries.
@@ -145,9 +157,25 @@ function saveWaiting() {
   cache.putAll(Object.fromEntries(Object.keys(answers).map((id) => [`r:${id}`, JSON.stringify(answers[id])])), CACHE_SECONDS);
 }
 
+// The mark moves at the end of every good run. If it stands still, payments are not being matched.
+function tellIfStuck(now, readTo) {
+  const cache = CacheService.getScriptCache();
+  if (!readTo || now.getTime() - readTo < 30 * 60 * 1000 || cache.get('told')) return;
+  cache.put('told', '1', 21600);
+  try {
+    MailApp.sendEmail({
+      to: CLUB_EMAIL, subject: 'Payments are not being read', name: 'ECE Club',
+      body: 'The order script has not read the payment emails for 30 minutes. Open Executions at script.google.com to see why. Orders still come in, but e-transfers are not matched.',
+    });
+  } catch (error) {
+    console.error(error.stack || error);
+  }
+}
+
 function everyMinute() {
   const now = new Date();
   const properties = PropertiesService.getScriptProperties();
+  tellIfStuck(now, Number(properties.getProperty('READ_UP_TO')));
   waitingEntries().filter((e) => isStale(e.at, now)).forEach((e) => properties.deleteProperty(`q:${e.id}`));
   // Gmail is read and Stripe asked before the lock is taken.
   // Without Gmail the rest still runs, and readTo 0 voids nothing and leaves READ_UP_TO.

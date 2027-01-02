@@ -4,15 +4,17 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import Scanner from './Scanner';
 import callWithRetry from '../../lib/retry';
 import { itemLabel } from '../../lib/checkout';
+import { read, readJson, remove, write } from '../../lib/storage';
+import uuid from '../../lib/uuid';
 import { BLUE, Button, Column, H1, H2, INK, Icon, Panel, RED, Row, Screen, Text, WHITE, heading } from './ui';
 
 // A phone checks people in once it holds the door code. The script checks the code each time.
 const STORE = 'doorCode';
-export const doorCode = () => localStorage.getItem(STORE) || '';
+export const doorCode = () => read('localStorage', STORE) || '';
 // The one event this phone is checking in, as { slug, name }. A new door code asks again.
 const EVENT = 'doorEvent';
-const doorEvent = () => JSON.parse(localStorage.getItem(EVENT));
-const keepEvent = (event) => localStorage.setItem(EVENT, JSON.stringify(event));
+const doorEvent = () => readJson('localStorage', EVENT);
+const keepEvent = (event) => write('localStorage', EVENT, JSON.stringify(event));
 
 const atTime = (iso) => new Date(iso).toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Toronto' })
   .replace(/a\.m\./, 'AM').replace(/p\.m\./, 'PM');
@@ -23,8 +25,8 @@ function CodeForm({ onSaved }) {
     <Box component="form" sx={{ display: 'contents' }} onSubmit={(event) => {
       event.preventDefault();
       if (!code.trim()) return;
-      localStorage.setItem(STORE, code.trim());
-      localStorage.removeItem(EVENT);
+      write('localStorage', STORE, code.trim());
+      remove('localStorage', EVENT);
       onSaved();
     }}>
       <Box component="label" htmlFor="door" sx={{ fontWeight: 600 }}>Door code</Box>
@@ -55,7 +57,7 @@ export function DoorSetup() {
               {doorEvent() && <Text sx={{ fontSize: 20 }}>Checking in: <strong>{doorEvent().name}</strong></Text>}
               <Button onClick={() => setScanning(true)}>Scan tickets</Button>
               <Text>The phone’s own camera app works too.</Text>
-              <Button ghost onClick={() => { localStorage.removeItem(STORE); localStorage.removeItem(EVENT); setSaved(false); }}>Stop door check-in on this phone</Button>
+              <Button ghost onClick={() => { remove('localStorage', STORE); remove('localStorage', EVENT); setSaved(false); }}>Stop door check-in on this phone</Button>
             </>
           )}
         </>
@@ -97,7 +99,7 @@ export function DoorCheck({ token, answer, onShowTicket }) {
   const [sending, setSending] = useState(false);
   const navigate = useNavigate();
   // sent again with every retry, so the script knows it is the same check-in
-  const [scan] = useState(() => window.crypto.randomUUID());
+  const [scan] = useState(() => uuid());
   const [event, setEvent] = useState(doorEvent);
   const theirs = ticket?.saleSlug ? { slug: ticket.saleSlug, name: ticket.saleName } : null;
   const otherEvent = Boolean(event && theirs && event.slug !== theirs.slug);
@@ -111,7 +113,7 @@ export function DoorCheck({ token, answer, onShowTicket }) {
     setSending(true);
     const next = await callWithRetry('checkin', { token, door: doorCode(), scan, sale: event?.slug || '' });
     setSending(false);
-    if (next.reason === 'door') localStorage.removeItem(STORE);
+    if (next.reason === 'door') remove('localStorage', STORE);
     setResult(next.ok ? { reason: 'in' } : next);
   };
 

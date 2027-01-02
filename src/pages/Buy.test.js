@@ -639,3 +639,57 @@ test('an order being sent when the time runs out is not thrown away', async () =
     await act(async () => { reply({ ok: true, order: ORDER }); });
     expect(where()).toBe('/order#order-token');
 });
+
+test('a lost order is not called "nothing was ordered" when the time runs out', async () => {
+    sendOrder.mockResolvedValue({ ok: false, reason: 'busy', message: 'Busy.' });
+    view.mockResolvedValue({ ok: false, reason: 'busy', message: 'Busy.' });
+    await toPaymentOnTheClock();
+    agree();
+    press(PLACE);
+    for (let i = 0; i < 20; i += 1) await act(async () => { jest.advanceTimersByTime(4000); }); // eslint-disable-line no-await-in-loop
+    const { token } = sent();
+    for (let i = 0; i < 125; i += 1) await act(async () => { jest.advanceTimersByTime(4000); }); // eslint-disable-line no-await-in-loop
+    expect(where()).toBe('/buy/dance#pay');
+    expect(screen.getByText(/could not check if your order was saved/)).toBeInTheDocument();
+    expect(JSON.parse(sessionStorage.getItem('checkout:dance')).token).toBe(token);
+});
+
+test('a page opened before the sale asks again when it opens, but not for a sale that is only announced', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2027-01-11T23:59:30-05:00'));
+    sale = { ...DANCE, state: 'early', opens: '2027-01-12T05:00:00.000Z' };
+    const first = open();
+    await act(async () => {});
+    expect(screen.getByRole('heading', { name: /not on sale yet/ })).toBeInTheDocument();
+    sale = DANCE;
+    await act(async () => { jest.advanceTimersByTime(29000); });
+    expect(callOrders).toHaveBeenCalledTimes(1);
+    await act(async () => { jest.advanceTimersByTime(8000); });
+    expect(screen.queryByRole('heading', { name: /not on sale yet/ })).not.toBeInTheDocument();
+    first.unmount();
+
+    callOrders.mockClear();
+    sale = { ...DANCE, state: 'early', opens: '2026-12-01T05:00:00.000Z' };
+    open();
+    await act(async () => {});
+    await act(async () => { jest.advanceTimersByTime(120000); });
+    expect(callOrders).toHaveBeenCalledTimes(1);
+});
+
+test('the typed details are not kept on the computer once the order is placed', async () => {
+    open();
+    await toPayment();
+    agree();
+    press(PLACE);
+    await screen.findByText(/order-token/);
+    expect(JSON.parse(sessionStorage.getItem('checkout:dance'))).toMatchObject({ placed: 'order-token', name: '', email: '', people: {} });
+});
+
+test('works with the browser\'s storage blocked', async () => {
+    const spy = jest.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => { throw new Error('blocked'); });
+    open();
+    await toPayment();
+    agree();
+    press(PLACE);
+    expect(await screen.findByText(/order-token/)).toBeInTheDocument();
+    spy.mockRestore();
+});

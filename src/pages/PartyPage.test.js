@@ -4,10 +4,10 @@ import { MemoryRouter } from 'react-router-dom';
 import PartyPage from './PartyPage';
 import * as config from '../config';
 import { DANCE, IRON_RING } from '../lib/parties';
-import { callOrders } from '../lib/orders';
+import useSales from '../hooks/useSales';
 import useContent, { useCurrentYear } from '../hooks/useContent';
 
-jest.mock('../lib/orders', () => ({ callOrders: jest.fn() }));
+jest.mock('../hooks/useSales', () => jest.fn());
 jest.mock('../data/saved');
 jest.mock('../config', () => ({
   __esModule: true, ALL_YEARS_SHEET_ID: '',
@@ -32,7 +32,7 @@ const greyButton = () => screen.queryByRole('button', { name: 'Buy tickets' });
 beforeEach(() => {
   jest.useFakeTimers().setSystemTime(new Date('2027-01-15T12:00:00-05:00'));
   config.ALL_YEARS_SHEET_ID = '';
-  callOrders.mockReturnValue(new Promise(() => {}));
+  useSales.mockReturnValue({ sales: [], status: 'loading' });
   useCurrentYear.mockReturnValue({ year: '2026-2027', sheetId: 'sheet', years: [], status: 'ready' });
 });
 
@@ -137,17 +137,17 @@ test.each([
 });
 
 const OWN = { Status: 'on-sale', Date: '2027-02-12', 'Ticket Link': 'https://ece.skule.ca/buy/dance' };
-const SALE = { kind: 'ticket', state: 'open', opens: '', capacity: 200, left: 14, sold: 180, soldToday: 12 };
+const SALE = { slug: 'dinner-dance-2027', items: [], kind: 'ticket', state: 'open', opens: '', capacity: 200, left: 14, sold: 180, soldToday: 12 };
 
 test('says how the sale is going beside the button', async () => {
-  callOrders.mockResolvedValue({ ok: true, sale: SALE });
+  useSales.mockReturnValue({ sales: [SALE], status: 'ready' });
   renderWith(OWN);
   expect(await screen.findByText('Only 14 tickets left')).toBeInTheDocument();
   expect(screen.getByText('180 tickets sold so far, 12 of them today')).toBeInTheDocument();
 });
 
 test('the button turns grey by itself once every ticket is taken', async () => {
-  callOrders.mockResolvedValue({ ok: true, sale: { ...SALE, state: 'sold_out', left: 0 } });
+  useSales.mockReturnValue({ sales: [{ ...SALE, state: 'sold_out', left: 0 }], status: 'ready' });
   renderWith(OWN);
   expect(await screen.findByText('Tickets are sold out.')).toBeInTheDocument();
   expect(greyButton()).toBeDisabled();

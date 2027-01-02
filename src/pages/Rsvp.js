@@ -7,6 +7,7 @@ import { Button, ButtonLink, Column, Field, H1, H2, Notice, Panel, Row, Screen, 
 import { CAPTCHA_SITE_KEY, PAY_EMAIL } from '../config';
 import { answerError, emailError, readQuestion, tooLong } from '../lib/checkout';
 import callWithRetry from '../lib/retry';
+import uuid from '../lib/uuid';
 
 const TITLE = 'RSVP';
 const when = (sale, short) => {
@@ -73,7 +74,7 @@ function Form({ events, slug, onSlug, onDone, reload }) {
     setProblem('');
     if (wrong) { window.scrollTo(0, 0); return; }
     if (CAPTCHA_SITE_KEY && !captcha) { setProblem('Complete the security check first.'); return; }
-    if (token.current.slug !== slug) token.current = { slug, value: window.crypto.randomUUID() };
+    if (token.current.slug !== slug) token.current = { slug, value: uuid() };
     const name = `${answer('First name')} ${answer('Last name')}`;
     const request = {
       token: token.current.value, slug, buyerType: '', name, email: email.trim(), phone: '', hostName: '', hostEmail: '', discountCode: '', captcha,

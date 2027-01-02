@@ -274,7 +274,7 @@ function expired(value, now) {
 
 // What a code takes off one price: a number of dollars, or text like 100%.
 const off = (discount, price) =>
-  Math.min(price, str(discount.Off).endsWith('%') ? (price * num(str(discount.Off).slice(0, -1))) / 100 : num(discount.Off) || 0);
+  Math.min(price, str(discount.Off).endsWith('%') ? (price * (num(str(discount.Off).slice(0, -1)) || 0)) / 100 : num(discount.Off) || 0);
 
 // `used` is how many orders already use the discount. Items.Price is the card price.
 function totals(sale, lines, discount, now, used) {
@@ -519,12 +519,12 @@ function fillBlanks(db, now, random) {
   db.Orders.filter((o) => str(o.Code) && str(o.Name) && str(o.Sale)).forEach((order) => {
     const sale = findSale(db, order.Sale);
     fill('Orders', order, ['Code'], {
-      Token: uuid(random), Type: sale ? str(sale.Type) : '', Kind: sale ? low(sale.Kind) : '', Created: now,
+      Token: str(order.Token) || uuid(random), Type: sale ? str(sale.Type) : '', Kind: sale ? low(sale.Kind) : '', Created: now,
     });
   });
   db.Lines.filter((l) => str(l.Order) && str(l.Person)).forEach((line) => {
     fill('Lines', line, ['Order', 'Item', 'Option', 'Person', 'Email'], {
-      Token: uuid(random), 'Used At': ticked(line.Admitted) ? now : '',
+      Token: str(line.Token) || uuid(random), 'Used At': ticked(line.Admitted) ? now : '',
     });
   });
   return changes;

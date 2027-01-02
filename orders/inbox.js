@@ -3,6 +3,8 @@
 const CLUB_EMAIL = 'ece@skule.ca';
 const OVERLAP_MS = 3600 * 1000;
 const COPIES_KEPT = 14;
+// Google stops a run at 6 minutes, so a flood of mail is read over several runs.
+const MAILS_PER_RUN = 200;
 
 const properties = () => PropertiesService.getScriptProperties();
 
@@ -38,14 +40,14 @@ function readInbox(now) {
     pageToken = page.nextPageToken;
   } while (pageToken);
   // Oldest first, so part payments add up in the order they were sent.
-  return { mails: ids.reverse().map(toMail), readTo: now.getTime() };
+  // READ_UP_TO moves only once every mail has been read.
+  return { mails: ids.reverse().slice(0, MAILS_PER_RUN).map(toMail), readTo: ids.length > MAILS_PER_RUN ? 0 : now.getTime() };
 }
 
 // Only after everything was saved, so a crash means the next run reads the same mail again.
 function inboxDone(inbox) {
-  if (!inbox.readTo) return;
   inbox.mails.forEach((mail) => CacheService.getScriptCache().put(`m:${mail.id}`, '1', 21600));
-  properties().setProperty('READ_UP_TO', String(inbox.readTo));
+  if (inbox.readTo) properties().setProperty('READ_UP_TO', String(inbox.readTo));
 }
 
 // Keeps the newest copies of the Sheet in a folder beside it.
@@ -57,15 +59,30 @@ function backup(now) {
   const folder = found.hasNext() ? found.next() : parent.createFolder(name);
   file.makeCopy(`${file.getName()} ${Utilities.formatDate(now, 'America/Toronto', 'yyyy-MM-dd HH:mm')}`, folder);
   const copies = [];
-  for (const all = folder.getFiles(); all.hasNext();) copies.push(all.next());
+  for (const all = folder.getFiles(); all.hasNext();) {
+    const copy = all.next();
+    // Anything else that people keep in the folder is left alone.
+    if (copy.getName().startsWith(`${file.getName()} 20`)) copies.push(copy);
+  }
   copies.sort((a, b) => b.getDateCreated() - a.getDateCreated()).slice(COPIES_KEPT).forEach((c) => c.setTrashed(true));
 }
 
 // The note is sent even when all is well: no note means the script has stopped.
 function daily() {
   const now = new Date();
-  MailApp.sendEmail({ to: CLUB_EMAIL, subject: 'Tickets, merch and lockers: daily check', body: dailyNote(readTabs(MINUTE_TABS), now, Number(properties().getProperty('READ_UP_TO'))), name: 'ECE Club' });
-  backup(now);
+  const db = readTabs(MINUTE_TABS);
+  const notes = [];
+  try {
+    backup(now);
+  } catch (error) {
+    console.error(error.stack || error);
+    notes.push(`The backup of the Sheet failed: ${error.message}`);
+  }
+  // Ones due in the last hour may simply be on their way.
+  const unsent = emailsOwed(db, new Date(now.getTime() - 3600 * 1000)).filter((email) => now - new Date(email.order.Created) > 3600 * 1000);
+  if (unsent.length) notes.push(`Emails not sent yet: ${unsent.length}. The first is for order ${unsent[0].order.Code}. Check its address, and that emails are switched on.`);
+  const note = dailyNote(db, now, Number(properties().getProperty('READ_UP_TO')));
+  MailApp.sendEmail({ to: CLUB_EMAIL, subject: 'Tickets, merch and lockers: daily check', body: notes.concat(note).join('\n\n'), name: 'ECE Club' });
 }
 
 // Run once from the editor: one timer each, and start reading Interac mail from now.

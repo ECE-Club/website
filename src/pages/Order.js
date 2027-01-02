@@ -8,9 +8,11 @@ import {
 import { itemLabel, money } from '../lib/checkout';
 import { PAY_EMAIL } from '../config';
 import callWithRetry from '../lib/retry';
+import { read, remove, write } from '../lib/storage';
 
 const TITLE = 'Your order';
-const EVERY = 30000;
+// The script matches payments once a minute.
+const EVERY = 60000;
 // What is still owed, after any part payments
 const owed = (order) => order.total - (order.paid || 0);
 const mono = { fontFamily: "'JetBrains Mono', monospace" };
@@ -255,18 +257,18 @@ function OrderView({ token }) {
   // "I have sent it" survives a reload, so nobody is asked to pay twice. It is kept with what had arrived
   // by then, so a part payment brings back the amount still owed.
   const sentKey = `sent:${token}`;
-  const [sentAt, setSentAt] = useState(() => localStorage.getItem(sentKey));
+  const [sentAt, setSentAt] = useState(() => read('localStorage', sentKey));
   const order = answer?.ok ? answer.order : null;
   const waiting = order?.status === 'waiting';
   const arrived = String(order?.paid || 0);
   const sent = byCard || sentAt === arrived;
   const checking = waiting && order.checking;
-  const onSent = () => { localStorage.setItem(sentKey, arrived); setSentAt(arrived); };
-  const onBack = () => { localStorage.removeItem(sentKey); setSentAt(null); };
+  const onSent = () => { write('localStorage', sentKey, arrived); setSentAt(arrived); };
+  const onBack = () => { remove('localStorage', sentKey); setSentAt(null); };
 
   useEffect(() => {
     if (!waiting) return undefined;
-    const timer = setInterval(() => { if (document.visibilityState === 'visible') load(); }, EVERY);
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') load({ once: true }); }, EVERY);
     return () => clearInterval(timer);
   }, [waiting, load]);
 

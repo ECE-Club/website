@@ -13,7 +13,6 @@ import DrinkIcon from '@mui/icons-material/LocalBar';
 import CameraIcon from '@mui/icons-material/PhotoCamera';
 import CnTower from '../components/CnTower';
 import Countdown from '../components/Countdown';
-import useAnswer from '../components/checkout/useAnswer';
 import ExternalLink from '../components/ExternalLink';
 import { HEADER_HEIGHT } from '../components/Navbar';
 import Photos from '../components/Photos';
@@ -155,13 +154,10 @@ function TicketFrame({ venue, children }) {
   );
 }
 
-function TicketBox({ party, status, settings, tickets }) {
-  const wanted = buyLink(status, settings);
-  const { answer } = useAnswer('sale', 'slug', ownSlug(wanted));
-  const soldOut = answer?.ok && answer.sale.state === 'sold_out';
-  const pace = answer?.ok ? demand(answer.sale, new Date()) : [];
-  const link = soldOut ? '' : wanted;
-  const shown = soldOut ? 'sold-out' : status === 'on-sale' && !link ? 'announced' : status;
+function TicketBox({ party, status, settings, tickets, sale }) {
+  const link = buyLink(status, settings);
+  const pace = link && sale ? demand(sale, new Date()) : [];
+  const shown = status === 'on-sale' && !link ? 'announced' : status;
   const next = nextMoment({ status: shown, settings }, new Date());
   const opens = next.opens && next.date;
   const big = { ...primaryBtn, fontSize: 18, py: 1.5, mt: 2.5, borderRadius: '10px' };
@@ -216,7 +212,7 @@ function OlderParties({ party, sheetId, now }) {
 export default function PartyPage({ party }) {
   const now = new Date();
   const { past, olderYears } = useEvents(now);
-  const { status, settings, tickets, year } = useParty(party, now);
+  const { status, settings, tickets, year, sale } = useParty(party, now);
   const parties = ofParty(party, past);
   const ready = !['loading', 'failed'].includes(status);
   const coming = ready && status !== 'over';
@@ -258,7 +254,7 @@ export default function PartyPage({ party }) {
           gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: coming ? 'minmax(0, 7fr) minmax(0, 5fr)' : 'minmax(0, 1fr)' },
         }}>
           {coming && <Facts party={party} settings={settings} />}
-          {coming && <Box sx={{ gridColumn: { md: 2 }, gridRow: { md: '1 / span 2' }, height: '100%' }}><TicketBox party={party} status={status} settings={settings} tickets={tickets} /></Box>}
+          {coming && <Box sx={{ gridColumn: { md: 2 }, gridRow: { md: '1 / span 2' }, height: '100%' }}><TicketBox party={party} status={status} settings={settings} tickets={tickets} sale={sale} /></Box>}
           <section>
             <Typography component="h2" sx={sectionTitle}>What to expect</Typography>
             <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 2.5, display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>

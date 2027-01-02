@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { callOrders } from '../lib/orders';
 
 const KEEP_MS = 60 * 1000;
-const LONGEST_WAIT_MS = 2 ** 31 - 1;
 const NONE = [];
 let asked = null;
 
@@ -34,18 +33,25 @@ export default function useSales() {
   const [answer, setAnswer] = useState({ sales: NONE, status: 'loading' });
   useEffect(() => {
     let current = true;
-    askSales().then((sales) => {
-      if (current) setAnswer({ sales: sales || NONE, status: sales ? 'ready' : 'failed' });
+    let timer;
+    const ask = () => askSales().then((sales) => {
+      if (!current) return;
+      setAnswer({ sales: sales || NONE, status: sales ? 'ready' : 'failed' });
+      if (!sales) timer = setTimeout(ask, KEEP_MS + Math.random() * 10000);
     });
-    return () => { current = false; };
+    ask();
+    return () => { current = false; clearTimeout(timer); };
   }, []);
   // Buttons turn on for people who are already waiting on the page. The order script still decides who can buy.
   useEffect(() => {
     const now = Date.now();
-    const wait = Math.min(...answer.sales.map((sale) => opensAt(sale, now)).filter((at) => at > now)) - now;
-    if (wait > LONGEST_WAIT_MS) return undefined;
-    const timer = setTimeout(() => setAnswer((old) => ({ ...old, sales: openNow(old.sales, now) })), wait);
-    return () => clearTimeout(timer);
+    const next = Math.min(...answer.sales.map((sale) => opensAt(sale, now)).filter((at) => at > now));
+    if (next === Infinity) return undefined;
+    // Looks at the clock each second: one long timer would stand still while the device sleeps.
+    const timer = setInterval(() => {
+      if (Date.now() >= next) setAnswer((old) => ({ ...old, sales: openNow(old.sales, now) }));
+    }, 1000);
+    return () => clearInterval(timer);
   }, [answer]);
   return answer;
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { callOrders } from '../../lib/orders';
 import callWithRetry from '../../lib/retry';
 
 // Answers the site already has, so their page opens at once. In memory only: a refresh asks the script.
@@ -11,9 +12,14 @@ export default function useAnswer(action, field, value) {
   const [answer, setAnswer] = useState(() => known.get(`${action} ${value}`) || null);
   const [stale, setStale] = useState(false);
   const alive = useRef(true);
+  const asking = useRef(null);
 
-  const load = useCallback(async () => {
-    const next = await callWithRetry(action, { [field]: value });
+  // `once` is for asking again on a timer: one try, so a slow script does not get more and more requests.
+  const load = useCallback(async ({ once } = {}) => {
+    if (asking.current === value) return;
+    asking.current = value;
+    const next = await (once ? callOrders : callWithRetry)(action, { [field]: value });
+    if (asking.current === value) asking.current = null;
     if (next.ok) known.delete(`${action} ${value}`);
     if (!alive.current) return;
     setStale(!next.ok);

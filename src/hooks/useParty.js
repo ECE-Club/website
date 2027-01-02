@@ -24,5 +24,5 @@ export default function useParty({ tab, sale: slug }, now) {
       Includes: item.details || savedTickets.find(({ Name }) => Name.toLowerCase() === item.name.toLowerCase())?.Includes,
     }))
     : savedTickets;
-  return { status: partyStatus(settings, now), settings, tickets, year };
+  return { status: partyStatus(settings, now), settings, tickets, year, sale };
 }

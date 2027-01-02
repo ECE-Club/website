@@ -3,7 +3,7 @@
 const SITE = 'https://ece.skule.ca';
 // Google stops a run at 6 minutes.
 const SEND_MS = 4 * 60 * 1000;
-// New-order emails stop when this few are left for the day, to keep room for tickets and receipts.
+// Only tickets and receipts are sent when this few are left for the day. The others wait for tomorrow.
 const KEPT_BACK = 500;
 
 // Records one email as sent, under the lock.
@@ -34,19 +34,25 @@ function sendEmails(db, now) {
     const stop = Date.now() + SEND_MS;
     // Read again: an overlapping run may have sent some since `db` was read.
     for (const email of emailsOwed(readTabs(MINUTE_TABS), now)) {
+      // Sent, but not yet noted in the Sheet: only the note is tried again.
+      const sent = `e:${email.line ? email.line.Token : `${email.order.Code}:${email.marks}`}`;
       const left = MailApp.getRemainingDailyQuota();
       if (Date.now() > stop || left < 1) break;
-      if (email.kind === 'placed' && left <= KEPT_BACK) continue;
+      if (!['ticket', 'paid'].includes(email.kind) && left <= KEPT_BACK) continue;
       try {
-        const { to, subject, body, html, ics } = emailText(email, properties().getProperty('SITE_URL') || SITE, CLUB_EMAIL);
-        const attachments = ics ? [Utilities.newBlob(ics, 'text/calendar', 'event.ics')] : [];
-        MailApp.sendEmail({ to, subject, body, htmlBody: html, name: 'ECE Club', attachments });
+        if (!cache.get(sent)) {
+          const { to, subject, body, html, ics } = emailText(email, properties().getProperty('SITE_URL') || SITE, CLUB_EMAIL);
+          const attachments = ics ? [Utilities.newBlob(ics, 'text/calendar', 'event.ics')] : [];
+          MailApp.sendEmail({ to, subject, body, htmlBody: html, name: 'ECE Club', attachments });
+          cache.put(sent, '1', 21600);
+        }
+        noteSent(email, now);
+        // Clearing the cell in the Sheet must send it again.
+        cache.remove(sent);
       } catch (error) {
         // One bad address or row must not stop the rest.
         console.error(error.stack || error);
-        continue;
       }
-      noteSent(email, now);
     }
   } finally {
     cache.remove('sending');

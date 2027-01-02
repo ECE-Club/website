@@ -98,13 +98,13 @@ test.each([
     expect(screen.getByRole('link', { name: 'Start a new order' })).toHaveAttribute('href', '/buy/dance');
 });
 
-test('checks again every 30 seconds while waiting and in view', async () => {
+test('checks again every minute while waiting and in view', async () => {
     jest.useFakeTimers();
     let visibility = 'visible';
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
     open();
     await screen.findByRole('heading', { level: 1 });
-    const wait = () => act(async () => { jest.advanceTimersByTime(30000); });
+    const wait = () => act(async () => { jest.advanceTimersByTime(60000); });
 
     await wait();
     expect(callOrders).toHaveBeenCalledTimes(2);
@@ -179,7 +179,7 @@ test('shows what is still owed when only part of it arrives', async () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'I have sent it' }));
     order = { ...ORDER, paid: 100 };
-    await act(async () => { jest.advanceTimersByTime(30000); });
+    await act(async () => { jest.advanceTimersByTime(60000); });
     expect(screen.getByRole('heading', { name: 'Send $150.00 by e-transfer' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'I have sent it' }));
     expect(screen.getByRole('heading', { name: 'Looking for your payment' })).toBeInTheDocument();
@@ -205,6 +205,16 @@ test('says a payment is being checked, and moves on once the order is paid', asy
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/by hand|\d+ (hours?|days?)/i);
     order = PAID;
-    await act(async () => { jest.advanceTimersByTime(30000); });
+    await act(async () => { jest.advanceTimersByTime(60000); });
     expect(screen.getByRole('heading', { name: 'Your 2 tickets' })).toBeInTheDocument();
+});
+
+test('a slow script is not asked again while it is still answering', async () => {
+    jest.useFakeTimers();
+    open();
+    await screen.findByRole('heading', { level: 1 });
+    callOrders.mockClear();
+    callOrders.mockReturnValue(new Promise(() => {}));
+    await act(async () => { jest.advanceTimersByTime(240000); });
+    expect(callOrders).toHaveBeenCalledTimes(1);
 });

@@ -34,8 +34,9 @@ function isGenuine(mail) {
   const from = /<([^<>]+)>\s*$/.exec(mail.from) || [null, mail.from];
   if (String(from[1]).trim().toLowerCase().split('@')[1] !== INTERAC) return false;
   const verdict = String(mail.auth[0] || '').toLowerCase().split(';').map((part) => part.trim());
-  const dmarc = verdict.find((part) => part.startsWith('dmarc=pass'));
-  return verdict[0] === 'mx.google.com' && Boolean(dmarc) && dmarc.split(/\s+/).includes(`header.from=${INTERAC}`);
+  // Google writes one DMARC result. A second one was smuggled in by the sender, inside another field.
+  const dmarc = verdict.filter((part) => part.startsWith('dmarc='));
+  return verdict[0] === 'mx.google.com' && dmarc.length === 1 && dmarc[0].startsWith('dmarc=pass') && dmarc[0].split(/\s+/).includes(`header.from=${INTERAC}`);
 }
 
 // New Payments rows for these mails. A reference already in the tab, typed or read, is not added again.

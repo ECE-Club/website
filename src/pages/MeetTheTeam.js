@@ -1,11 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import Grid2 from '@mui/material/Unstable_Grid2';
 import Note from '../components/Note';
 import Page from '../components/Page';
 import { TraceItem } from '../components/Trace';
 import TeamCard from '../components/TeamCard.js';
 import useSheet from '../hooks/useSheet';
-import { TEAM_SHEET_URL, TEAM_LABEL, PHOTO_DIR, PLACEHOLDER } from '../config';
+import { TEAM_SHEET_URL, TEAM_LABEL, PHOTO_DIR } from '../config';
 
 // matches current img naming convention (webp files)
 const photoFile = (first, last) =>
@@ -34,38 +34,17 @@ const toMember = (row) => {
   };
 };
 
-// Checks which photo URLs actually load, so missing ones can show the filler
-function usePhotoStatus(urls) {
-  const [status, setStatus] = useState({});
-  const key = urls.join('|');
-
-  useEffect(() => {
-    let cancelled = false;
-    urls.forEach((url) => {
-      const img = new Image();
-      img.onload = () => { if (!cancelled) setStatus((s) => ({ ...s, [url]: 'ok' })); };
-      img.onerror = () => { if (!cancelled) setStatus((s) => ({ ...s, [url]: 'missing' })); };
-      img.src = url;
-    });
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-
-  return status;
-}
-
 function MeetTheTeam() {
   const { rows, loading, error } = useSheet(TEAM_SHEET_URL);
 
   const members = rows
     .filter((row) => (row['First Name'] || '').trim())
     .map(toMember);
-    const photoStatus = usePhotoStatus(members.map((m) => m.picture));
 
   const TeamElements = members.map((member, index) => (
     <Grid2 key={index}>
       <TeamCard
-        picture={photoStatus[member.picture] === 'ok' ? member.picture : PLACEHOLDER}
+        picture={member.picture}
         name={member.name}
         role={member.role}
         year={member.year}

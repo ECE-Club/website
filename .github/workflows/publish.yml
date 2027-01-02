@@ -76,6 +76,7 @@ jobs:
             if [ "$live" = "$GITHUB_SHA" ]; then
               # Pages other than the homepage need the server's rewrite rule.
               curl --fail --silent --show-error --output /dev/null https://ece.skule.ca/events
+              curl --silent --head https://ece.skule.ca/ | grep -qi '^content-security-policy' || echo "::warning::The security headers in public/.htaccess are not being sent."
               echo "Live."
               exit 0
             fi
