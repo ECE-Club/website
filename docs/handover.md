@@ -45,6 +45,10 @@ You should not need this unless publishing breaks.
 
 - `.github/workflows/check.yml` tests and builds every pull request.
 - `.github/workflows/publish.yml` runs when `main` changes. It writes the finished site to the `deploy` branch, calls the web server, then waits until the live site shows the new commit.
+- Before that it updates the order script with `.github/deploy-script.sh`. It signs in to Google as the club with secrets of the GitHub **environment** `script`, which only `main` can read:
+  - `CLASP_LOGIN`: on your computer run `npx @google/clasp login` as `ece@skule.ca`, and paste all of the file `.clasprc.json` from your home folder. Then delete the file. Do not run `clasp logout`, which can cancel the sign-in. It can change the script that reads the club's mail, so treat it like the club's password.
+  - `TEST_SCRIPT_ID`, `LIVE_SCRIPT_ID`: each script's Project Settings. `TEST_DEPLOYMENT_ID`: the test script's Deploy, Manage deployments. The live one is read from `src/config.js`.
+  - **To switch it off,** delete `CLASP_LOGIN` and remove clasp at myaccount.google.com/connections.
 - On the server, Plesk's Git page follows the `deploy` branch, set to Automatic, and copies it into `/httpdocs/build`.
 - GitHub calls the server through the repository secret `PLESK_WEBHOOK_URL`. It is the Webhook URL from the same Plesk page, without `:8443`, because that port is closed to the outside. Treat it like a password.
 - The rule that lets addresses such as `/events` open directly is in `httpdocs/.htaccess` on the server, not in this repository. Do not delete it. The security and caching rules are in a second file, `public/.htaccess` in this repository. It must never contain Rewrite lines.
@@ -54,6 +58,7 @@ You should not need this unless publishing breaks.
 |---|---|
 | The check is red | Open it in the Actions tab. The first red line usually says which test or file |
 | Publish is green but the site is old | Look for the warning that `PLESK_WEBHOOK_URL` is not set. In Plesk, open Git, then pull and deploy by hand |
+| Publish fails at "Update the order script" | Google may have ended the sign-in: make `CLASP_LOGIN` again. The site is not published until this works, or the secret is deleted |
 | Publish fails at "Tell the web server" | The address in the secret may have changed: copy it from Plesk again |
 | The Publish run warns about security headers | The server is not using `public/.htaccess`. In Plesk, check that Apache's `headers` module is on |
 | Something outside the site stopped loading | Its address may be missing from `public/.htaccess`: see "A new outside service" in the [README](../README.md) |

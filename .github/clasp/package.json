@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "description": "The tool that sends the order script to Google. Locked here so that only known code sees the club's sign-in.",
+  "dependencies": { "@google/clasp": "3.4.1" }
+}

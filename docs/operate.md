@@ -2,7 +2,7 @@
 
 Everything a club member does to run the site, with no code. If a job is not here, the [guide index](#where-everything-else-is) at the end says where it is.
 
-Nearly all of it is done in one Google Sheet, **Online Order Bookkeeping**, in the club's shared drive. The website reads it, so a change shows on [ece.skule.ca](https://ece.skule.ca) within about 2 minutes. There is nothing to publish.
+Nearly all of it is done in one Google Sheet, **ECE Club Website**, in the club's shared drive. The website reads it, so a change shows on [ece.skule.ca](https://ece.skule.ca) within about 2 minutes. There is nothing to publish.
 
 ## Three rules
 

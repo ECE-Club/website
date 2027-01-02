@@ -184,6 +184,26 @@ function tellIfStuck(now, readTo) {
   }
 }
 
+// The tabs and dropdowns this code expects.
+const tabPlan = () => JSON.stringify([HEADINGS, DROPDOWNS]);
+
+// Runs setup by itself after an update that changes the tabs. Tried once: a setup that keeps failing
+// would use up the day's running time, and payments would stop.
+function setupIfChanged() {
+  const properties = PropertiesService.getScriptProperties();
+  if (properties.getProperty('TABS') === tabPlan()) return;
+  properties.setProperty('TABS', tabPlan());
+  try {
+    setup();
+  } catch (error) {
+    console.error(error.stack || error);
+    MailApp.sendEmail({
+      to: CLUB_EMAIL, subject: 'The order Sheet needs a new tab or column', name: 'ECE Club',
+      body: `The order script was updated but could not change the Sheet: ${error.message}\n\nFix that, then open the script at script.google.com, choose setup and press Run.`,
+    });
+  }
+}
+
 function everyMinute() {
   const now = new Date();
   const properties = PropertiesService.getScriptProperties();
@@ -222,4 +242,5 @@ function everyMinute() {
   inboxDone(inbox);
   expireSessions(db, sessions);
   sendEmails(db, now);
+  setupIfChanged();
 }

@@ -1,4 +1,4 @@
-// Run setup() once from the Apps Script editor. It is safe to run again: it only writes headings on an
+// Run setup() once from the Apps Script editor. After that everyMinute() runs it when the tabs change. It is safe to run again: it only writes headings on an
 // empty tab, headings a tab lacks, formats, dropdowns and formulas, and never clears anything that was typed.
 
 const HEADINGS = {
