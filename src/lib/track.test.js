@@ -21,7 +21,9 @@ test('loads Google once and counts each page', () => {
   trackPage(page('/events'));
   track('order_failed', { reason: 'busy' });
   expect(document.querySelectorAll('script')).toHaveLength(1);
-  expect(events()).toEqual(['page_view', 'page_view', 'order_failed']);
+  // Google counts the first page by itself, when `config` is called
+  expect(sent().filter(([kind]) => kind === 'config')).toHaveLength(1);
+  expect(events()).toEqual(['page_view', 'order_failed']);
   expect(sent()).toContainEqual(['set', { page_location: 'https://ece.skule.ca/?utm_source=instagram' }]);
 });
 
@@ -37,7 +39,7 @@ test('an order opened after checkout is not counted, and its code is not sent', 
   const { trackPage } = load();
   trackPage(page('/buy/dance'));
   trackPage(page('/order', '?private'));
-  expect(events()).toEqual(['page_view']);
+  expect(events()).toEqual([]);
   expect(sent().pop()).toEqual(['set', { page_location: 'https://ece.skule.ca/order' }]);
   expect(JSON.stringify(sent())).not.toMatch(/secret|private/);
 });

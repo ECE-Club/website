@@ -8,7 +8,7 @@ No Google Cloud console is needed. Use an account the club will keep.
 
 1. Open [analytics.google.com](https://analytics.google.com) and make an account and a property. Time zone Toronto, currency Canadian dollar.
 2. Add a **Web** data stream for `https://ece.skule.ca`.
-3. In the stream, open the settings of **Enhanced measurement**. Under Page views, Advanced, turn **off** "Page changes based on browser history events". Turn **off** Form interactions. Leave both off: the first counts pages twice, and the second watches the order forms.
+3. In the stream, open the settings of **Enhanced measurement**. Under Page views, Advanced, turn **off** "Page changes based on browser history events". Turn **off** Form interactions. Leave both off: the first would count pages again that the site already counts, and the second watches the order forms.
 4. Under Admin, Data retention, choose 14 months.
 5. Copy the **Measurement ID** (`G-...`) into `GA_ID` in `src/config.js` and publish. It is not a secret.
 6. Visit the site and look at Reports, Realtime. Then add a second person under Admin, Access management.
@@ -19,9 +19,11 @@ To stop counting, empty `GA_ID` and publish.
 
 Google Analytics sends it, so there is no code to look after. Only an Administrator can set it up, and everyone who gets it needs access to the property (Admin, Access management, Viewer is enough).
 
-1. Open Reports, then **Pages and screens**. Set the dates to the last 7 days.
-2. Choose Share this report, then **Schedule Email**. Name it `Website: pages this week`, send it to the club inbox, every week, active for 12 months.
-3. Do the same for **Events**, as `Website: checkout and puzzles this week`, and for **Traffic acquisition**, as `Website: where visitors came from`.
+Two PDFs go to the club inbox every Monday. See or change them under Admin, Property, **Scheduled emails**. To make them again:
+
+1. Open Reports, **Reports snapshot**. Set the dates to Last 7 days.
+2. Choose Share this report, **Schedule Email**. Name it `Website: weekly summary`, start on a Monday, Weekly, 12 months, to the club inbox. It has visitors, time, top pages and where people came from.
+3. Open the **Events** report with the same dates. Add a filter: Event name, matches partial regex, `checkout|order|puzzle_s`. Schedule it the same way as `Website: weekly checkout and puzzles`.
 
 Each schedule stops after 12 months at most, or when the person who made it loses access. Renew them at [handover](handover.md).
 

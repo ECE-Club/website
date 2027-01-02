@@ -31,8 +31,9 @@ export function trackPage({ pathname, search }) {
   const first = !started;
   if (first) start();
   gtag('set', { page_location: `https://${LIVE_HOST}${pathname}${isPrivate ? '' : search}` });
-  if (first) gtag('config', GA_ID, { send_page_view: false, allow_google_signals: false });
-  if (!isPrivate) gtag('event', 'page_view');
+  // `config` counts the first page itself
+  if (first) gtag('config', GA_ID, { allow_google_signals: false });
+  else if (!isPrivate) gtag('event', 'page_view');
 }
 
 // Never pass a name, email, order code or anything typed.
