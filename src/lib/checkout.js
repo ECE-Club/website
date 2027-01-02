@@ -46,9 +46,12 @@ export const salePage = (sale) => {
   return sale.kind === 'merch' ? '/merch' : '/events';
 };
 
+// Written this way because the build turns /\p{L}/u into 8 KB of letters each time.
+const LETTER = new RegExp('\\p{L}', 'u');
+
 // Questions whose answer has a set form: [label, form, what to say when it is wrong, hint]
 const FORMS = [
-  [/^(first|last) name$/i, /\p{L}/u, 'Enter your name', 'As on your TCard.'],
+  [/^(first|last) name$/i, LETTER, 'Enter your name', 'As on your TCard.'],
   [/^student number/i, /^\d{8,10}$/, 'Enter the student number on your TCard, digits only', 'The digits on your TCard.'],
   [/^utorid/i, /^[a-z][a-z0-9]{2,9}$/i, 'Enter your UTORid: letters and numbers, with no spaces or @', 'The name you sign in to ACORN and Quercus with. Never give us your password.'],
 ];
@@ -119,7 +122,7 @@ export function detailErrors(sale, form) {
 
   // first and last, with any middle names between; the script checks the same
   const fullName = (id, name, value = '') => check(id, name,
-    value.split(/\s+/).filter((word) => /\p{L}/u.test(word)).length >= 2 ? '' : 'Enter a first and last name');
+    value.split(/\s+/).filter((word) => LETTER.test(word)).length >= 2 ? '' : 'Enter a first and last name');
 
   const buyerType = buyerTypeOf(sale, form);
   if (buyerType === 'guest') {

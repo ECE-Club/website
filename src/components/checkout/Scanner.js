@@ -75,7 +75,7 @@ export default function Scanner({ skip, onToken, onStop }) {
     <>
       {problem ? (
         <Notice kind="stop" title="The camera did not start">
-          Allow camera access for this site in your browser settings, or scan the ticket with your phone’s camera app.
+          Allow camera access for this site in your browser settings, or reload the page. Your phone’s camera app can scan the ticket too.
         </Notice>
       ) : (
         <>

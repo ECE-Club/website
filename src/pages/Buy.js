@@ -9,9 +9,12 @@ import useAnswer, { keepAnswer } from '../components/checkout/useAnswer';
 import { Button, ButtonLink, H1, Notice, Screen, Steps, Text, Waiting } from '../components/checkout/ui';
 import { chosenLines, detailErrors, orderRequest, salePage, tooLong } from '../lib/checkout';
 import callWithRetry from '../lib/retry';
+import { readJson, write } from '../lib/storage';
+import uuid from '../lib/uuid';
 
 const TITLE = 'Tickets and merch';
 const MINUTES = 8;
+const MORE_MINUTES = 2;
 // The steps are in the address, so the browser's Back and Forward move between them and a refresh stays put.
 const STEPS = ['', '#details', '#pay'];
 const storageKey = (slug) => `checkout:${slug}`;
@@ -19,17 +22,17 @@ const storageKey = (slug) => `checkout:${slug}`;
 // The token is made when checkout opens. With the typed details it survives a refresh,
 // so sending again gets the same order back.
 const fresh = () => ({
-  token: window.crypto.randomUUID(), placed: '', sent: '', until: 0, counts: {}, buyerType: 'student', name: '', email: '', phone: '',
+  token: uuid(), placed: '', sent: '', until: 0, counts: {}, buyerType: 'student', name: '', email: '', phone: '',
   hostName: '', hostEmail: '', discountCode: '', agreed: false, people: {},
 });
 
 function useSavedForm(slug) {
-  const [form, setForm] = useState(() => ({ ...fresh(), ...JSON.parse(sessionStorage.getItem(storageKey(slug))) }));
+  const [form, setForm] = useState(() => ({ ...fresh(), ...readJson('sessionStorage', storageKey(slug)) }));
   const latest = useRef(form);
   // Saved at once, not in an effect: placing an order leaves the page before an effect would run.
   const replace = useCallback((next) => {
     latest.current = next;
-    sessionStorage.setItem(storageKey(slug), JSON.stringify(next));
+    write('sessionStorage', storageKey(slug), JSON.stringify(next));
     setForm(next);
   }, [slug]);
   useEffect(() => replace(latest.current), [replace]);
@@ -50,7 +53,22 @@ function closedHeading(sale) {
   return sale.kind === 'ticket' ? 'Ticket sales are closed' : 'Sales are closed';
 }
 
+const LATE_MS = 10 * 60000;
+
 function NotOnSale({ sale, onCheck }) {
+  // Asks by itself when sales open, a few seconds apart for different people. This device's clock may be fast,
+  // so it goes on asking for a while. A sale that is only announced can have an Opens long past.
+  useEffect(() => {
+    const opens = Date.parse(sale.opens);
+    if (sale.state !== 'early' || !(Date.now() - opens < LATE_MS)) return undefined;
+    const at = Math.max(opens, Date.now() + 15000 * (Date.now() >= opens)) + Math.random() * 5000;
+    const timer = setInterval(() => {
+      if (Date.now() < at) return;
+      clearInterval(timer);
+      onCheck();
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [sale, onCheck]);
   return (
     <>
       <H1>{closedHeading(sale)}</H1>
@@ -107,7 +125,8 @@ function Checkout({ sale, form, update, startOver, reload }) {
   useEffect(() => { window.scrollTo(0, 0); }, [step]);
 
   const open = (answer) => {
-    update({ placed: answer.order.token, sent: '', until: 0 });
+    // The typed details are not kept: this may be a shared computer.
+    update({ ...fresh(), placed: answer.order.token });
     keepAnswer('view', answer.order.token, answer);
     // Back from the order does not return to the payment step
     navigate(`/order#${answer.order.token}`, { replace: true });
@@ -119,10 +138,10 @@ function Checkout({ sale, form, update, startOver, reload }) {
     setSending(true);
     const found = await callWithRetry('view', { token: form.token });
     busy.current = false;
-    if (!alive.current) return true;
+    if (!alive.current) return { ok: true };
     setSending(false);
     if (found.ok) open(found);
-    return found.ok;
+    return found;
   };
   const opened = useRef(false);
   useEffect(() => {
@@ -133,7 +152,16 @@ function Checkout({ sale, form, update, startOver, reload }) {
   }, []);
 
   const timeUp = async () => {
-    if (form.sent && await findSent()) return;
+    if (form.sent) {
+      const found = await findSent();
+      if (found.ok) return;
+      // Nobody is told that nothing was ordered unless the script said so.
+      if (found.reason !== 'not_found') {
+        setProblem('We could not check if your order was saved. Look for our email, or try again, before you order anything else.');
+        update({ until: Date.now() + MORE_MINUTES * 60000 });
+        return;
+      }
+    }
     startOver();
     navigate(salePage(sale), { replace: true, state: { timeUp: MINUTES } });
   };
@@ -156,7 +184,7 @@ function Checkout({ sale, form, update, startOver, reload }) {
   const place = async (captcha) => {
     if (busy.current) return; // a second tap before the button greys out
     // `first` is an order already saved: what is on screen now goes as a second one
-    const request = orderRequest(sale, first ? { ...form, token: window.crypto.randomUUID() } : form, captcha);
+    const request = orderRequest(sale, first ? { ...form, token: uuid() } : form, captcha);
     if (tooLong(request)) {
       setProblem('Your answers are too long to send. Make them shorter and try again.');
       return;
@@ -171,7 +199,7 @@ function Checkout({ sale, form, update, startOver, reload }) {
     const answer = await send(request, first ? '' : form.sent);
     busy.current = false;
     if (!alive.current) {
-      if (answer.ok && !answer.changed) update({ placed: answer.order.token, sent: '', until: 0 });
+      if (answer.ok && !answer.changed) update({ ...fresh(), placed: answer.order.token });
       return;
     }
     setSending(false);
@@ -193,7 +221,7 @@ function Checkout({ sale, form, update, startOver, reload }) {
       <Steps current={step} kind={sale.kind} />
       {form.until > 0 && !sending && <TimeLeft until={form.until} onEnd={timeUp} />}
       {sending && <Placing />}
-      {step === 0 && problem && <Notice kind="stop" title={problem} />}
+      {step < 2 && problem && <Notice kind="stop" title={problem} />}
       {step === 0 && (
         <Choose sale={sale} counts={form.counts} onCount={(counts) => { setProblem(''); update({ counts }); }} onNext={forward} />
       )}

@@ -32,3 +32,27 @@ test('a sale opens by itself at its time for people already on the page', async 
   expect(screen.getByText('ready 3 open early early')).toBeInTheDocument();
   jest.useRealTimers();
 });
+
+test('a sale opens as soon as a sleeping device wakes up', async () => {
+  jest.useFakeTimers().setSystemTime(new Date('2099-02-11T20:00:00-05:00'));
+  callOrders.mockResolvedValue({ ok: true, sales: [{ state: 'early', opens: '2099-02-12T05:00:00.000Z' }] });
+  render(<Show />);
+  await act(async () => {});
+  // The clock moves on, but timers stood still
+  jest.setSystemTime(new Date('2099-02-12T00:05:00-05:00'));
+  act(() => jest.advanceTimersByTime(1000));
+  expect(screen.getByText('ready 1 open')).toBeInTheDocument();
+  jest.useRealTimers();
+});
+
+test('a page left open asks again after a failure', async () => {
+  jest.useFakeTimers().setSystemTime(new Date('2099-03-01T12:00:00-05:00'));
+  callOrders.mockResolvedValue({ ok: false, reason: 'busy' });
+  render(<Show />);
+  await act(async () => {});
+  expect(screen.getByText('failed 0')).toBeInTheDocument();
+  callOrders.mockResolvedValue({ ok: true, sales: [{}] });
+  await act(async () => { jest.advanceTimersByTime(70000); });
+  expect(screen.getByText('ready 1')).toBeInTheDocument();
+  jest.useRealTimers();
+});

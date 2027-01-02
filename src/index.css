@@ -6,7 +6,8 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-html, body {
+/* Not on body too: the clock in the checkout would then scroll away instead of staying in view. */
+html {
   overflow-x: hidden;
 }
 
