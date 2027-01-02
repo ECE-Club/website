@@ -363,11 +363,13 @@ This works the same on Windows, Mac and Linux. Everything the project needs is i
 3. Run:
 
 ```
-git clone https://github.com/ECE-Club/website.git
+git clone --depth 1 --no-single-branch https://github.com/ECE-Club/website.git
 cd website
 npm ci
 npm start
 ```
+
+`--depth 1` leaves out the old history, which is over 1 GB. To get it later, run `git fetch --unshallow`.
 
 The site opens at http://localhost:3000 and reloads as you edit. You need no passwords or keys.
 

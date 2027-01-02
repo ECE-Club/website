@@ -6,7 +6,7 @@ test('the Lines lookup columns warn before an edit, once however often setup run
   const protections = [{ getDescription: () => 'theirs', remove: () => assert.fail('removed an exec\'s protection') }];
   const headings = ['Order', 'Sale', 'Status'];
   const sheet = {
-    getName: () => 'Lines', getLastColumn: () => 3, getProtections: () => protections.slice(),
+    getName: () => 'Lines', getLastColumn: () => 3, getMaxRows: () => 1000, getProtections: () => protections.slice(),
     getRange: (a1, column) => (column ? { getValues: () => [headings] } : { protect: () => {
       const protection = {
         range: a1,
