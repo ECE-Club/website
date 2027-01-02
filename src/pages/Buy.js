@@ -10,6 +10,7 @@ import { Button, ButtonLink, H1, Notice, Screen, Steps, Text, Waiting } from '..
 import { chosenLines, detailErrors, orderRequest, salePage, tooLong } from '../lib/checkout';
 import callWithRetry from '../lib/retry';
 import { readJson, write } from '../lib/storage';
+import { track } from '../lib/track';
 import uuid from '../lib/uuid';
 
 const TITLE = 'Tickets and merch';
@@ -17,6 +18,7 @@ const MINUTES = 8;
 const MORE_MINUTES = 2;
 // The steps are in the address, so the browser's Back and Forward move between them and a refresh stays put.
 const STEPS = ['', '#details', '#pay'];
+const STEP_EVENTS = ['checkout_opened', 'checkout_details', 'checkout_payment'];
 const storageKey = (slug) => `checkout:${slug}`;
 
 // The token is made when checkout opens. With the typed details it survives a refresh,
@@ -122,9 +124,13 @@ function Checkout({ sale, form, update, startOver, reload }) {
     alive.current = true;
     return () => { alive.current = false; };
   }, []);
-  useEffect(() => { window.scrollTo(0, 0); }, [step]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    track(STEP_EVENTS[step]);
+  }, [step]);
 
   const open = (answer) => {
+    track('order_placed');
     // The typed details are not kept: this may be a shared computer.
     update({ ...fresh(), placed: answer.order.token });
     keepAnswer('view', answer.order.token, answer);
@@ -162,6 +168,7 @@ function Checkout({ sale, form, update, startOver, reload }) {
         return;
       }
     }
+    track('checkout_time_up');
     startOver();
     navigate(salePage(sale), { replace: true, state: { timeUp: MINUTES } });
   };
@@ -199,7 +206,10 @@ function Checkout({ sale, form, update, startOver, reload }) {
     const answer = await send(request, first ? '' : form.sent);
     busy.current = false;
     if (!alive.current) {
-      if (answer.ok && !answer.changed) update({ ...fresh(), placed: answer.order.token });
+      if (answer.ok && !answer.changed) {
+        track('order_placed');
+        update({ ...fresh(), placed: answer.order.token });
+      }
       return;
     }
     setSending(false);
@@ -211,6 +221,7 @@ function Checkout({ sale, form, update, startOver, reload }) {
       open(answer);
       return;
     }
+    track('order_failed', { reason: answer.reason });
     if (!unclear(answer)) update({ sent: '' });
     setProblem(answer.message || 'Something went wrong. Please try again.');
     if (['sold_out', 'limit', 'not_open'].includes(answer.reason)) reload();

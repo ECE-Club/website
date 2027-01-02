@@ -5,6 +5,7 @@ import Navbar, { HEADER_HEIGHT } from './components/Navbar';
 import circuitBackground from './lib/circuitBackground';
 import TimeUp from './components/TimeUp';
 import ScrollToTop from './components/ScrollToTop';
+import PageViews from './components/PageViews';
 import NotFound from './pages/NotFound';
 import Home from './pages/Home';
 import MeetTheTeam from './pages/MeetTheTeam';
@@ -72,6 +73,7 @@ function Main() {
       <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
+      <PageViews />
     </>
   );
 

@@ -1,5 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import usePuzzleProgress from './usePuzzleProgress';
+import { track } from '../lib/track';
+
+jest.mock('../lib/track', () => ({ track: jest.fn() }));
 
 const open = (day, name = 'sample') => renderHook(() => usePuzzleProgress(name, day)).result;
 
@@ -50,4 +53,14 @@ test('works when storage is blocked or holds something unreadable', () => {
   const progress = open('2027-01-15');
   act(() => progress.current.solve({ tries: 2 }));
   expect(progress.current).toMatchObject({ solved: true, streak: 1, play: { tries: 2 } });
+});
+
+test('counts a start and a solve once a day', () => {
+  track.mockClear();
+  const progress = open('2027-01-15');
+  act(() => progress.current.setPlay({ tries: 1 }));
+  act(() => progress.current.setPlay({ tries: 2 }));
+  act(() => progress.current.solve());
+  act(() => progress.current.solve());
+  expect(track.mock.calls).toEqual([['sample_puzzle_started'], ['sample_puzzle_solved']]);
 });

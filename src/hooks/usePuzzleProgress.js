@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { currentStreak } from '../lib/puzzleDay';
+import { track } from '../lib/track';
 
 function read(key) {
   try {
@@ -27,6 +28,8 @@ export default function usePuzzleProgress(name, day) {
     // Another tab may have saved since this one opened.
     const latest = { ...saved, ...read(key) };
     const next = { ...latest, day, ...change(latest) };
+    if (latest.day !== day) track(`${name}_puzzle_started`);
+    if (next.solvedOn === day && latest.solvedOn !== day) track(`${name}_puzzle_solved`);
     setSaved(next);
     write(key, next);
   };

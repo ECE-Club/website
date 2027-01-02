@@ -2,7 +2,7 @@
 # httpdocs/.htaccess on the server. Never add Rewrite lines here: they would switch that rule off.
 # A new outside service must be added to the first rule, or browsers will block it.
 <IfModule mod_headers.c>
-  Header set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-eval' https://challenges.cloudflare.com; worker-src blob:; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://drive.google.com https://*.googleusercontent.com; connect-src 'self' https://script.google.com https://docs.google.com https://*.googleusercontent.com https://godbolt.org https://wandbox.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+  Header set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-eval' https://challenges.cloudflare.com https://www.googletagmanager.com; worker-src blob:; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://drive.google.com https://*.googleusercontent.com https://www.googletagmanager.com https://*.google-analytics.com; connect-src 'self' https://script.google.com https://docs.google.com https://*.googleusercontent.com https://godbolt.org https://wandbox.org https://www.googletagmanager.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
   Header set Strict-Transport-Security "max-age=2592000"
   Header set X-Content-Type-Options "nosniff"
   Header set Referrer-Policy "strict-origin-when-cross-origin"
