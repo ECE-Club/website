@@ -168,7 +168,7 @@ The same as a paid event, but the Slug must be exactly `dinner-dance-` or `iron-
 1. **Sales:** Slug such as `hoodie-2027`, Name, Type `Merch`, Kind `merch`, Status, Image.
 2. **Items:** a row for each size: Sale (the Slug), Name, Option (the size), Price, and Limit (how many you have).
 
-When someone picks it up, scan their QR code, or write the date in Collected At in Orders. [Full steps](docs/operate.md#merch)
+The club emails each buyer to set a pickup time: the daily email lists who is waiting. When someone picks it up, scan their QR code, or write the date in Collected At in Orders. [Full steps](docs/operate.md#merch)
 
 ### Lockers
 

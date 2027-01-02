@@ -111,7 +111,7 @@ const WORDS = {
     const merch = kindOfOrder(order) === 'merch';
     return [`Paid: ${saleName} order ${order.Code}`, merch ? 'Thank you, it is yours!' : 'You are in!', [
       `Hi ${firstName(order.Name)}, we have received your payment. Thank you!`,
-      merch ? 'Open your pickup code below and bring your ID when you collect your order.' : 'Each ticket is on its way by email to its holder. We cannot wait to see you.',
+      merch ? `We will email you soon to set a pickup time, in the ${key('ECE Club room or the Common Room (BA1120)')}. When you come, bring your ID and open your pickup code below.` : 'Each ticket is on its way by email to its holder. We cannot wait to see you.',
     ], merch ? 'Open your pickup code' : 'See your order', `${site}/${merch ? 'ticket' : 'order'}#${order.Token}`];
   },
   void: ({ order, saleName, site }) => (isRsvpOrder(order) ? [`Cancelled: your RSVP for ${saleName}`, 'Your RSVP is cancelled', [

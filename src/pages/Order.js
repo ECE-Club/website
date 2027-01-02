@@ -191,7 +191,7 @@ function Paid({ order }) {
   return (
     <>
       <Steps current={3} kind={order.kind} />
-      <Notice kind="ok" title={locker ? 'Payment received. The locker is yours.' : merch ? 'Payment received. Your order is ready.' : `Payment received. Your ${count === 1 ? 'ticket is' : 'tickets are'} ready.`}>
+      <Notice kind="ok" title={locker ? 'Payment received. The locker is yours.' : merch ? 'Payment received. Your order is confirmed.' : `Payment received. Your ${count === 1 ? 'ticket is' : 'tickets are'} ready.`}>
         {order.total > 0 ? `We received your ${money(order.total)}.` : 'There was nothing to pay.'}
       </Notice>
       {locker && order.lines.map((line) => (
@@ -204,7 +204,11 @@ function Paid({ order }) {
       {!locker && (merch ? (
         <>
           <H1>Your pickup code</H1>
-          {order.collectedAt && <Text>This order has been collected.</Text>}
+          {order.collectedAt ? <Text>This order has been collected.</Text> : (
+            <Notice kind="info" title="We will email you to set a pickup time">
+              Pickup is in the ECE Club room or the Common Room (BA1120). Bring your ID and this code.
+            </Notice>
+          )}
           <ButtonLink to={`/ticket#${order.token}`}>Open pickup code</ButtonLink>
           <YourOrder order={order} />
         </>

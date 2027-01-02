@@ -142,6 +142,13 @@ function saleLine(db, sale, now) {
   return `${sale.Name} (${{ merch: 'merch', locker: 'lockers', rsvp: 'RSVP' }[kind] || 'tickets'}, ${bare(sale.Status)}): ${facts.join(', ')}`;
 }
 
+// Pickup is arranged by email, one buyer at a time. A Note on the order, such as the time, says it is arranged.
+function pickupsToSet(db) {
+  return db.Sales.filter((s) => bare(s.Kind) === 'merch').flatMap((sale) => db.Orders
+    .filter((o) => bare(o.Sale) === bare(sale.Slug) && bare(o.Status) === 'paid' && !o['Collected At'] && !String(o.Note || '').trim())
+    .map((o) => `Email ${o.Name} (${o.Email}) to set a pickup time for ${sale.Name}, order ${o.Code}. Then write the time in the order's Note`));
+}
+
 // What an exec needs to know each morning. Rows with a Note have been dealt with.
 // `readTo` is how far the inbox has been read, or 0 before that is switched on.
 function dailyNote(db, now, readTo) {
@@ -160,7 +167,7 @@ function dailyNote(db, now, readTo) {
   // Never the link itself: anyone holding it can use the ticket.
   const twice = repeatedIn(db.Orders, 'Code').map((orders) => `Code ${orders[0].Code} is used twice in Orders`)
     .concat(repeatedIn(db.Lines, 'Token').map((lines) => `One ticket link is on two lines: ${lines.map((l) => `${l.Order} ${l.Person}`).join(', ')}`));
-  const list = problems.map((p) => `${p.Reference}: ${p.Result}${about(p)}`).concat(twice, lockers).join('\n');
+  const list = problems.map((p) => `${p.Reference}: ${p.Result}${about(p)}`).concat(twice, lockers, pickupsToSet(db)).join('\n');
   return `${behind}${list || 'Nothing needs you today.'}\n\n${sales.map((s) => saleLine(db, s, now)).join('\n') || 'No sales are open.'}\n`;
 }
 

@@ -144,7 +144,7 @@ test('emailText: each kind of order says what was bought, in its own words', () 
   }, 'https://ece.skule.ca', 'ece@skule.ca').body;
   const tickets = [{ Item: 'Regular ticket' }, { Item: 'Regular ticket' }, { Item: 'Drink ticket (19+)' }];
   assert.match(mail('placed', 'ticket', 'waiting', tickets), /holding your tickets[^]*Tickets: 2 × Regular ticket; 1 × Drink ticket \(19\+\)/);
-  assert.match(mail('paid', 'merch', 'paid', [{ Item: 'Hoodie', Option: 'M' }]), /pickup code[^]*Items: 1 × Hoodie, M/);
+  assert.match(mail('paid', 'merch', 'paid', [{ Item: 'Hoodie', Option: 'M' }]), /email you soon to set a pickup time[^]*Common Room[^]*pickup code[^]*Items: 1 × Hoodie, M/);
   assert.match(mail('void', 'merch', 'void', []), /your items went back on sale/);
   const locker = [{ Item: 'Locker 16', Option: 'Winter 2027' }];
   assert.match(mail('reminder', 'locker', 'waiting', locker), /get your locker number as soon as/);
