@@ -85,7 +85,14 @@ Afterwards, press **Stop door check-in on this phone** on each phone, and change
 3. **Picture:** put it in Image. Several pictures get arrows. If the name is exactly the same as a product already on the Merch page, its pictures are kept and you can leave Image empty.
 4. Set Status to `open`. The **Checkout** button on the [Merch page](https://ece.skule.ca/merch) turns on.
 
-Until then the button is grey. A size that runs out shows as sold out by itself. To hand out an order, scan its QR code, or write the date in Collected At in Orders.
+Until then the button is grey. A size that runs out shows as sold out by itself.
+
+**Pickup is arranged by hand.** Buyers are told that the club will email them to set a time, in the ECE Club room or the Common Room (BA1120).
+
+1. The daily email lists each paid order that still needs a pickup time, with the buyer's name and email.
+2. Email the buyer from the club account and agree on a time and room.
+3. Write it in the order's **Note** in Orders, such as `Tuesday 3 PM, Common Room`. The order then leaves the daily list.
+4. When they come, check their ID and scan their QR code, or write the date in Collected At in Orders.
 
 ## Dinner Dance and Iron Ring
 

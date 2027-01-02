@@ -84,6 +84,7 @@ test('links to the pickup code for paid merch', async () => {
     order = { ...PAID, kind: 'merch' };
     open();
     expect(await screen.findByRole('link', { name: 'Open pickup code' })).toHaveAttribute('href', '/ticket#order-token');
+    expect(screen.getByText('We will email you to set a pickup time')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Open ticket' })).not.toBeInTheDocument();
 });
 

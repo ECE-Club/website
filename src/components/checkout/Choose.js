@@ -165,7 +165,7 @@ function Choose({ sale, counts, onCount, onNext }) {
       {merch && (
         <>
           <Notice kind="warn" title="Check your size first." />
-          <Notice kind="stop" title="Pickup only. We do not ship.">Collect it on campus.</Notice>
+          <Notice kind="stop" title="Pickup only. We do not ship.">After you pay, we email you to set a pickup time, in the ECE Club room or the Common Room (BA1120).</Notice>
         </>
       )}
       {pace.length > 0 && <Notice kind="info" title={pace[0]}>{pace[1]}</Notice>}

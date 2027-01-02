@@ -175,6 +175,11 @@ test('dailyNote: one line for each sale, in the words of tickets, merch and lock
   assert.match(note, /R1: flagged: name \(Hoodie, order C, Jo Lee\)/);
   assert.match(note, new RegExp(`Locker 1 for ${winter} is given out twice: orders E, F`));
   assert.doesNotMatch(note, /Old|Locker 9/);
+  // Only the paid merch that is neither collected nor arranged
+  assert.equal(note.match(/set a pickup time/g).length, 1);
+  assert.match(note, /^Email Jo Lee \(.*\) to set a pickup time for Hoodie, order C\. /m);
+  db.Orders[2].Note = 'Tuesday 3 PM';
+  assert.doesNotMatch(n.dailyNote(db, NOW), /set a pickup time/);
   db.Lines[6].Item = 'Lokcer 2';
   assert.match(n.dailyNote(db, NOW), /Order F has "Lokcer 2", which is not in the Lockers tab/);
 });

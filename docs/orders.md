@@ -38,7 +38,7 @@ The Sheet alone is enough to sell, confirm and admit people.
 - **Payment:** Find it in Gmail, set the order's Status to `paid` and fill Paid Reference, so the script knows it is the same payment later. Add it to Payments when you have time, so the totals still match the bank.
 - **Ticket:** Email the person from the club Gmail to say they are on the list.
 - **Door:** Open the event's filter view on Lines, find the name, check their ID and tick Admitted. To undo a tick on purpose, clear both Admitted and Used At. A row with a time but no tick shows in red and is still refused.
-- **Merch pickup:** Find the order, check ID and type the date in Collected At.
+- **Merch pickup:** Email the buyer to set a time and write it in the order's Note. When they come, check ID and type the date in Collected At.
 
 The Door tab shows the numbers paid, admitted and still to come for the sale picked in cell B1. Do not tick anything there, because its rows move.
 
