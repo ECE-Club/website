@@ -13,7 +13,7 @@ import { CYAN, MUTED, TEXT, mono } from '../theme';
 
 const PAGES = {
   home: '/', events: '/events', dinnerdance: '/dinnerdance', ironring: '/ironring', puzzles: '/puzzles', resources: '/resources',
-  team: '/meettheteam', articles: '/articles', merch: '/merch', lockers: '/lockers', contact: '/contactus', terminal: '/terminal',
+  team: '/meettheteam', merch: '/merch', lockers: '/lockers', contact: '/contactus', terminal: '/terminal',
 };
 
 function useSite() {
@@ -21,11 +21,10 @@ function useSite() {
   const events = useYearContent('Events').rows;
   const dance = useYearContent('Dinner Dance').rows;
   const merch = useYearContent('Merch').rows;
-  const articles = useYearContent('Articles').rows;
   const resources = useClubContent('Resources').rows;
   const outside = ['discord', 'instagram', 'linktree'].map((name) => [name, safeLink(links[name])]).filter(([, link]) => link);
   return {
-    site: siteFiles({ links, events, dance, merch, articles, resources }, new Date()),
+    site: siteFiles({ links, events, dance, merch, resources }, new Date()),
     places: { ...PAGES, ...Object.fromEntries(outside) },
   };
 }

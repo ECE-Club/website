@@ -14,6 +14,5 @@ export const TABS = {
   'Iron Ring Tickets': ['Name', 'Price', 'Includes', 'Show'],
   Merch: ['Name', 'Price', 'Sizes', 'Images', 'Size Guide', 'Details', 'Link', 'Available'],
   Careers: ['Group', 'Title', 'Description', 'Link', 'Last Checked', 'Show'],
-  Articles: ['Title', 'Description', 'Link', 'Image', 'Show'],
   'You Said We Did': ['Date', 'You Said', 'We Did', 'Show'],
 };

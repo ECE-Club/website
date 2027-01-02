@@ -225,12 +225,6 @@ const saved = {
     Link: 'https://docs.google.com/forms/d/e/1FAIpQLSeFSvp5z8Da6JL68OCO_t1-YCDvEXt46gaiLnDA8G4ScGi7mw/viewform?usp=dialog',
     Available: 'no',
   }),
-  Articles: rows('Articles', {
-    Title: 'Invest in Quality Cold Weather Gear',
-    Description: "To thrive in Toronto's harsh winters, it's important to invest in practical, high-quality winter gear. Stay active to support physical and mental health, with options like U of T's sports and fitness activities. Be mindful of mental health during the long, dark days—staying active, getting enough sunlight, and seeking support can help. Despite the cold, Toronto offers opportunities to embrace winter through activities like ice skating, tobogganing, and festive events.",
-    Link: 'https://drive.google.com/file/d/1-4MagaNyUgXXxYtKJdSMMOBC0igy5R6j/view?usp=sharing',
-    Image: '/imgs/article_imgs/article1alt.webp',
-  }),
 };
 
 export default saved;

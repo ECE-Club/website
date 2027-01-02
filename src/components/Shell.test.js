@@ -5,7 +5,7 @@ import Shell from './Shell';
 
 jest.mock('../data/saved', () => {
   const { default: sample } = jest.requireActual('../data/__mocks__/saved');
-  return { __esModule: true, default: { ...sample, Resources: [], Merch: [], Articles: [] } };
+  return { __esModule: true, default: { ...sample, Resources: [], Merch: [] } };
 });
 
 const start = () => render(

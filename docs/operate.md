@@ -27,7 +27,7 @@ Nearly all of it is done in one Google Sheet, **Online Order Bookkeeping**, in t
 | Open the Dinner Dance or Iron Ring | [Dinner Dance and Iron Ring](#dinner-dance-and-iron-ring) |
 | Rent out lockers | [Lockers](#lockers) |
 | Deal with a payment, refund or wrong name | [Orders guide](orders.md#everyday-jobs) |
-| Change the team page, articles, links or past events | [Changing content](content.md) |
+| Change the team page, links or past events | [Changing content](content.md) |
 | See how many people visit, and what they do | [Visitors](visitors.md) |
 | Hand over to next year's team | [Yearly handover](handover.md) |
 
@@ -136,6 +136,6 @@ The script emails the club what needs a person, then one line for each open even
 ## Where everything else is
 
 - [orders.md](orders.md): payments, refunds, emails, backups, the door, and setting up the script
-- [content.md](content.md): the team page, articles, links, past events and puzzles
+- [content.md](content.md): the team page, links, past events and puzzles
 - [handover.md](handover.md): what to do each May, and how publishing works
 - [README](../README.md): for people who change the code

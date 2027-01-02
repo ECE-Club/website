@@ -20,13 +20,12 @@ const groups = [
   { label: 'Puzzles', links: [
     { label: 'Puzzles', to: '/puzzles' },
   ] },
-  { label: 'Resources', links: [
-    { label: 'Resources', to: '/resources' },
+  { label: 'Merch', links: [
+    { label: 'Merch', to: '/merch' },
   ] },
   { label: 'Club', links: [
     { label: 'Meet The Team', to: '/meettheteam' },
-    { label: 'Articles', to: '/articles' },
-    { label: 'Merch', to: '/merch' },
+    { label: 'Resources', to: '/resources' },
     { label: 'Contact Us', to: '/contactus' },
   ] },
 ];
