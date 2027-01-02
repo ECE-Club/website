@@ -15,6 +15,7 @@ const timeOf = (value) => (value instanceof Date ? value.getTime() : Date.parse(
 // As the engine joins Lines to Orders, so rows typed by hand are found.
 const sameCode = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
 
+const isRsvpOrder = (order) => String(order.Kind).toLowerCase() === 'rsvp';
 const isTicketOrder = (order) => !['merch', 'locker'].includes(String(order.Kind).toLowerCase());
 
 function emailsOwed(db, now) {
@@ -45,7 +46,8 @@ function emailsOwed(db, now) {
     }
     if (status === 'paid') {
       if (isTicketOrder(order)) lines.filter((l) => l.Token && !l['Emailed At'] && !twice.has(l)).forEach((l) => add('ticket', [], l));
-      once('paid');
+      // Nothing was paid for an RSVP: the email with its QR code says it all.
+      if (!isRsvpOrder(order)) once('paid');
     }
     if (status === 'void') once('void');
     if (status === 'refunded') once('refunded');
@@ -89,10 +91,14 @@ const WORDS = {
     `Thank you, ${firstName(order.Name)}. We have received ${key(dollarsOf(paid))}.`,
     `Whenever you are ready, please send the remaining ${key(dollarsOf(order.Total - paid))} to ${key(payTo)} with this message: ${key(`${order.Code} ${order.Name}`)}`,
   ], 'See your order', `${site}/order#${order.Token}`],
-  ticket: ({ line, saleName, site }) => [`Your ticket for ${saleName}`, 'Your ticket is here', [
+  ticket: ({ order, line, saleName, site }) => (isRsvpOrder(order) ? [`You are on the list: ${saleName}`, 'You are on the list!', [
+    `Hi ${firstName(line.Person)}, thank you for your RSVP. We look forward to seeing you!`,
+    'Please have your QR code open when you arrive, and bring your TCard.',
+    'If you can no longer come, email us so that someone else can have your place.',
+  ], 'Open your QR code', `${site}/ticket#${line.Token}`] : [`Your ticket for ${saleName}`, 'Your ticket is here', [
     `Hi ${firstName(line.Person)}, we are so happy you are coming!`,
     'Please have your QR code open at the door, and bring your TCard or photo ID.',
-  ], 'Open your ticket', `${site}/ticket#${line.Token}`],
+  ], 'Open your ticket', `${site}/ticket#${line.Token}`]),
   paid: ({ order, lines, saleName, site }) => {
     if (kindOfOrder(order) === 'locker') {
       const [line] = lines;
@@ -108,10 +114,13 @@ const WORDS = {
       merch ? 'Open your pickup code below and bring your ID when you collect your order.' : 'Each ticket is on its way by email to its holder. We cannot wait to see you.',
     ], merch ? 'Open your pickup code' : 'See your order', `${site}/${merch ? 'ticket' : 'order'}#${order.Token}`];
   },
-  void: ({ order, saleName, site }) => [`Cancelled: ${saleName} order ${order.Code}`, 'We are sorry to miss you', [
+  void: ({ order, saleName, site }) => (isRsvpOrder(order) ? [`Cancelled: your RSVP for ${saleName}`, 'Your RSVP is cancelled', [
+    `Hi ${firstName(order.Name)}, your RSVP for ${saleName} was cancelled and your QR code no longer works.`,
+    'If this is a surprise, please email us.',
+  ], 'See all events', `${site}/events`] : [`Cancelled: ${saleName} order ${order.Code}`, 'We are sorry to miss you', [
     `Hi ${firstName(order.Name)}, we did not receive your payment in time, so the order was cancelled and your ${thingsOf(order)} went back on sale.`,
     'If you did send money, please do not worry: email us your order code and we will sort it out together.',
-  ], 'See your order', `${site}/order#${order.Token}`],
+  ], 'See your order', `${site}/order#${order.Token}`]),
   refunded: ({ order, saleName, site }) => [`Refunded: ${saleName} order ${order.Code}`, 'Your refund', [
     `Hi ${firstName(order.Name)}, this order has been refunded, so your ${thingsOf(order)} ${thingsOf(order) === 'locker' ? 'is no longer yours. Please empty it and take your lock off' : 'are no longer valid'}.`,
     'We hope to see you again soon.',
@@ -139,7 +148,8 @@ function detailRows({ kind, order, line, lines, sale, saleName, charged }) {
     rows.push(['Time', ends ? `${clock(starts)} to ${clock(ends)}` : clock(starts)]);
   }
   if (sale && sale.Venue) rows.push(['Venue', sale.Venue]);
-  if (kind === 'ticket') rows.push(['Guest', line.Person], ['Ticket', line.Option ? `${line.Item}, ${line.Option}` : line.Item]);
+  if (isRsvpOrder(order)) rows.push(['Name', order.Name]);
+  else if (kind === 'ticket') rows.push(['Guest', line.Person], ['Ticket', line.Option ? `${line.Item}, ${line.Option}` : line.Item]);
   else rows.push(['Name', order.Name], ...thingRows(order, lines), ['Total', dollarsOf(charged === undefined ? order.Total : charged)]);
   return rows;
 }
@@ -162,7 +172,7 @@ function calendarFor({ kind, order, line, sale, saleName }, link) {
   if (!mine && !(kind === 'paid' && isTicketOrder(order))) return null;
   return eventEntry({
     sale, saleName, link, uid: mine ? line.Token : order.Token,
-    title: mine ? `Ticket for ${line.Person}: ${line.Item}${line.Option ? `, ${line.Option}` : ''}` : `Order for ${order.Name}`,
+    title: isRsvpOrder(order) ? `RSVP of ${order.Name}` : mine ? `Ticket for ${line.Person}: ${line.Item}${line.Option ? `, ${line.Option}` : ''}` : `Order for ${order.Name}`,
     lines: [`Order code ${order.Code}`, 'Bring your TCard or photo ID. Open the link for your QR code:'],
   });
 }

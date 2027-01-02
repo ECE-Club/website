@@ -21,6 +21,7 @@ import TerminalPage from './pages/TerminalPage';
 import Buy from './pages/Buy';
 import Order from './pages/Order';
 import Ticket from './pages/Ticket';
+import Rsvp from './pages/Rsvp';
 import { DANCE, IRON_RING } from './lib/parties';
 
 // The header, footer and circuit background of every page except the checkout ones
@@ -45,6 +46,8 @@ function Main() {
       <Routes>
         {/* The checkout pages are white, with their own header and footer */}
         <Route path="buy/:slug" element={<Buy />} />
+        <Route path="rsvp" element={<Rsvp />} />
+        <Route path="rsvp/:slug" element={<Rsvp />} />
         <Route path="order" element={<Order />} />
         <Route path="ticket" element={<Ticket />} />
         <Route element={<SiteLayout />}>

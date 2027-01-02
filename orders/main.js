@@ -24,6 +24,7 @@ function handle(text) {
   if (!read.ok) return read;
   const request = read.request;
   if (request.action === 'sale') return sale(request.slug);
+  if (request.action === 'list') return list();
   if (request.action === 'view') return view(request.token);
   if (request.action === 'card') return startCard(request.token);
   if (request.action === 'ticket') return ticketView(readTabs(PAGE_TABS), request.token);
@@ -35,6 +36,22 @@ function handle(text) {
 function sale(slug) {
   const answer = saleView(readTabs(SALE_TABS), slug, new Date());
   if (answer.ok && !setting('STRIPE_KEY')) answer.sale.card = false;
+  return answer;
+}
+
+// Asked for by most visits to the site, so one reading of the Sheet serves a minute of them.
+function list() {
+  const cache = CacheService.getScriptCache();
+  const before = cache.get('list');
+  if (before) return JSON.parse(before);
+  const answer = listView(readTabs(SALE_TABS), new Date());
+  if (!setting('STRIPE_KEY')) answer.sales.forEach((s) => { s.card = false; });
+  try {
+    cache.put('list', JSON.stringify(answer), 60);
+  } catch (error) {
+    // Too long to keep: it is read each time instead.
+    console.error(error);
+  }
   return answer;
 }
 

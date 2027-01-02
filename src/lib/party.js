@@ -1,5 +1,5 @@
 import { parseWhen } from './events';
-import { parseDay, torontoDay, torontoTime } from './toronto';
+import { parseDay, torontoDay, torontoText, torontoTime } from './toronto';
 
 const STATUSES = ['tba', 'announced', 'on-sale', 'sold-out', 'closed'];
 
@@ -14,6 +14,20 @@ export function partyStatus(settings, now) {
   if (date && torontoDay(now) > date.toISOString().slice(0, 10)) return 'over';
   const status = settings.status?.trim().toLowerCase();
   return STATUSES.includes(status) ? status : 'tba';
+}
+
+const clock = (value) => new Date(value).toLocaleTimeString('en-US', { timeZone: 'America/Toronto', hour: 'numeric', minute: '2-digit' }).replace(/\u202f/g, ' ');
+const SALE_STATUS = { open: 'on-sale', sold_out: 'sold-out', early: 'announced' };
+
+// What the order Sheet says about a party, in the words of the saved table. Blanks are left out.
+export function partySettings({ slug, state, starts, ends, venue, details }) {
+  return {
+    status: SALE_STATUS[state] || 'closed',
+    'ticket link': `https://ece.skule.ca/buy/${slug}`,
+    ...(starts && { date: torontoText(starts), times: ends ? `${clock(starts)} to ${clock(ends)}` : clock(starts) }),
+    ...(venue && { venue, address: '' }),
+    ...(details && { note: details }),
+  };
 }
 
 export function formatDate(value) {

@@ -1,11 +1,12 @@
 import React from 'react';
-import { Typography } from '@mui/material';
+import { Link } from 'react-router-dom';
+import { Button, Typography } from '@mui/material';
 import Page from '../components/Page';
 import Note from '../components/Note';
 import EventCard from '../components/EventCard';
 import ExternalLink from '../components/ExternalLink';
 import { TraceItem } from '../components/Trace';
-import { CYAN, SOFT, itemTitle, mono, sectionTitle } from '../theme';
+import { CYAN, SOFT, itemTitle, mono, primaryBtn, sectionTitle } from '../theme';
 import useContent from '../hooks/useContent';
 import useEvents from '../hooks/useEvents';
 import { useLinks } from '../hooks/useSiteContent';
@@ -62,6 +63,9 @@ export default function Events() {
       {announcements.length > 0 && <Heading>Announcements</Heading>}
       {announcements.map((announcement) => <EventCard key={announcement.title} event={announcement} />)}
       <Heading>Upcoming</Heading>
+      {upcoming.filter(({ sale }) => sale?.kind === 'rsvp' && sale.state === 'open').length > 1 && (
+        <TraceItem><Button component={Link} to="/rsvp" sx={primaryBtn}>Choose an event to RSVP for</Button></TraceItem>
+      )}
       <Upcoming status={status} events={upcoming} />
       <Heading>Past</Heading>
       {pastEvents(past)}

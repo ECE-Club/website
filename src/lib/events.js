@@ -1,5 +1,5 @@
 import { isShown } from './drive';
-import { parseDay, torontoDay, torontoTime } from './toronto';
+import { parseDay, torontoDay, torontoText, torontoTime } from './toronto';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -29,7 +29,35 @@ const cardFields = (row) => ({
   linkLabel: row['Link Label'],
   image: row.Image,
   photos: row.Photos,
+  sale: row.sale,
 });
+
+// An event from the order Sheet as a row of the Events table. Its first picture is the card's, the rest are photos.
+function saleRow(sale) {
+  const [image, ...photos] = sale.image.split(',').map((picture) => picture.trim());
+  return {
+    Title: sale.name, Start: torontoText(sale.starts), End: sale.ends && torontoText(sale.ends), Location: sale.venue, Description: sale.details,
+    Image: image, Photos: photos.join(', '), Type: sale.type, Show: 'yes', sale,
+  };
+}
+
+const sameEvent = (a, b) => a.Title?.trim().toLowerCase() === b.Title.trim().toLowerCase()
+  || (Boolean(a.Type) && a.Type.toLowerCase() === b.Type.toLowerCase() && a.Start?.slice(0, 10) === b.Start.slice(0, 10));
+
+// The saved events with the Sheet's own added. An event in both is one event: what the Sheet says wins, and its blanks are filled.
+export function withSales(rows, sales) {
+  const added = sales.filter((sale) => ['rsvp', 'ticket'].includes(sale.kind) && sale.starts).map(saleRow);
+  const filled = (row) => Object.fromEntries(Object.entries(row).filter(([, value]) => value));
+  return [
+    ...rows.map((row) => {
+      const match = added.find((other) => sameEvent(row, other));
+      // A ticket sale's Details are notes for its own page, such as when the doors open.
+      const kept = match?.sale.kind === 'ticket' && row.Description ? { Description: row.Description } : {};
+      return match ? { ...row, ...filled(match), ...kept } : row;
+    }),
+    ...added.filter((other) => !rows.some((row) => sameEvent(row, other))),
+  ];
+}
 
 export function findAnnouncements(rows) {
   return rows.filter((row) => row.Title && isShown(row) && hasType(row, 'announcement')).map(cardFields);

@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Typography } from '@mui/material';
 import { ArrowForward, ArrowBack } from '@mui/icons-material';
 import Page from '../components/Page';
@@ -6,16 +7,39 @@ import Card from '../components/Card';
 import ExternalLink from '../components/ExternalLink';
 import { TraceItem } from '../components/Trace';
 import Note, { emptyNote } from '../components/Note';
+import useSales from '../hooks/useSales';
 import { useLinks, useYearContent } from '../hooks/useSiteContent';
+import { price, shownPrice } from '../components/checkout/Choose';
 import { pictures, safeLink } from '../lib/drive';
-import { CYAN, INK, TEXT, MUTED, display, body, mono, primaryBtn, ghostBtn, sectionTitle } from '../theme';
+import { CYAN, INK, LINE, TEXT, MUTED, display, body, mono, primaryBtn, ghostBtn, sectionTitle } from '../theme';
 
 const arrow = {
     position: 'absolute', top: '50%', transform: 'translateY(-50%)',
     color: TEXT, bgcolor: INK, borderRadius: '4px', '&:hover': { bgcolor: INK, color: CYAN },
 };
 const picture = { display: 'block', width: '100%', height: 'auto', bgcolor: 'white', borderRadius: '4px' };
-const isAvailable = (product) => product.Available?.toLowerCase() === 'yes';
+// On sale through our own checkout, or through a saved link
+const isAvailable = ({ sale, Available, Link: link }) => (sale ? sale.state === 'open' : Available?.toLowerCase() === 'yes' && Boolean(safeLink(link)));
+const CLOSED = { sold_out: 'Sold out.', early: 'Not on sale yet.', paused: 'Sales are paused.' };
+const greyedOut = { '&.Mui-disabled': { bgcolor: LINE, borderColor: LINE, color: MUTED } };
+
+function priceOf(sale) {
+  const prices = sale.items.map((item) => shownPrice(sale, item));
+  if (!prices.length) return '';
+  const least = Math.min(...prices);
+  return `${least < Math.max(...prices) ? 'From ' : ''}${price(least)} CAD`;
+}
+
+// The saved products with the order Sheet's merch added. One with the same name is the same product.
+function withSales(rows, sales) {
+  const merch = sales.filter(({ kind }) => kind === 'merch');
+  const same = (row, sale) => row.Name.trim().toLowerCase() === sale.name.trim().toLowerCase();
+  const fromSale = (sale) => ({ sale, Name: sale.name, About: sale.details, ...(priceOf(sale) && { Price: priceOf(sale) }), ...(sale.image && { Images: sale.image }) });
+  return [
+    ...rows.map((row) => { const sale = merch.find((one) => same(row, one)); return sale ? { ...row, ...fromSale(sale) } : row; }),
+    ...merch.filter((sale) => !rows.some((row) => same(row, sale))).map(fromSale),
+  ];
+}
 
 function ProductDetails({ name, details, sizeGuide, open, onClose }) {
     return (
@@ -46,7 +70,8 @@ function ProductCard({ product }) {
     const images = pictures(product.Images);
     const [details] = pictures(product.Details);
     const [sizeGuide] = pictures(product['Size Guide']);
-    const link = safeLink(product.Link);
+    const { sale } = product;
+    const checkout = sale ? { component: Link, to: `/buy/${sale.slug}` } : { component: ExternalLink, href: safeLink(product.Link) };
     const step = (by) => setImageIndex((index) => (index + by + images.length) % images.length);
 
     return (
@@ -71,9 +96,10 @@ function ProductCard({ product }) {
                 {product.Name}
             </Typography>
             <Typography sx={{ ...mono, color: TEXT, fontSize: 16, mt: 0.5 }}>{product.Price}</Typography>
+            {product.About && <Typography sx={{ ...body, color: TEXT, mt: 1, lineHeight: 1.6, whiteSpace: 'pre-line' }}>{product.About}</Typography>}
             {!isAvailable(product) && (
                 <Typography sx={{ ...body, color: MUTED, mt: 1.5, lineHeight: 1.6 }}>
-                    Sales are closed. Follow us on{' '}
+                    {CLOSED[sale?.state] || 'Sales are closed.'} Follow us on{' '}
                     <ExternalLink href={instagram} style={{ color: CYAN }}>Instagram</ExternalLink>
                     {' '}for the next drop.
                 </Typography>
@@ -82,11 +108,9 @@ function ProductCard({ product }) {
                 {(details || sizeGuide) && (
                     <Button onClick={() => setOpenDetails(true)} sx={ghostBtn}>View Details</Button>
                 )}
-                {isAvailable(product) && link && (
-                    <Button component={ExternalLink} href={link} sx={primaryBtn}>
-                        Buy Now
-                    </Button>
-                )}
+                {isAvailable(product)
+                    ? <Button {...checkout} sx={primaryBtn}>Checkout</Button>
+                    : <Button disabled sx={{ ...primaryBtn, ...greyedOut }}>Checkout</Button>}
             </Box>
             <ProductDetails name={product.Name} details={details} sizeGuide={sizeGuide}
                 open={openDetails} onClose={() => setOpenDetails(false)} />
@@ -96,7 +120,8 @@ function ProductCard({ product }) {
 
 function Merch() {
     const { rows, status } = useYearContent('Merch');
-    const products = rows.filter((product) => product.Name);
+    const { sales } = useSales();
+    const products = withSales(rows.filter((product) => product.Name), sales);
     const onSale = products.some(isAvailable);
     const productsRef = useRef(null);
 

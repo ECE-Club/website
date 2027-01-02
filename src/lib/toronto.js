@@ -16,6 +16,12 @@ function wallClock(instant) {
   return Date.parse(`${part.year}-${part.month}-${part.day}T${part.hour}:${part.minute}:00Z`);
 }
 
+// "2027-02-12 20:00" on a Toronto clock, the way dates are written in the tables. At midnight, only the day.
+export function torontoText(instant) {
+  const at = new Date(instant);
+  return Number.isNaN(at.getTime()) ? '' : new Date(wallClock(at)).toISOString().slice(0, 16).replace('T', ' ').replace(' 00:00', '');
+}
+
 // startHour is when a new day begins on the Toronto clock.
 export function torontoDay(now, startHour = 0) {
   return new Date(wallClock(now) - startHour * 3600000).toISOString().slice(0, 10);

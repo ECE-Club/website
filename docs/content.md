@@ -1,10 +1,14 @@
 # Changing content
 
+**Coming events, RSVPs, merch, parties and lockers are not changed here.** They are rows in the order Sheet: see [Running the website](operate.md). This guide is for what is kept in the code: the team page, articles, links, announcements, past events and puzzles.
+
 Content is kept apart from the pages, as tables with named columns. Dates sort themselves: an event moves from Upcoming to Past on its own.
 
-You do not need to install anything. In every guide below you can edit on GitHub: open the file on the `dev` branch, press the pencil, and when you save choose **Create a new branch** and open a pull request into `dev`. To add a picture, open its folder and use **Add file, Upload files**. GitHub checks your change. It is on the live site after the next release, see "How a change goes live" in the [README](../README.md).
+You do not need to install anything. In every guide below you can edit on GitHub: open the file, press the pencil, and when you save choose **Create a new branch** and open a pull request. To add a picture, open its folder and use **Add file, Upload files**. GitHub checks your change. It is on the live site a few minutes after it is merged, see "How a change goes live" in the [README](../README.md).
 
-## Add or edit an event
+## Add or edit an event kept in the code
+
+Put a new event in the order Sheet instead: it needs no pull request. Use this for an announcement, or for the words and photos of a past event. If an event is in both with the same name, the Sheet wins.
 
 1. **Picture (optional).** Shrink it first, for example at [squoosh.app](https://squoosh.app): WebP, about 480 px wide. Put it in `public/imgs/event_icons`.
 2. **Text.** In `src/data/saved.js`, find `Events: rows('Events',` and copy this in below it. To edit an event, change its text there instead.
@@ -52,11 +56,10 @@ To take an event down, add `Show: 'no',`.
 | Events and announcements | Events |
 | Email, Instagram, Discord, Linktree | Links |
 | Resources page | Resources |
-| Merch page | Merch |
+| Merch page: details and size guide of saved products | Merch. Price, sizes and Checkout come from the order Sheet |
 | Articles page | Articles |
 | Coding puzzle | No tab: the list in `src/data/codingProblems.js` |
-| Dinner Dance page | Dinner Dance, Dinner Dance Tickets |
-| Iron Ring page | Iron Ring, Iron Ring Tickets |
+| Dinner Dance and Iron Ring, until their row in the order Sheet is announced | Dinner Dance, Dinner Dance Tickets, Iron Ring, Iron Ring Tickets |
 | Meet the Team | The team's own Google Sheet, see "Change the team page" above |
 
 These tables are in `src/data/saved.js`. Change a row there and open a pull request: see "How a change goes live" in the [README](../README.md). The tests check that dates can be read, links are valid and pictures exist.
@@ -88,8 +91,8 @@ JavaScript runs in the visitor's browser. The other languages run on two free pu
 - **Type** (Events): `Announcement` for a notice at the top of the page, which needs no date. `Dinner Dance` or `Iron Ring` adds the event to that page's past years. Otherwise leave it empty.
 - **Images:** put the picture in `public/imgs` and write its path, such as `/imgs/event_icons/PingPong.webp`. Shrink them first: about 480 px wide for an event picture, 1600 px for a photo, and always under 300 KB. The club's originals are in Event Photos on the shared drive.
 - **Photos** (Events): pictures of what happened, shown under the summary. Separate several with commas.
-- **Available** (Merch): `yes` shows the Buy button.
-- **Dinner Dance and Iron Ring status:** `tba`, `announced`, `on-sale`, `sold-out` or `closed`. The ticket button is grey until the status is `on-sale` and `ticket link` starts with `https:`. Put the start time in `date` (`2027-02-12 20:00`). The homepage banner counts down to that time and goes away after it. After the date, the page thanks people for coming by itself. On May 1 both pages move to next year by themselves (2T7 becomes 2T8) and stop showing the old date, place, prices and ticket link. They say the date is to be announced until you fill in the new one.
+- **Available** (Merch): `yes` turns on Checkout with the address in `Link`, for something sold elsewhere. Leave it `no` for products sold from the order Sheet.
+- **Dinner Dance and Iron Ring status:** use the order Sheet, see [Running the website](operate.md#dinner-dance-and-iron-ring). Only to sell somewhere else: `tba`, `announced`, `on-sale`, `sold-out` or `closed`. The ticket button is grey until the status is `on-sale` and `ticket link` starts with `https:`. Put the start time in `date` (`2027-02-12 20:00`). The homepage banner counts down to that time and goes away after it. After the date, the page thanks people for coming by itself. On May 1 both pages move to next year by themselves (2T7 becomes 2T8) and stop showing the old date, place, prices and ticket link. They say the date is to be announced until you fill in the new one.
 
 Only post photos of people who agreed to it.
 

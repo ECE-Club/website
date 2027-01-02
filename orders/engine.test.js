@@ -143,8 +143,8 @@ test('saleView shows what is left, in the agreed shape, without buyers', () => {
   assert.deepEqual(out.sale, {
     slug: 'dance', name: 'Test Dance', type: 'Dinner Dance', kind: 'ticket', state: 'open',
     opens: '2027-01-01T00:00:00.000Z', closes: '2027-02-01T00:00:00.000Z', details: '',
-    etransferDiscount: 5, discountPer: 'item', card: true, guests: true, questions: ['Meal', 'Table'],
-    maxPerOrder: 5, left: 9, items: [{ name: 'Ticket', option: '', price: 130, left: 2 }],
+    etransferDiscount: 5, discountPer: 'item', card: true, guests: true, starts: '', ends: '', venue: '', image: '', questions: ['Meal', 'Table'],
+    maxPerOrder: 5, left: 9, items: [{ name: 'Ticket', option: '', price: 130, details: '', left: 2 }],
     capacity: 10, sold: 0, soldToday: 0,
   });
   assert.doesNotMatch(JSON.stringify(out), /John|Pat|example/);
@@ -649,4 +649,63 @@ test('orderView says a flagged payment is being checked, and nothing else about 
   assert.equal(view([Object.assign({}, row, { Result: 'partial' })]).checking, false);
   assert.equal(view([Object.assign({}, row, { 'Order Code': '' })]).checking, false);
   assert.equal(view([row], 'paid').checking, false);
+});
+
+// RSVPs
+const talk = (over) => sale({ Slug: 'talk', Name: 'PEY Talk', Kind: 'rsvp', Opens: '', Closes: '', 'Event Starts': '2027-01-20T23:00:00Z', 'Event Ends': '2027-01-21T01:00:00Z', Venue: 'BA1120', Questions: '', ...over });
+const ANSWERS = { 'First name': 'Jo Ann', 'Last name': 'Doe; Roe', UTORid: 'doejo1', 'Student number': '1001234567' };
+const rsvp = (over = {}, answers = {}) => {
+  const email = over.email || 'jo@mail.utoronto.ca';
+  return request({ slug: 'talk', buyerType: '', name: 'Jo Ann Doe', email, lines: [line({ item: 'RSVP', person: 'Jo Ann Doe', email, answers: { ...ANSWERS, ...answers } })], ...over });
+};
+
+test('an RSVP needs no item, costs nothing and is on the list at once', () => {
+  const data = db({ Sales: [talk({ Questions: 'Dietary restrictions; UTORid' })] });
+  const view = e.saleView(data, 'talk', NOW).sale;
+  assert.deepEqual(view.questions, ['First name', 'Last name', 'UTORid', 'Student number', 'Dietary restrictions']);
+  assert.deepEqual([view.state, view.maxPerOrder, view.items.length, view.starts, view.venue], ['open', 1, 1, '2027-01-20T23:00:00.000Z', 'BA1120']);
+  assert.equal(place(data, rsvp()).message, 'Please answer every question.');
+  const out = place(data, rsvp({}, { 'Dietary restrictions': 'None' }));
+  assert.deepEqual([out.order.status, out.order.total, Boolean(out.order.lines[0].token)], ['paid', 0, true]);
+  assert.equal(data.Lines[0].Answers, 'First name: Jo Ann; Last name: Doe, Roe; UTORid: doejo1; Student number: 1001234567; Dietary restrictions: None');
+  assert.equal(e.checkIn(data, data.Lines[0].Token, NOW, 'talk').ok, true);
+});
+
+test('one person is on the list of an event once, but can come to another event at the same time', () => {
+  const data = db({ Sales: [talk(), talk({ Slug: 'games' })] });
+  assert.equal(place(data, rsvp()).ok, true);
+  const again = (over, answers) => place(data, rsvp({ token: T2, ...over }, answers));
+  assert.equal(again({}, { UTORid: 'other1', 'Student number': '1009999999' }).reason, 'already');
+  assert.equal(again({ email: 'x@mail.utoronto.ca' }, { UTORid: 'DOEJO1', 'Student number': '1009999999' }).reason, 'already');
+  assert.equal(again({ email: 'x@mail.utoronto.ca' }, { UTORid: 'other1' }).reason, 'already');
+  assert.equal(again({ slug: 'games' }).ok, true);
+  // Cancelling frees the name and the place
+  data.Orders[0].Status = 'void';
+  assert.equal(place(data, rsvp({ token: '33333333-3333-4333-8333-333333333333' })).ok, true);
+});
+
+test('an RSVP needs a U of T email, a real UTORid and student number, and a place', () => {
+  const data = db({ Sales: [talk({ Capacity: 1 })] });
+  assert.match(place(data, rsvp({ email: 'jo@gmail.com' })).message, /U of T email/);
+  assert.equal(place(data, rsvp({}, { UTORid: 'jo@mail' })).ok, false);
+  assert.equal(place(data, rsvp({}, { 'Student number': '12' })).ok, false);
+  assert.equal(place(data, rsvp()).ok, true);
+  assert.equal(place(data, rsvp({ token: T2, email: 'x@mail.utoronto.ca' }, { UTORid: 'other1', 'Student number': '1009999999' })).reason, 'sold_out');
+});
+
+test('RSVPs open only when someone sets the event to open, and close when it is over', () => {
+  const state = (over, now = NOW) => { const view = e.saleView(db({ Sales: [talk(over)] }), 'talk', now); return view.ok ? view.sale.state : view.reason; };
+  assert.equal(state({ Status: 'draft' }), 'not_found');
+  assert.equal(state({ Status: 'announced' }), 'early');
+  assert.equal(place(db({ Sales: [talk({ Status: 'announced' })] }), rsvp()).reason, 'not_open');
+  assert.equal(state({}), 'open');
+  assert.equal(state({}, new Date('2027-01-21T00:30:00Z')), 'open');
+  assert.equal(state({}, new Date('2027-01-21T01:30:00Z')), 'closed');
+});
+
+test('the list holds every visible sale except lockers, and no drafts', () => {
+  const data = db({ Sales: [sale(), talk({ Status: 'announced' }), sale({ Slug: 'd', Status: 'draft' }), sale({ Slug: 'l', Kind: 'locker' }), sale({ Slug: '' })] });
+  const out = e.listView(data, NOW);
+  assert.deepEqual(out.sales.map((s) => [s.slug, s.state]), [['dance', 'open'], ['talk', 'early']]);
+  assert.deepEqual(read({ action: 'list', x: 1 }).request, { action: 'list' });
 });

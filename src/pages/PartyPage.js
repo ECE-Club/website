@@ -128,7 +128,7 @@ function Facts({ party, settings }) {
   return (
     <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 2.5 }}>
       <Fact icon={CalendarIcon} title={formatDate(settings.date) || 'Date to be announced'}>{!settings.date && `Usually in ${party.month}.`}</Fact>
-      <Fact icon={ClockIcon} title={settings.times || 'Times to be announced'} />
+      <Fact icon={ClockIcon} title={settings.times || 'Times to be announced'}>{settings.note}</Fact>
       <Fact icon={PlaceIcon} title={settings.venue || 'Venue to be announced'}>{settings.address}</Fact>
       <Fact icon={TicketIcon} title={party.tickets}>{party.ticketNote}</Fact>
     </Box>

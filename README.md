@@ -1,8 +1,10 @@
 # ECE Club website
 
-The site at [ece.skule.ca](https://ece.skule.ca). It is a React app that is built into plain files. There is no server code, database or login of our own.
+The site at [ece.skule.ca](https://ece.skule.ca). It is a React app that is built into plain files. Events, RSVPs, tickets, merch and lockers run from a Google Sheet, through a Google Apps Script in the club's account ([orders](orders)). There is no server, database or login of our own.
 
-- **Adding an event, or changing the team, words, links or prices?** See [Changing content](docs/content.md). You can do it on GitHub, without installing anything.
+- **Running the site?** Start with [Running the website](docs/operate.md): events, RSVPs, merch, parties and lockers, all from the Sheet, with no code.
+- **Payments, refunds and the door?** See the [orders guide](docs/orders.md).
+- **Changing the team, articles, links or other words?** See [Changing content](docs/content.md). You can do it on GitHub, without installing anything.
 - **New team taking over?** Start with the [yearly handover](docs/handover.md).
 
 ## Run it on your computer
@@ -16,7 +18,6 @@ This works the same on Windows, Mac and Linux. Everything the project needs is i
 ```
 git clone https://github.com/ECE-Club/website.git
 cd website
-git switch dev
 npm ci
 npm start
 ```
@@ -37,9 +38,7 @@ The site opens at http://localhost:3000 and reloads as you edit. You need no pas
 flowchart TD
     subgraph github["GitHub"]
         branch["Your branch"] -->|"pull request"| check1["Check: tests and build"]
-        check1 -->|"merge when green"| dev["dev branch"]
-        dev -->|"pull request"| check2["Check: tests and build"]
-        check2 -->|"merged by the ECE-Club account"| main["main branch"]
+        check1 -->|"approved and merged when green"| main["main branch"]
         main -->|"starts"| publish["Publish workflow: tests and build"]
         publish -->|"saves the finished site"| deploy["deploy branch"]
     end
@@ -50,16 +49,15 @@ flowchart TD
 
 | Branch | What it is | Who changes it |
 |---|---|---|
-| your branch | One task, made from `dev` | You |
-| `dev` | Development: finished tasks collect here | Pull requests |
-| `main` | Everything here goes live | Pull requests from `dev`, merged by the ECE-Club account |
+| your branch | One task, made from `main` | You |
+| `main` | Everything here goes live | Pull requests, approved and merged by the ECE-Club account |
 | `deploy` | The built site that visitors see | GitHub only. Never edit it by hand |
 
 ### Step by step
 
-1. Make a branch from `dev`. When it is done, open a pull request back into `dev` and fill in the [checklist](.github/pull_request_template.md).
-2. Wait for the green check. GitHub does not stop you from merging a red one, so look.
-3. When `dev` is ready for visitors, open a pull request from `dev` into `main`. The ECE-Club account approves and merges it. Choose **Create a merge commit**: squash or rebase makes the two branches drift apart, and the next release gets false conflicts.
+1. Make a branch from `main`. When it is done, open a pull request into `main` and fill in the [checklist](.github/pull_request_template.md).
+2. Wait for the green check.
+3. The ECE-Club account approves it and merges it with **Create a merge commit**.
 4. Merging starts the **Publish** workflow. It tests and builds again, saves the site to `deploy`, and tells the web server to collect it. If a test fails, nothing is published and the live site stays as it was.
 
 ### Did it work?
@@ -74,8 +72,10 @@ A green run without `Live.` means the repository secret `PLESK_WEBHOOK_URL` is m
 ### Undo a bad release
 
 1. On GitHub, open the pull request that went into `main` and press **Revert**.
-2. Merge the new pull request into `main` with the ECE-Club account. The previous version is live after one Publish run.
-3. Open a pull request from `main` into `dev`, so `dev` drops the release too. To bring the work back, revert the revert on a new branch and fix the mistake there.
+2. Merge the new pull request with the ECE-Club account. The previous version is live after one Publish run.
+3. To bring the work back, revert the revert on a new branch and fix the mistake there.
+
+A change in `orders` is not part of this. It goes live when the script is deployed: see [Setting it up](docs/orders.md#setting-it-up), step 5. To undo one, pick the version before it in the same place.
 
 ## What a visitor's browser uses
 
@@ -87,6 +87,9 @@ flowchart LR
         site <-->|"puzzle progress"| storage["localStorage"]
     end
     site -->|"team list"| sheet["Team Google Sheet"]
+    site <-->|"events, RSVPs, orders"| script["Google Apps Script"]
+    script <--> book["Order Sheet"]
+    script <-->|"Interac notices, emails"| gmail["Club Gmail"]
     site -->|"fonts"| fonts["Google Fonts"]
     site -->|"Python, C++, Java"| explorer["Compiler Explorer"]
     site -.->|"only if that fails"| wandbox["Wandbox"]
@@ -98,6 +101,8 @@ flowchart LR
 |---|---|---|---|
 | GitHub | Code, checks and publishing | You cannot publish. The live site keeps working | [.github/workflows](.github/workflows) |
 | Plesk web server | Serves the site | The whole site is down | On the server, see [handover](docs/handover.md#how-publishing-is-set-up) |
+| Google Apps Script and the order Sheet | Events, RSVPs, tickets, merch, lockers, payments and their emails | The pages show their saved words, and nobody can RSVP or order. Work from the Sheet by hand, see [orders](docs/orders.md#working-by-hand-with-the-script-off) | `ORDERS_URL` in [src/config.js](src/config.js), code in [orders](orders) |
+| Cloudflare Turnstile | The security check on orders and RSVPs | Nobody can order or RSVP | `CAPTCHA_SITE_KEY` in [src/config.js](src/config.js), its secret in the script's properties |
 | Google Sheets | The members on Meet the Team | That page shows an error. Other pages work | `TEAM_SHEET_URL` in [src/config.js](src/config.js) |
 | Google Fonts | The site's fonts | Text shows in a standard font | [public/index.html](public/index.html), names in [src/theme.js](src/theme.js) |
 | Compiler Explorer | Runs Python, C++ and Java for the coding puzzle | Wandbox is used instead | [src/lib/codeServices.js](src/lib/codeServices.js) |
@@ -128,14 +133,17 @@ Puzzle answers, streaks and the chosen language are kept in localStorage, the br
 | `@mui/material`, `@mui/icons-material` | Buttons, cards, layout and icons |
 | `@emotion/react`, `@emotion/styled` | Styling. MUI needs both |
 | `papaparse` | Reads the team sheet |
+| `qrcode.react`, `jsqr` | Draw the ticket's QR code, and scan it at the door |
 | `react-scripts` | Create React App: runs, tests and builds the site |
 | `@testing-library/*` | Tests |
 
 ## What changes by itself
 
 - **Puzzles:** new ones appear at 4 am Toronto time. The circuit is made from the date. The coding problem is the next one in `src/data/codingProblems.js`.
+- **The order Sheet:** a change to an event, RSVP, party, product or locker appears within about 2 minutes.
 - **Events:** they move from upcoming to past when they end, or after their last day if they have no end time.
-- **Dinner Dance:** after the date, the page thanks people for coming.
+- **Dinner Dance and Iron Ring:** after the date, the page thanks people for coming. On May 1 it moves on to next year.
+- **Summer:** sales and RSVPs stop on April 29 and come back on September 3.
 - **Team page:** edits to the published sheet appear without a release. Google can take a few minutes.
 
 Everything else needs a pull request.
@@ -146,7 +154,8 @@ Everything else needs a pull request.
 |---|---|
 | [src/pages](src/pages) | One file per page. [src/Main.js](src/Main.js) lists their addresses |
 | [src/components](src/components) | Pieces shared between pages |
-| [src/data/saved.js](src/data/saved.js) | The site's words, events and links |
+| [src/data/saved.js](src/data/saved.js) | The site's words, links and past events |
+| [orders](orders) | The Apps Script: orders, RSVPs, payments and emails. [Setting it up](docs/orders.md#setting-it-up) |
 | [src/data/codingProblems.js](src/data/codingProblems.js) | The coding puzzles |
 | [src/config.js](src/config.js) | The team sheet link and photo folder, changed each year |
 | [src/hooks](src/hooks), [src/lib](src/lib) | Reading and sorting content, and the puzzles' logic |

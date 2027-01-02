@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { Box, Button, Typography } from '@mui/material';
 import { ExpandMore } from '@mui/icons-material';
 import ExternalLink from './ExternalLink';
@@ -15,6 +16,14 @@ const detailsBtn = {
   listStyle: 'none', '&::-webkit-details-marker': { display: 'none' },
 };
 const pastLink = { ...textLink, fontSize: 16, textTransform: 'none', textDecoration: 'underline', p: 0, '&:hover': { color: TEXT, textDecoration: 'underline' } };
+
+// An event that is set up in the order Sheet is answered or bought on our own pages.
+function SaleButton({ sale }) {
+  const rsvp = sale.kind === 'rsvp';
+  if (sale.state === 'sold_out') return <Typography sx={{ ...body, color: AMBER, fontWeight: 600, alignSelf: 'center' }}>{rsvp ? 'RSVPs are full' : 'Sold out'}</Typography>;
+  if (sale.state !== 'open') return null;
+  return <Button component={Link} to={`/${rsvp ? 'rsvp' : 'buy'}/${sale.slug}`} sx={primaryBtn}>{rsvp ? 'RSVP' : 'Buy tickets'}</Button>;
+}
 
 function LinkButton({ href, sx, children }) {
   return <Button component={ExternalLink} href={href} sx={sx}>{children}</Button>;
@@ -43,6 +52,7 @@ function EventCard({ event, upcoming, next }) {
       {description && <Typography sx={{ ...paragraph, mt: 1 }}>{description}</Typography>}
       <Photos title={title} cell={photos} />
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: 2, '&:empty': { display: 'none' } }}>
+        {upcoming && event.sale && <SaleButton sale={event.sale} />}
         {link && <LinkButton href={link} sx={past ? pastLink : primaryBtn}>{linkLabel || 'More info'}</LinkButton>}
         {upcoming && <LinkButton href={calendarLink(event)} sx={ghostBtn}>Add to Google Calendar</LinkButton>}
       </Box>
