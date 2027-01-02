@@ -29,7 +29,7 @@ Only an admin can manage access and branch rules. No access should depend on one
 - [ ] Read [Running the website](operate.md) together, and add one event as `draft`, then `announced`, then back to `draft`
 - [ ] In the order Sheet, add rows for the new Dinner Dance and Iron Ring with the new year in the Slug, as `draft`
 - [ ] Set last year's merch to `draft`
-- [ ] Change the door code: `DOOR_CODE` in the script's properties
+- [ ] Change the door code: `DOOR_CODE` in the script's properties. Do this after every event too
 - [ ] Before September, cut the locks left on lockers and check the Lockers tab
 - [ ] Update the links in `src/data/saved.js`. Leave past events where they are. See [Changing content](content.md)
 - [ ] Open every link on the Contact and Resources pages, and check the locker notice is still true
@@ -46,7 +46,7 @@ You should not need this unless publishing breaks.
 - `.github/workflows/publish.yml` runs when `main` changes. It writes the finished site to the `deploy` branch, calls the web server, then waits until the live site shows the new commit.
 - On the server, Plesk's Git page follows the `deploy` branch, set to Automatic, and copies it into `/httpdocs/build`.
 - GitHub calls the server through the repository secret `PLESK_WEBHOOK_URL`. It is the Webhook URL from the same Plesk page, without `:8443`, because that port is closed to the outside. Treat it like a password.
-- The rule that lets addresses such as `/events` open directly is in `httpdocs/.htaccess` on the server, not in this repository. Do not delete it.
+- The rule that lets addresses such as `/events` open directly is in `httpdocs/.htaccess` on the server, not in this repository. Do not delete it. The security and caching rules are in a second file, `public/.htaccess` in this repository. It must never contain Rewrite lines.
 - Earlier years' sites are kept on the server in one folder per year, outside the public folder.
 
 | Problem | Try |
@@ -54,4 +54,6 @@ You should not need this unless publishing breaks.
 | The check is red | Open it in the Actions tab. The first red line usually says which test or file |
 | Publish is green but the site is old | Look for the warning that `PLESK_WEBHOOK_URL` is not set. In Plesk, open Git, then pull and deploy by hand |
 | Publish fails at "Tell the web server" | The address in the secret may have changed: copy it from Plesk again |
+| The Publish run warns about security headers | The server is not using `public/.htaccess`. In Plesk, check that Apache's `headers` module is on |
+| Something outside the site stopped loading | Its address may be missing from `public/.htaccess`: see "A new outside service" in the [README](../README.md) |
 | Pages other than the homepage give an error | `httpdocs/.htaccess` is missing. Restore it from a Plesk backup |

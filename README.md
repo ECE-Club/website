@@ -6,6 +6,7 @@ The site at [ece.skule.ca](https://ece.skule.ca). It is a React app that is buil
 - **Payments, refunds and the door?** See the [orders guide](docs/orders.md).
 - **Changing the team, articles, links or other words?** See [Changing content](docs/content.md). You can do it on GitHub, without installing anything.
 - **New team taking over?** Start with the [yearly handover](docs/handover.md).
+- **Want to know how it all works, or to change any part by hand?** Read [How each system works](#how-each-system-works) and [Change each part by hand](#change-each-part-by-hand) below. Every step uses only a browser, or a terminal and a text editor. No AI tool is needed.
 
 ## Run it on your computer
 
@@ -95,6 +96,175 @@ flowchart LR
     site -.->|"only if that fails"| wandbox["Wandbox"]
 ```
 
+## How each system works
+
+### The website
+
+`src` is turned into plain HTML, JavaScript and CSS files by `npm run build`. The web server only hands those files out. Every address, such as `/events`, gets the same `index.html`, and [src/Main.js](src/Main.js) picks the page. Words, links and past events are in [src/data/saved.js](src/data/saved.js). Everything that changes often is asked from the order script when a page opens.
+
+If the script does not answer, pages show their saved words, and ask again a minute later. Requests give up after 30 seconds (an order after 2 minutes) and are tried again with the same order number, so a lost reply never makes a second order.
+
+### Orders and payments
+
+```mermaid
+sequenceDiagram
+    participant B as Buyer's browser
+    participant S as Order script
+    participant G as Order Sheet
+    participant M as Club Gmail
+    B->>S: order, with the security check
+    S->>S: is it a person, is it open, is there room, what does it cost
+    S->>G: adds rows to Lines and Orders (waiting)
+    S-->>B: order code and how to pay
+    B->>M: e-transfer, with the code in its message
+    loop every minute
+        S->>M: reads new Interac notices
+        S->>G: adds them to Payments and matches them to orders (paid)
+        S->>G: cancels orders 2 hours past their deadline
+        S->>B: emails what is owed: order, reminder, ticket, receipt
+    end
+    Note over S,M: 7 am: the club gets the daily email, and the Sheet is copied
+```
+
+- **The Sheet is the database.** The script finds everything by tab name and column heading. People and the script both write to it.
+- **Prices, limits and discounts are worked out in the script**, never in the browser.
+- **One order at a time.** A lock makes sure two people cannot get the last ticket or the same locker.
+- **A payment counts only if Google confirms that Interac sent the notice.** The code, name and amount must match. Anything else is marked `flagged` in Payments for a person.
+- **Links are the keys.** An order or ticket opens with a long random address. There are no accounts.
+- **Nothing is sent twice.** Emails Sent (Orders) and Emailed At (Lines) record each email. Clear the cell to send it again.
+
+| Script file | What it does |
+|---|---|
+| [main.js](orders/main.js) | Answers the website, and runs every minute |
+| [engine.js](orders/engine.js) | The rules: prices, room, matching payments, check-in. Uses no Google service, so it can be tested anywhere |
+| [lockers.js](orders/lockers.js) | Which lockers are free, and for which semester |
+| [inbox.js](orders/inbox.js), [notices.js](orders/notices.js) | Read Interac mail, the daily email, the backup |
+| [emails.js](orders/emails.js), [send.js](orders/send.js), [calendar.js](orders/calendar.js) | What each email says, and sending it |
+| [stripe.js](orders/stripe.js), [cards.js](orders/cards.js) | Card payments, switched off until there is a key |
+| [sheet.js](orders/sheet.js), [setup.js](orders/setup.js) | Read, write and build the tabs |
+
+**Tabs**
+
+| Tab | Who writes it |
+|---|---|
+| Types, Sales, Items, Discounts | People |
+| Lockers | People. Rented By is a formula |
+| Orders, Lines, Payments | The script and people. Sale and Status in Lines, and Sale in Payments, are formulas |
+| Summary, RSVPs, Door | Formulas. Only the sale in Door's B1 is chosen by a person |
+
+**What the script answers.** All are POST requests to `ORDERS_URL`.
+
+| Action | Needs | Gives |
+|---|---|---|
+| `list` | Nothing | Everything on the site except lockers. Kept for 1 minute |
+| `sale` | Its Slug | One sale. Kept for 15 seconds |
+| `order` | The security check | Places an order or an RSVP |
+| `view`, `card` | The order's link | The order, or a card payment page |
+| `ticket` | The ticket's link | The ticket |
+| `checkin` | The ticket's link and the door code | Lets a person in, once |
+
+**Timers:** `everyMinute` and `daily` (between 7 and 8 am). They are under Triggers in the script editor.
+
+### The door
+
+A phone at `/ticket#door` keeps the door code and sends it with each scan. The script checks the code, marks the ticket used and answers. With no signal, tick Admitted in the Sheet instead.
+
+### Puzzles
+
+The circuit is made from the date. Coding problems come from a list in the code. JavaScript runs inside the visitor's own browser, in a worker that is stopped after 2 seconds. Other languages are sent to Compiler Explorer.
+
+### Publishing
+
+See [How a change goes live](#how-a-change-goes-live). Only the publishing job may write to the repository, and it runs none of the packages' code.
+
+## Change each part by hand
+
+| I want to change | Where | Goes live |
+|---|---|---|
+| Events, RSVPs, merch, parties, lockers, prices, discount codes | The order Sheet: [Running the website](docs/operate.md) | In about 2 minutes |
+| Team names and roles | The team Sheet: [Changing content](docs/content.md#change-the-team-page) | In a few minutes |
+| Words, links, photos, puzzles | [src/data](src/data) and [public/imgs](public/imgs): [Changing content](docs/content.md) | After a merge |
+| A page's look or behaviour | [src/pages](src/pages), [src/components](src/components) | After a merge |
+| Order rules, emails, timers | [orders](orders) | After the script is deployed, see below |
+| Security and caching rules | [public/.htaccess](public/.htaccess) | After a merge |
+| Keys and the door code | Script Properties, see below | At once |
+
+### The website's code
+
+1. `git switch main`, `git pull`, then `git switch -c my-change`.
+2. `npm ci`, then `npm start`. Edit, and look at the page at http://localhost:3000.
+3. `npm run check`. It must pass.
+4. `git add -A`, `git commit -m "What changed"`, `git push -u origin my-change`.
+5. Open the pull request that GitHub offers, and follow [Step by step](#step-by-step).
+
+Started on your computer, the site talks to the **live** order script. Do not place test orders from it. To try ordering, put the test script's address in `ORDERS_URL` in [src/config.js](src/config.js), and do not commit that.
+
+### The order script
+
+Merging does **not** update the script. Do this after the merge, signed in as the club account. First with the **test** script, then again with the **live** one.
+
+1. On an up-to-date `main`, run `npm run test:orders`.
+2. In the `orders` folder, make a file `.clasp.json` with `{"scriptId":"..."}`. The ID is in the script editor under Project Settings. Git ignores this file. **Check that it is the right script: test or live.**
+3. In that folder run `npx @google/clasp login`, then `npx @google/clasp push`. The timers use the new code from this moment.
+4. At [script.google.com](https://script.google.com) open the script. If [setup.js](orders/setup.js) changed, choose `setup` and press Run. It can be run again safely.
+5. Choose **Deploy, Manage deployments**. Press the pencil on the existing deployment, choose **New version**, then Deploy. The website uses the new code now. Do not make a new deployment: its address would be different.
+6. Under **Executions**, wait for two `everyMinute` runs marked Completed. Open a sale's page on the site.
+7. Run `npx @google/clasp logout`.
+
+Without clasp, you can paste each changed file into the script editor, save, and go on from step 4.
+
+**To undo:** in Manage deployments pick the version before it. The timers use the pushed code, so also `git switch --detach` to the older commit and push that.
+
+To change the look of the emails, edit `orders/email/card.mjml`, run `node orders/email/build.js`, then do the steps above.
+
+### Keys and settings
+
+Script editor, **Project Settings, Script Properties**. Never write these in the code, a document or a chat.
+
+| Property | What it is | Change it |
+|---|---|---|
+| `SHEET_ID` | The order Sheet, from its address | Only for a new Sheet |
+| `DOOR_CODE` | The door phones' code. Use 20 random characters | After every event |
+| `CAPTCHA_SECRET` | Turnstile's secret key, from dash.cloudflare.com | If it leaks. Rotate it at Cloudflare and paste the new one here |
+| `STRIPE_KEY` | Restricted Stripe key. Without it, cards are off | If it leaks. Roll it at Stripe |
+| `EMAILS` | `on` while emails are sent | By running `startEmails` or `stopEmails` |
+| `SITE_URL` | The address in emails, if not ece.skule.ca | Only on the test script |
+| `READ_UP_TO`, `q:...` | The script's own notes | Never |
+
+`PLESK_WEBHOOK_URL` is a secret of this repository: GitHub, Settings, Secrets and variables, Actions. To change it, copy the Webhook URL from Plesk's Git page again.
+
+### Packages
+
+Each month Dependabot opens a pull request with small updates. If its check is green, look at the site on that branch and merge it. By hand:
+
+1. `npm outdated` shows what is old, and `npm audit --omit=dev` shows known problems in what visitors get.
+2. `npm update`, or `npm audit fix`. Never add `--force`: it breaks `react-scripts`.
+3. `npm run check`, then a pull request with both `package.json` and `package-lock.json`.
+
+A plain `npm audit` lists many problems in `react-scripts`. They are in tools that run only while building, not on the site.
+
+### A new outside service
+
+Browsers block anything that is not on the list in [public/.htaccess](public/.htaccess). Add the service's address to the right part of `Content-Security-Policy`: `script-src`, `connect-src`, `img-src`, `font-src` or `frame-src`. These rules are not used by `npm start`, so check the live page's console (F12) after publishing.
+
+## Check that it is healthy
+
+| When | Look at |
+|---|---|
+| Every morning | The daily email came. It lists payments, emails and backups that need someone. **No email means the script has stopped** |
+| At once | An email called "Payments are not being read": open Executions at script.google.com |
+| After a release | [version.txt](https://ece.skule.ca/version.txt), and no warning in the Publish run |
+| Before a big sale | Status is `open`, Opens is right, Capacity is a number, and the sale's page shows the right price |
+| Each month | The Dependabot pull request, and who has access to the Sheet and this repository |
+
+## Security and its limits
+
+- This repository is public, and its history keeps everything ever committed. If a key is ever committed, replace the key. Deleting the line is not enough.
+- The order Sheet holds names, emails and student numbers. Anyone who can edit it can change any order, so keep that list short.
+- Fake orders can hold seats until their deadline. Each needs its own security check, and one email can have 2 unpaid orders. What to do: [Under attack](docs/orders.md#everyday-jobs).
+- Google runs at most 30 copies of the script at once. In a rush, people wait or see "We are very busy". The site tries again for them.
+- The number left and the capacity of a sale can be read by anyone who looks at the script's answers.
+
 ## Outside services
 
 | Service | What it is for | If it is down | Where it is set |
@@ -134,7 +304,7 @@ Puzzle answers, streaks and the chosen language are kept in localStorage, the br
 | `@emotion/react`, `@emotion/styled` | Styling. MUI needs both |
 | `papaparse` | Reads the team sheet |
 | `qrcode.react`, `jsqr` | Draw the ticket's QR code, and scan it at the door |
-| `react-scripts` | Create React App: runs, tests and builds the site |
+| `react-scripts` | Create React App: runs, tests and builds the site. Not sent to visitors |
 | `@testing-library/*` | Tests |
 
 ## What changes by itself
@@ -161,6 +331,7 @@ Everything else needs a pull request.
 | [src/hooks](src/hooks), [src/lib](src/lib) | Reading and sorting content, and the puzzles' logic |
 | [src/theme.js](src/theme.js) | Colours, fonts and buttons |
 | [public](public) | Images, icons, and `sitemap.xml`, the list of pages for search engines |
+| [public/.htaccess](public/.htaccess) | Security and caching rules for the web server |
 | [.github/workflows](.github/workflows) | The automatic checks and publishing |
 
 Files ending in `.test.js` are tests. [.editorconfig](.editorconfig) and [.gitattributes](.gitattributes) keep spacing and line endings the same on every computer.

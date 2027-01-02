@@ -75,6 +75,8 @@ These are personal details. Do not share the Sheet outside the club, and do not 
 
 Everyone gets a QR code by email. On each phone at the door, open `ece.skule.ca/ticket#door`, type the door code, and scan. Or find the name in the Lines tab and tick Admitted. The Door tab counts who has arrived.
 
+Afterwards, press **Stop door check-in on this phone** on each phone, and change `DOOR_CODE` in the script's properties.
+
 ## Merch
 
 1. **Sales:** add one row. Slug such as `hoodie-2027`, the product's Name, Type `Merch`, Kind `merch`, Status `draft`.
@@ -89,7 +91,7 @@ Until then the button is grey. A size that runs out shows as sold out by itself.
 Each page follows one row in Sales, found by its Slug: `dinner-dance-2027` or `iron-ring-2027`, with the year of the party. Once the row is `announced`, the date, time, place and prices on the page come from it.
 
 1. **Sales:** fill in Event Starts, Event Ends, Venue and Capacity. Put anything else people should know in Details, such as `Doors at 7:45 PM.`
-2. **Items:** one row for each kind of ticket, with its Price. What it includes goes in Details. A ticket with `19+` in its name can only be bought by people aged 19 or over.
+2. **Items:** one row for each kind of ticket, with its Price. What it includes goes in Details. A ticket with `19+` in its name can only be bought by people aged 19 or over, **but only if Questions in the Sales row has one that starts with `Age`**, such as `Age on the day of the event`. Without it, nobody's age is checked.
 3. Set Status to `announced` to show it all with a grey button.
 4. Put the day sales start in Opens, then set Status to `open`. The countdowns on the homepage and the party's page count to that day, then to the party, and the Buy button turns on by itself.
 
